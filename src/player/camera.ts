@@ -8,6 +8,8 @@ export class FollowCamera {
   yaw = 0; pitch = 0.1;
   private zoom = 1; private dist = 4.4; private idle = 0;
   private focus = new THREE.Vector3(); private first = true;
+  /** Cadrage tactile : personnage centré et remonté, au-dessus du joystick. */
+  tactile = false;
   constructor(readonly cam: THREE.PerspectiveCamera, private world: RAPIER.World) {}
 
   reset(yaw: number) { this.yaw = yaw; this.pitch = 0.06; this.first = true; }
@@ -30,8 +32,8 @@ export class FollowCamera {
 
     const cp = Math.cos(this.pitch), back = new THREE.Vector3(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp);
     // Léger décalage à droite à pied, façon jeu à la 3e personne.
-    const side = car ? 0 : 0.62, o = this.focus.clone().add(new THREE.Vector3(-Math.cos(this.yaw) * side, 0, Math.sin(this.yaw) * side));
-    const full = (car ? 6.6 : 3.9) * this.zoom;
+    const side = car || this.tactile ? 0 : 0.62, o = this.focus.clone().add(new THREE.Vector3(-Math.cos(this.yaw) * side, 0, Math.sin(this.yaw) * side));
+    const full = (car ? 6.6 : this.tactile ? 4.7 : 3.9) * this.zoom;
     const hit = this.world.castShape(o, { x: 0, y: 0, z: 0, w: 1 }, back, new RAPIER.Ball(0.22), 0, full, true, undefined, GROUPS.camera);
     const d = hit ? Math.max(0.5, hit.time_of_impact) : full;
     this.dist = this.first || d < this.dist ? d : damp(this.dist, d, 5, dt);
@@ -39,6 +41,7 @@ export class FollowCamera {
     this.cam.position.copy(o).addScaledVector(back, this.dist);
     this.cam.position.y = Math.max(this.cam.position.y, floor(this.cam.position.x, this.cam.position.z) + 0.25);
     this.cam.lookAt(o.addScaledVector(back, -6));
+    if (this.tactile) this.cam.rotateX(-0.15);
     const fov = 58 + (car ? clamp(Math.abs(car.speed) / 30, 0, 1) * 15 : 0);
     if (Math.abs(fov - this.cam.fov) > 0.05) { this.cam.fov = damp(this.cam.fov, fov, 4, dt); this.cam.updateProjectionMatrix(); }
   }

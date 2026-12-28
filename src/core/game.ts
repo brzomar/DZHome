@@ -152,6 +152,7 @@ export class Game {
     this.character.teleport(d.position[0], this.hm.height(...d.position), d.position[1], d.cap);
     this.scene.add(this.character.object);
     this.follow = new FollowCamera(this.cam, this.world);
+    this.follow.tactile = this.input.touch;
     this.follow.reset(d.cap);
     this.aerien = new Aerien(this.city.lieux.map((l) => new THREE.Vector3(l.position[0], this.hm.height(...l.position), l.position[1])));
     this.ui.buildMap(this.hm, all.flatMap((l) => l.plan) as Vec2[][], this.town.outlines());

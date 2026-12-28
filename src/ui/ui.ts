@@ -58,9 +58,9 @@ export class UI {
       <p id="aide"></p>
       <button id="btn-menu" class="rond" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div id="tactile">
-        <div id="pad"><i></i></div>
+        <div id="pad" class="demo"><b></b><b></b><b></b><b></b><i></i><span>Glissez pour marcher</span></div>
         <div id="boutons">
-          <button data-b="saut">Saut</button><button data-b="frein">Frein</button><button data-b="gaz">Gaz</button>
+          <button data-b="frein">Frein</button><button data-b="gaz">Gaz</button>
         </div>
       </div>
     </div>
@@ -84,7 +84,7 @@ export class UI {
         <label>Heure de la journée <output id="heure-val"></output><input id="heure" type="range" min="0" max="23.9" step="0.1"></label>
         <label>Sensibilité de la caméra<input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
         <label>Qualité graphique<select id="qualite"><option value="auto">Automatique</option><option value="basse">Basse</option><option value="moyenne">Moyenne</option><option value="haute">Haute</option></select></label>
-        <dl class="touches"><div><dt>Marcher</dt><dd>ZQSD ou flèches</dd></div><div><dt>Courir</dt><dd>Maj</dd></div><div><dt>${city.depart.voiture ? 'Sauter, frein à main' : 'Sauter'}</dt><dd>Espace</dd></div>${city.depart.voiture ? '<div><dt>Voiture</dt><dd>F</dd></div>' : ''}<div><dt>Lire l’affiche, entrer</dt><dd>E</dd></div><div><dt>Changer de lieu</dt><dd>M</dd></div></dl>
+        <dl class="touches"><div><dt>Marcher</dt><dd>ZQSD ou flèches</dd></div><div><dt>Courir</dt><dd>Maj</dd></div>${city.depart.voiture ? '<div><dt>Frein à main</dt><dd>Espace</dd></div><div><dt>Voiture</dt><dd>F</dd></div>' : ''}<div><dt>Lire l’affiche, entrer</dt><dd>E</dd></div><div><dt>Changer de lieu</dt><dd>M</dd></div></dl>
         <button id="retour" class="discret">Retour à l’accueil</button>
       </div>
     </section>`;
@@ -109,8 +109,8 @@ export class UI {
     });
     this.brancherVue();
     const b = (n: string) => el(`[data-b=${n}]`);
-    this.touchParts = { pad: el('#pad'), knob: el('#pad i'), buttons: { saut: b('saut'), frein: b('frein'), gaz: b('gaz') } };
-    el('#aide').textContent = touch ? 'Joystick pour marcher, glissez à droite pour regarder' : 'ZQSD pour marcher, Maj pour courir, M pour changer de lieu';
+    this.touchParts = { pad: el('#pad'), knob: el('#pad i'), buttons: { frein: b('frein'), gaz: b('gaz') } };
+    el('#aide').textContent = touch ? 'Glissez ailleurs sur l’écran pour regarder autour' : 'ZQSD pour marcher, Maj pour courir, M pour changer de lieu';
   }
 
   /** Fondu au noir entre l'extérieur et une scène intérieure. */

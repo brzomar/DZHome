@@ -19,7 +19,7 @@ const poser = (page: Page, id: string) => page.evaluate((k) => __dz.poser(__dz.c
 const marche = (page: Page, depart: [number, number, number], cap: number, secondes: number) => page.evaluate(([[x, z, dy], c, s]) => {
   const g = __dz, y = g.dedans ? g.dedans.salle.arrivee.y : g.hm.height(x, z);
   g.character.teleport(x, y + dy, z, c); g.follow.reset(c);
-  for (let i = 0; i < s * 60; i++) { g.input.moveX = 0; g.input.moveY = 1; g.input.run = false; g.input.jump = false; g.tick(); }
+  for (let i = 0; i < s * 60; i++) { g.input.moveX = 0; g.input.moveY = 1; g.input.run = false; g.tick(); }
   const p = g.character.position; return { x: p.x, y: p.y, z: p.z };
 }, [depart, cap, secondes] as [[number, number, number], number, number]);
 
@@ -81,7 +81,7 @@ test('on se promène dans chaque lieu sans pouvoir en sortir', async ({ page }) 
       for (const cap of [0, 1, 2, 3].map((k) => g.character.yaw + (k * Math.PI) / 2)) {
         g.poser(l);
         for (let i = 0; i < 60 * 11; i++) {
-          g.follow.yaw = cap; g.input.moveX = 0; g.input.moveY = 1; g.input.run = true; g.input.jump = false; g.tick();
+          g.follow.yaw = cap; g.input.moveX = 0; g.input.moveY = 1; g.input.run = true; g.tick();
           const p = g.character.position, dx = p.x - l.position[0], dz = p.z - l.position[1], u = dx * c - dz * s, v = dx * s + dz * c;
           loin = Math.max(loin, Math.hypot(p.x - a.x, p.z - a.z)); dehors = Math.max(dehors, x0 - u, u - x1, z0 - v, v - z1); butee ||= g.character.butee < 0.1;
         }

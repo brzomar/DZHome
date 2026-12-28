@@ -1,10 +1,10 @@
 import { clamp } from './math';
 
-export type Action = 'interagir' | 'voiture' | 'carte' | 'menu' | 'saut';
+export type Action = 'interagir' | 'voiture' | 'carte' | 'menu';
 
 /** Clavier, souris et tactile réunis dans un même état. */
 export class Input {
-  moveX = 0; moveY = 0; run = false; jump = false; brake = false;
+  moveX = 0; moveY = 0; run = false; brake = false;
   lookX = 0; lookY = 0; zoom = 0;
   sensitivity = 1;
   enabled = false;
@@ -14,7 +14,6 @@ export class Input {
   private stick = { x: 0, y: 0, id: -1 };
   private lookId = -1;
   private last = { x: 0, y: 0 };
-  private touchJump = false;
   /** Pédales tactiles : 1 accélère, -1 freine. */
   pedal = 0;
 
@@ -65,7 +64,7 @@ export class Input {
       this.stick.x = x; this.stick.y = y;
       knob.style.transform = `translate(${x * R * 0.6}px, ${y * R * 0.6}px)`;
     };
-    pad.addEventListener('pointerdown', (e) => { this.stick.id = e.pointerId; pad.setPointerCapture(e.pointerId); set(e); });
+    pad.addEventListener('pointerdown', (e) => { pad.classList.remove('demo'); this.stick.id = e.pointerId; pad.setPointerCapture(e.pointerId); set(e); });
     pad.addEventListener('pointermove', (e) => { if (e.pointerId === this.stick.id) set(e); });
     const up = () => { this.stick = { x: 0, y: 0, id: -1 }; knob.style.transform = ''; };
     pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
@@ -73,13 +72,12 @@ export class Input {
       el.addEventListener('pointerdown', (e) => { e.preventDefault(); on(); });
       for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, off);
     };
-    hold(buttons.saut, () => { this.touchJump = true; }, () => { this.touchJump = false; });
     hold(buttons.gaz, () => { this.pedal = 1; }, () => { this.pedal = 0; });
     hold(buttons.frein, () => { this.pedal = -1; }, () => { this.pedal = 0; });
   }
 
   release() {
-    this.keys.clear(); this.pedal = 0; this.touchJump = false;
+    this.keys.clear(); this.pedal = 0;
     this.lookId = -1; this.lookX = this.lookY = this.zoom = 0;
   }
 
@@ -89,7 +87,6 @@ export class Input {
     this.moveX = clamp(k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + this.stick.x, -1, 1) * on;
     this.moveY = clamp(k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') - this.stick.y, -1, 1) * on;
     this.run = !!k('ShiftLeft', 'ShiftRight') || Math.hypot(this.stick.x, this.stick.y) > 0.92;
-    this.jump = !!on && (!!k('Space') || this.touchJump);
     this.brake = !!on && !!k('Space');
   }
 }

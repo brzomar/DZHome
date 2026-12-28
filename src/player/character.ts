@@ -32,7 +32,6 @@ export class Character {
   butee = 9;
   private phase = 0;
   private air = 0;
-  private coyote = 0;
 
   constructor(world: RAPIER.World) {
     this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
@@ -71,16 +70,12 @@ export class Character {
     const k = this.grounded ? 11 : 2.5;
     this.vel.x = damp(this.vel.x, tx, k, dt); this.vel.z = damp(this.vel.z, tz, k, dt);
     if (mag > 0.08) this.yaw += wrapAngle(Math.atan2(tx, tz) - this.yaw) * (1 - Math.exp(-13 * dt));
-    this.coyote = this.grounded ? 0.12 : this.coyote - dt;
-    if (input.jump && this.coyote > 0) { this.vel.y = 6.1; this.coyote = 0; this.ctrl.disableSnapToGround(); }
     this.vel.y = Math.max(-40, this.vel.y - 17 * dt);
-    if (this.vel.y <= 0) this.ctrl.enableSnapToGround(0.35);
 
     this.ctrl.computeColliderMovement(this.collider, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }, undefined, undefined, (o) => o.handle !== this.collider.handle);
     const m = this.ctrl.computedMovement(), t = this.body.translation();
     this.grounded = this.ctrl.computedGrounded();
     if (this.grounded && this.vel.y < 0) this.vel.y = -2;
-    if (this.vel.y > 0 && m.y < this.vel.y * dt * 0.3) this.vel.y = 0;
     const n = { x: t.x + m.x, y: t.y + m.y, z: t.z + m.z };
     this.butee += dt;
     if (this.limite) { const [x, z] = this.limite(n.x, n.z); if (Math.hypot(x - n.x, z - n.z) > 1e-4) { n.x = x; n.z = z; this.butee = 0; } }

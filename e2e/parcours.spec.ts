@@ -54,3 +54,29 @@ test('on traverse le portail à pied sans passer à travers la tour', async ({ p
   await go(3); await page.keyboard.down('KeyW'); await page.waitForTimeout(3000); await page.keyboard.up('KeyW');
   expect(await depth()).toBeLessThan(-42.9);
 });
+
+test('la barre d’espace ne fait plus sauter', async ({ page }) => {
+  await start(page);
+  const y = await page.evaluate(() => __dz.character.position.y);
+  await page.keyboard.down('Space');
+  for (let i = 0; i < 5; i++) { await page.waitForTimeout(80); expect(Math.abs(await page.evaluate(() => __dz.character.position.y) - y)).toBeLessThan(0.15); }
+  await page.keyboard.up('Space');
+});
+
+test.describe('sur téléphone', () => {
+  test.use({ viewport: { width: 812, height: 375 }, hasTouch: true, isMobile: true });
+  test('le joystick est centré, se montre au départ puis fait marcher', async ({ page }) => {
+    await start(page);
+    const pad = page.locator('#pad'), r = (await pad.boundingBox())!;
+    expect(Math.abs(r.x + r.width / 2 - 406)).toBeLessThan(1);
+    await expect(pad).toHaveClass(/demo/);
+    await expect(page.getByText('Glissez pour marcher')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Saut' })).toHaveCount(0);
+    const a = await page.evaluate(() => ({ ...__dz.character.position }));
+    await page.mouse.move(r.x + 60, r.y + 60); await page.mouse.down(); await page.mouse.move(r.x + 60, r.y + 10, { steps: 3 });
+    await page.waitForTimeout(1000); await page.mouse.up();
+    await expect(pad).not.toHaveClass(/demo/);
+    const b = await page.evaluate(() => ({ ...__dz.character.position }));
+    expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(1.5);
+  });
+});
