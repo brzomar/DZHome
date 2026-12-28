@@ -1,0 +1,453 @@
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import type { City, Place, Vec2 } from '../data/types';
+import { Bornes } from '../world/bornes';
+import { LANDMARKS } from '../landmarks';
+import { createMaterials, type Materials } from '../landmarks/kit';
+import type { Landmark } from '../landmarks/types';
+import { grotte } from '../interiors/grotte';
+import { sallePriere } from '../interiors/priere';
+import type { Interior } from '../interiors/types';
+import { Car } from '../player/car';
+import { Character } from '../player/character';
+import { FollowCamera } from '../player/camera';
+import { Heightmap } from '../world/heightmap';
+import { Sky } from '../world/sky';
+import { buildSigns } from '../world/signs';
+import { buildRoads, buildTerrain } from '../world/terrain';
+import { Town } from '../world/town';
+import { Vegetation, wind } from '../world/vegetation';
+import { UI } from '../ui/ui';
+import { Aerien } from './aerien';
+import { Input, type Action } from './input';
+import { addTerrain, addTrimesh, addTrunks } from './physics';
+import { detect, LEVELS, lower, type Level } from './quality';
+import { clamp } from './math';
+import { load, store } from './save';
+
+const STEP = 1 / 60;
+const pause = () => new Promise<void>((r) => setTimeout(r, 0));
+
+export class Game {
+  readonly save = load();
+  readonly ui: UI;
+  readonly input: Input;
+  hour = 17.6;
+  driving = false;
+  level: Level;
+  /** Absente quand la ville se visite entièrement à pied. */
+  car?: Car;
+  character!: Character;
+  hm!: Heightmap;
+  fps = 60;
+  readonly scene = new THREE.Scene();
+  readonly renderer: THREE.WebGLRenderer;
+  private readonly cam = new THREE.PerspectiveCamera(58, 1, 0.12, 9000);
+  private composer?: EffectComposer;
+  private world!: RAPIER.World;
+  private sky!: Sky;
+  private veg!: Vegetation;
+  private follow!: FollowCamera;
+  private aerien!: Aerien;
+  private landmarks = new Map<Place, Landmark>();
+  /** Tout ce qui se trouve à l'air libre, masqué dans les scènes intérieures. */
+  private readonly dehors = new THREE.Group();
+  private mats!: Materials;
+  private town!: Town;
+  private salles = new Map<string, Interior>();
+  /** Scène intérieure en cours, et porte par laquelle on est entré. */
+  dedans: { salle: Interior; lieu: Place } | null = null;
+  private passage = false;
+  /** Lieu où l'on se promène ; aucun tant qu'on n'a pas choisi sur la carte. */
+  lieu: Place | null = null;
+  private bornes!: Bornes;
+  /** Lieu dont l'affiche est à portée de lecture. */
+  private affiche: Place | null = null;
+  private acc = 0;
+  private last = 0;
+  private elapsed = 0;
+  private slow = 0;
+  private distance = 0;
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  constructor(readonly city: City, canvas: HTMLCanvasElement) {
+    this.input = new Input(canvas);
+    this.input.sensitivity = this.save.sensibilite;
+    this.level = this.save.qualite === 'auto' ? detect(this.input.touch) : this.save.qualite;
+    this.ui = new UI(city, {
+      start: () => this.start(),
+      look: (l) => { this.save.look = l; store(this.save); this.character.setLook(l); },
+      close: () => this.resume(),
+      action: (a) => this.action(a),
+      quality: (q) => { this.save.qualite = q; store(this.save); this.setLevel(q === 'auto' ? detect(this.input.touch) : q); },
+      sensitivity: (v) => { this.save.sensibilite = v; this.input.sensitivity = v; store(this.save); },
+      hour: (h) => { this.hour = h; },
+      voyager: (id) => { void this.voyager(this.city.lieux.find((l) => l.id === id)!); },
+      vue: (v) => { if (v.zoom) this.aerien.zoomer(v.zoom); if (v.dx || v.dy) this.aerien.glisser(v.dx ?? 0, v.dy ?? 0, innerHeight); if (v.cadrer) this.aerien.cadrer(innerWidth, innerHeight, this.ui.marges()); },
+      home: () => { this.input.enabled = false; this.ui.setStartLabel('Continuer'); this.ui.show('accueil'); },
+    }, this.save, this.input.touch);
+    this.input.bindTouch(this.ui.touchParts.pad, this.ui.touchParts.knob, this.ui.touchParts.buttons);
+    this.input.onAction = (a) => this.action(a);
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.AgXToneMapping;
+    this.renderer.toneMappingExposure = 1.55;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+  }
+
+  async init() {
+    const step = async (p: number, label: string) => { this.ui.progress(p, label); await pause(); };
+    await step(0.08, 'Préparation du monde');
+    await RAPIER.init();
+    this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    this.world.timestep = STEP;
+    await step(0.2, 'Tracé du relief et des routes');
+    this.hm = new Heightmap(this.city);
+    this.scene.add(this.dehors);
+    this.dehors.add(buildTerrain(this.hm), buildRoads(this.hm), buildSigns(this.hm));
+    addTerrain(this.world, this.hm);
+    await step(0.45, 'Construction des monuments');
+    await Promise.all(['600 92px "Reem Kufi"', '500 46px "Figtree Variable"', '600 42px "Figtree Variable"'].map((f) => document.fonts.load(f)));
+    this.bornes = new Bornes(this.city, this.hm);
+    this.dehors.add(this.bornes.group);
+    addTrimesh(this.world, this.bornes.vertices);
+    const mats = this.mats = createMaterials();
+    for (const p of this.city.lieux) {
+      const l = LANDMARKS[p.id](p, this.hm, mats);
+      this.landmarks.set(p, l);
+      this.dehors.add(l.group);
+      addTrimesh(this.world, l.vertices);
+      await pause();
+    }
+    for (const [id, faire] of [['grande-mosquee', sallePriere], ['beni-add', grotte]] as const) {
+      const s = faire(mats);
+      s.group.visible = false;
+      this.salles.set(id, s);
+      this.scene.add(s.group);
+      addTrimesh(this.world, s.vertices);
+    }
+    await step(0.6, 'Construction des quartiers');
+    const all = [...this.landmarks.values()];
+    this.town = new Town(this.hm, (x, z, m) => this.bornes.blocked(x, z, m) || all.some((l) => l.blocked(x, z, m)));
+    this.dehors.add(this.town.group);
+    addTrimesh(this.world, this.town.vertices);
+    await step(0.75, 'Plantation des oliviers');
+    const d = this.city.depart, clear = (x: number, z: number) => Math.hypot(x - d.position[0], z - d.position[1]) < 7 || (!!d.voiture && Math.hypot(x - d.voiture.position[0], z - d.voiture.position[1]) < 7);
+    this.veg = new Vegetation(this.hm, (x, z, m) => (m > 1 && clear(x, z)) || this.town.blocked(x, z, Math.min(m, 1.5)) || this.bornes.blocked(x, z, Math.min(m, 1)) || all.some((l) => l.blocked(x, z, m)), all.flatMap((l) => l.trees));
+    this.dehors.add(this.veg.group);
+    addTrunks(this.world, this.veg.trunks);
+    await step(0.85, 'Réglage de la lumière');
+    this.sky = new Sky(this.scene, new THREE.PMREMGenerator(this.renderer));
+    if (d.voiture) {
+      const [vx, vz] = d.voiture.position;
+      this.car = new Car(this.world, vx, this.hm.height(vx, vz), vz, d.voiture.cap);
+      this.dehors.add(this.car.object);
+    }
+    this.character = new Character(this.world);
+    this.character.setLook(this.save.look);
+    this.character.teleport(d.position[0], this.hm.height(...d.position), d.position[1], d.cap);
+    this.scene.add(this.character.object);
+    this.follow = new FollowCamera(this.cam, this.world);
+    this.follow.reset(d.cap);
+    this.aerien = new Aerien(this.city.lieux.map((l) => new THREE.Vector3(l.position[0], this.hm.height(...l.position), l.position[1])));
+    this.ui.buildMap(this.hm, all.flatMap((l) => l.plan) as Vec2[][], this.town.outlines());
+    this.setLevel(this.level);
+    addEventListener('resize', () => this.resize());
+    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.ui.screen === 'jeu' && document.hasFocus()) this.action('menu'); });
+    document.addEventListener('visibilitychange', () => { this.last = performance.now(); if (document.hidden) this.input.release(); });
+    await step(0.95, 'Derniers détails');
+    this.placeCamera(0);
+    this.sky.update(this.hour, this.character.position, 0);
+    this.renderer.compile(this.scene, this.cam);
+    this.ui.ready();
+    this.last = performance.now();
+    this.renderer.setAnimationLoop((t) => this.frame(t));
+  }
+
+  setLevel(l: Level) {
+    this.level = l;
+    const q = LEVELS[l];
+    this.ombres();
+    this.veg.setGrass(q.grass, q.grassRadius);
+    this.composer?.dispose();
+    this.composer = undefined;
+    if (q.post) {
+      this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+      this.composer.addPass(new RenderPass(this.scene, this.cam));
+      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.5, 1.6));
+      this.composer.addPass(new OutputPass());
+    }
+    this.slow = 0;
+    this.resize();
+  }
+
+  /** Ombres serrées autour du visiteur, ou étendues à toute la ville vue du ciel. */
+  private ombres() {
+    const q = LEVELS[this.level];
+    if (this.ui.screen === 'carte') this.sky.setShadow(q.shadow, 380, 700); else this.sky.setShadow(q.shadow, q.shadowHalf);
+  }
+
+  private resize() {
+    const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, LEVELS[this.level].ratio);
+    this.renderer.setPixelRatio(r); this.renderer.setSize(w, h, false);
+    this.composer?.setPixelRatio(r); this.composer?.setSize(w, h);
+    this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    if (this.ui.screen === 'carte') this.aerien.cadrer(w, h, this.ui.marges());
+  }
+
+  private start() {
+    this.save.commence = true; store(this.save);
+    if (this.lieu) this.resume(); else this.ouvrirCarte();
+  }
+
+  /** Change de lieu depuis la carte. */
+  voyager(l: Place) {
+    if (this.passage) return;
+    if (l === this.lieu) { this.resume(); return; }
+    return this.fondu(() => { this.poser(l); this.ui.show('jeu'); });
+  }
+
+  /** Installe le visiteur à l'entrée d'un lieu, face au monument et près de sa borne. */
+  poser(l: Place) {
+    if (this.dedans) { this.dedans.salle.group.visible = false; this.dedans = null; this.sky.setIndoor(null); }
+    this.dehors.visible = true;
+    this.lieu = l;
+    this.aerien.vol = 0; this.sky.setHaze(); this.ombres();
+    const { position: [bx, bz], cap } = l.borne, [px, pz] = l.position, sn = Math.sin(cap), cs = Math.cos(cap);
+    const k = (px - bx) * cs - (pz - bz) * sn > 0 ? 2.2 : -2.2, x = bx + sn * 4.6 + cs * k, z = bz + cs * 4.6 - sn * k;
+    this.limiter();
+    this.character.teleport(x, this.hm.height(x, z) + 0.15, z, cap + Math.PI);
+    this.follow.reset(cap + Math.PI);
+    this.ui.banner(l.nom, l.sousTitre);
+    if (!this.save.visites.includes(l.id)) { this.save.visites.push(l.id); store(this.save); }
+  }
+
+  /** Coins de la zone de promenade, en coordonnées monde. */
+  private coins(l: Place): Vec2[] {
+    const [x0, z0, x1, z1] = l.zone, s = Math.sin(l.cap), c = Math.cos(l.cap);
+    return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => [l.position[0] + x * c + z * s, l.position[1] - x * s + z * c]);
+  }
+  private limiter() {
+    const l = this.lieu;
+    if (!l || this.dedans) { this.character.limite = null; return; }
+    const [x0, z0, x1, z1] = l.zone, [px, pz] = l.position, s = Math.sin(l.cap), c = Math.cos(l.cap);
+    this.character.limite = (x, z) => {
+      const dx = x - px, dz = z - pz, u = clamp(dx * c - dz * s, x0, x1), v = clamp(dx * s + dz * c, z0, z1);
+      return [px + u * c + v * s, pz - u * s + v * c];
+    };
+  }
+
+  private resume() {
+    if (!this.lieu) return; // on choisit d'abord un lieu
+    const carte = this.ui.screen === 'carte';
+    this.input.release(); this.input.enabled = true; this.ui.show('jeu');
+    if (carte) this.quitterCiel();
+  }
+
+  private capActeur() { return this.driving && this.car ? this.car.yaw : this.character.yaw; }
+
+  /** Vue aérienne : la caméra s'élève au-dessus de la ville, chaque lieu porte son nom. */
+  private ouvrirCarte() {
+    this.ui.places(this.save.visites, this.lieu?.id ?? null);
+    this.open('carte');
+    if (this.dedans) { this.dehors.visible = true; this.dedans.salle.group.visible = false; this.sky.setIndoor(null); this.aerien.vol = 1; }
+    this.sky.setHaze(1600, 11000);
+    this.aerien.cadrer(innerWidth, innerHeight, this.ui.marges());
+    this.ombres();
+  }
+  private quitterCiel() {
+    this.sky.setHaze();
+    if (this.dedans) { this.dehors.visible = false; this.dedans.salle.group.visible = true; this.sky.setIndoor(this.dedans.salle.air); this.aerien.vol = 0; }
+    this.ombres();
+  }
+
+  /** Place à l'écran le nom des lieux. */
+  private etiquettes() {
+    const v = new THREE.Vector3(), ecran = (x: number, y: number, z: number) => { v.set(x, y, z).project(this.cam); return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (0.5 - v.y * 0.5) * innerHeight }; };
+    this.ui.etiquettes(this.city.lieux.map((l) => ({ id: l.id, ...ecran(l.position[0], this.landmarks.get(l)!.focus.y, l.position[1]) })), this.aerien.vol);
+  }
+
+  private open(s: 'carte' | 'menu') {
+    this.input.enabled = false; this.input.release();
+    this.ui.show(s);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  private action(a: Action) {
+    const s = this.ui.screen;
+    if (s === 'chargement' || s === 'accueil') return;
+    if (a === 'menu') { if (s === 'jeu') { this.ui.setHour(this.hour); this.open('menu'); } else this.resume(); }
+    else if (a === 'carte') {
+      if (s === 'carte') this.resume();
+      else if (s === 'jeu' && !this.passage) this.ouvrirCarte();
+    } else if (s !== 'jeu') return;
+    else if (this.passage) return;
+    else if (a === 'interagir' && !this.driving && this.dedans && this.surSeuil()) void this.sortir();
+    else if (a === 'interagir' && !this.driving && !this.dedans && this.lieu && this.surSeuil()) void this.entrer(this.lieu);
+    else if (a === 'interagir' && this.affiche && !this.driving) {
+      this.input.enabled = false; this.input.release();
+      this.ui.fiche(this.affiche);
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else if (a === 'voiture') this.toggleCar();
+  }
+
+  private toggleCar() {
+    if (!this.car) return;
+    if (this.driving) {
+      if (Math.abs(this.car.speed) > 4) return;
+      const p = this.car.exitSpot();
+      this.driving = false;
+      this.character.setActive(true);
+      this.character.teleport(p.x, Math.max(p.y - 0.75, this.hm.height(p.x, p.z)), p.z, this.car.yaw);
+    } else if (!this.dedans && this.character.position.distanceTo(this.car.position) < 4.2) {
+      this.car.upright();
+      this.driving = true;
+      this.character.setActive(false);
+    }
+  }
+
+  /** Le personnage est-il devant une porte de scène intérieure ? */
+  private surSeuil() {
+    const p = this.character.position;
+    if (this.dedans) return p.distanceTo(this.dedans.salle.sortie) < 2.6;
+    const o = this.lieu && this.salles.has(this.lieu.id) ? this.landmarks.get(this.lieu)?.porte : undefined;
+    return !!o && p.distanceTo(o.position) < 3.4;
+  }
+
+  private async fondu(change: () => void) {
+    this.passage = true;
+    this.input.enabled = false; this.input.release();
+    await this.ui.fade(true);
+    change();
+    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    await this.ui.fade(false);
+    this.passage = false;
+    if (this.ui.screen === 'jeu') this.input.enabled = true;
+  }
+
+  entrer(lieu: Place) {
+    const salle = this.salles.get(lieu.id)!;
+    return this.fondu(() => {
+      this.dedans = { salle, lieu };
+      this.limiter();
+      this.dehors.visible = false; salle.group.visible = true;
+      this.sky.setIndoor(salle.air);
+      this.character.teleport(salle.arrivee.x, salle.arrivee.y, salle.arrivee.z, salle.cap);
+      this.follow.reset(salle.cap);
+      this.ui.banner(salle.titre, salle.note);
+    });
+  }
+
+  sortir() {
+    const { salle, lieu } = this.dedans!, o = this.landmarks.get(lieu)!.porte!;
+    return this.fondu(() => {
+      this.dedans = null;
+      this.limiter();
+      this.dehors.visible = true; salle.group.visible = false;
+      this.sky.setIndoor(null);
+      this.character.teleport(o.position.x + Math.sin(o.cap) * 1.6, o.position.y + 0.1, o.position.z + Math.cos(o.cap) * 1.6, o.cap);
+      this.follow.reset(o.cap);
+    });
+  }
+
+  /** Position à montrer sur la carte : la porte du lieu quand on est à l'intérieur. */
+  private lieuCarte() { return this.dedans ? this.landmarks.get(this.dedans.lieu)!.porte!.position : this.focus(); }
+
+  focus() { return this.driving && this.car ? this.car.position : this.character.position; }
+
+  /** Vue d'accueil : lent mouvement autour du premier monument. */
+  private placeCamera(t: number) {
+    const [p, l] = [...this.landmarks][0], a = p.cap + Math.PI + 0.4 + Math.sin(this.calm ? 0 : t * 0.06) * 0.09;
+    const off = this.cam.aspect > 1 ? 13 : 0;
+    const x = l.focus.x + Math.sin(a) * 56, z = l.focus.z + Math.cos(a) * 56;
+    this.cam.position.set(x, this.hm.height(x, z) + 1.75, z);
+    this.cam.lookAt(l.focus.x + Math.cos(a) * -off, l.focus.y - 6, l.focus.z + Math.sin(a) * off);
+    if (this.cam.fov !== 58) { this.cam.fov = 58; this.cam.updateProjectionMatrix(); }
+    // Le personnage choisi pose au premier plan, tourné vers la caméra.
+    const f = new THREE.Vector3(); this.cam.getWorldDirection(f); f.y = 0; f.normalize();
+    const o = this.character.object, side = this.cam.aspect > 1 ? Math.min(2.1, this.cam.aspect * 1.05) : 0.35, dist = 5;
+    o.position.set(x + f.x * dist - f.z * side, 0, z + f.z * dist + f.x * side);
+    o.position.y = this.hm.height(o.position.x, o.position.z);
+    o.rotation.y = Math.atan2(-f.x, -f.z) - 0.25;
+  }
+
+  private frame(now: number) {
+    const raw = Math.max(0, (now - this.last) / 1000), dt = Math.min(0.1, raw);
+    this.last = now;
+    const playing = this.ui.screen === 'jeu', home = this.ui.screen === 'accueil', ciel = this.ui.screen === 'carte';
+    if (raw < 1) this.adapt(raw, playing);
+    this.elapsed += dt;
+    wind.value = this.elapsed;
+    if (playing || home) {
+      if (playing) this.hour = (this.hour + dt / 60) % 24; // une heure par minute
+      this.input.poll();
+      this.acc += dt;
+      while (this.acc >= STEP) { this.tick(); this.acc -= STEP; }
+    }
+    const alpha = this.acc / STEP, p = this.focus();
+    this.character.render(alpha, playing || home ? dt : 0);
+    this.car?.render(alpha, this.sky.night, this.driving);
+    this.character.object.visible = home || !this.driving;
+    if (home) this.placeCamera(this.elapsed);
+    else if (playing || ciel) {
+      const car = this.driving ? this.car : undefined;
+      if (playing || !this.dedans) this.follow.update(dt, this.input, (car ?? this.character).object.position, car ? { yaw: car.yaw, speed: car.speed } : null, (x, z) => (this.dedans ? -1e9 : this.hm.height(x, z)));
+      this.aerien.appliquer(this.cam, dt, ciel, this.calm);
+      if (ciel) this.etiquettes(); else this.hud(this.lieuCarte());
+    }
+    const eye = home ? this.cam.position : p;
+    this.veg.update(new THREE.Vector3(eye.x, 0, eye.z), LEVELS[this.level].view, ciel || this.aerien.vol > 0.35);
+    // Vue du ciel toujours en plein jour, pour rester lisible.
+    this.sky.update(ciel ? clamp(this.hour, 9.5, 15.5) : this.hour, home ? [...this.landmarks.values()][0].focus : ciel ? this.aerien.regard : p, this.elapsed);
+    this.town.setNight(this.sky.night);
+    this.mats.lampe.emissiveIntensity = this.dedans ? 2.2 : 0.25 + this.sky.night * 2.6;
+    this.mats.chute.map!.offset.y = this.elapsed * 0.55;
+    this.mats.eau.bumpMap!.offset.set(this.elapsed * 0.012, this.elapsed * 0.03);
+    if (!this.dedans) for (const l of this.landmarks.values()) l.anime?.(this.elapsed);
+    if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.cam);
+  }
+
+  private tick() {
+    if (!this.driving) {
+      this.character.step(STEP, this.input, this.follow.yaw);
+      this.distance += this.character.speed * STEP;
+    }
+    this.car?.drive(STEP, this.driving ? this.input : undefined);
+    this.world.step();
+    this.car?.afterStep(STEP);
+    // Filet de sécurité si un acteur passe sous le terrain.
+    const c = this.character.position, k = this.car?.position;
+    if (this.dedans) { if (c.y < this.dedans.salle.arrivee.y - 25) { const s = this.dedans.salle; this.character.teleport(s.arrivee.x, s.arrivee.y, s.arrivee.z, s.cap); } }
+    else if (!this.driving && c.y < this.hm.height(c.x, c.z) - 3) this.character.teleport(c.x, this.hm.height(c.x, c.z) + 0.5, c.z);
+    if (this.car && k && k.y < this.hm.height(k.x, k.z) - 3) this.car.teleport(k.x, this.hm.height(k.x, k.z) + 0.3, k.z, this.car.yaw);
+    if (this.distance > 25) this.ui.hideHelp();
+  }
+
+  private hud(p: THREE.Vector3) {
+    this.affiche = !this.dedans && this.bornes.proche(p) === this.lieu ? this.lieu : null;
+    const list = [];
+    if (this.driving && this.car) { if (Math.abs(this.car.speed) < 4) list.push({ a: 'voiture', touche: 'F', texte: 'Descendre' }); }
+    else {
+      if (this.passage) { /* rien pendant le fondu */ }
+      else if (this.surSeuil()) list.push({ a: 'interagir', touche: 'E', texte: this.dedans ? 'Sortir' : this.salles.get(this.lieu!.id)!.entrer });
+      else if (this.affiche) list.push({ a: 'interagir', touche: 'E', texte: 'Lire l’affiche' });
+      else if (this.character.butee < 1.5) list.push({ a: 'carte', touche: 'M', texte: 'Aller dans un autre lieu' });
+      if (this.car && !this.dedans && p.distanceTo(this.car.position) < 4.2) list.push({ a: 'voiture', touche: 'F', texte: 'Monter en voiture' });
+    }
+    this.ui.prompts(list);
+    this.ui.speed(this.driving && this.car ? Math.abs(this.car.speed) * 3.6 : null);
+    this.ui.drawMini(p.x, p.z, this.follow.yaw, this.capActeur(), this.driving || !this.car ? null : [this.car.position.x, this.car.position.z], this.driving ? 0.55 : 1.3, this.lieu && !this.dedans ? this.coins(this.lieu) : null, this.lieu && !this.dedans ? this.lieu.borne.position : null);
+  }
+
+  /** En mode automatique, réduit la qualité si l'affichage ralentit durablement. */
+  private adapt(dt: number, playing: boolean) {
+    this.fps += (1 / Math.max(dt, 0.004) - this.fps) * 0.04;
+    if (this.save.qualite !== 'auto' || !playing || this.level === 'basse') return;
+    this.slow = this.fps < (this.input.touch ? 28 : 40) ? this.slow + dt : 0;
+    if (this.slow > 4) this.setLevel(lower(this.level));
+  }
+}

@@ -1,0 +1,404 @@
+import * as THREE from 'three';
+import { rng } from '../core/math';
+
+type Draw = (c: CanvasRenderingContext2D, b: CanvasRenderingContext2D, s: number, r: () => number) => void;
+
+/** Dessine ensemble la couleur et le relief d'une matière répétable. */
+function pair(size: number, seed: number, draw: Draw) {
+  const make = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    return c;
+  };
+  const cc = make(), bc = make();
+  const c = cc.getContext('2d')!, b = bc.getContext('2d')!;
+  draw(c, b, size, rng(seed));
+  const tex = (cv: HTMLCanvasElement, srgb: boolean) => {
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  return { map: tex(cc, true), bumpMap: tex(bc, false) };
+}
+
+const hsl = (h: number, s: number, l: number, a = 1) => `hsl(${h} ${s}% ${l}% / ${a})`;
+
+function speckle(ctx: CanvasRenderingContext2D, s: number, r: () => number, n: number, alpha: number, max = 2.5) {
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = r() > 0.5 ? `rgb(255 240 210 / ${alpha * r()})` : `rgb(50 25 10 / ${alpha * r()})`;
+    const d = 0.5 + r() * max;
+    ctx.fillRect(r() * s, r() * s, d, d);
+  }
+}
+
+function blotches(ctx: CanvasRenderingContext2D, s: number, r: () => number, n: number, color: (r: () => number) => string, min: number, max: number, pur = false) {
+  for (let i = 0; i < n; i++) {
+    const x = r() * s, y = r() * s, d = min + r() * (max - min);
+    const col = color(r);
+    for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) {
+      if (x + ox + d < 0 || x + ox - d > s || y + oy + d < 0 || y + oy - d > s) continue;
+      const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, d);
+      g.addColorStop(0, col); g.addColorStop(1, pur ? col.replace(/\/.*\)/, '/ 0)') : 'transparent');
+      ctx.fillStyle = g;
+      ctx.fillRect(x + ox - d, y + oy - d, d * 2, d * 2);
+    }
+  }
+}
+
+/** Pierre de taille ocre du minaret, assises irrégulières. */
+export const stoneTex = () => pair(1024, 11, (c, b, s, r) => {
+  c.fillStyle = hsl(26, 30, 38); c.fillRect(0, 0, s, s);
+  b.fillStyle = '#303030'; b.fillRect(0, 0, s, s);
+  const rows = 14, h = s / rows;
+  for (let j = 0; j < rows; j++) {
+    let x = -r() * 60;
+    const first = x;
+    while (x < s + first) {
+      let w = 60 + r() * 95;
+      if (x + w > s + first - 45) w = s + first - x;
+      const l = 50 + r() * 15, hue = 29 + r() * 8;
+      for (const o of [0, s]) {
+        c.fillStyle = hsl(hue, 29 + r() * 9, l);
+        c.fillRect(x + o + 1.5, j * h + 1.5, w - 3, h - 3);
+        const g = 150 + r() * 80;
+        b.fillStyle = `rgb(${g} ${g} ${g})`;
+        b.fillRect(x + o + 2.5, j * h + 2.5, w - 5, h - 5);
+      }
+      x += w;
+    }
+  }
+  blotches(c, s, r, 60, (q) => hsl(q() > 0.5 ? 20 : 36, 40, q() > 0.5 ? 30 : 68, 0.16), 40, 170);
+  speckle(c, s, r, 26000, 0.28);
+  speckle(b, s, r, 22000, 0.5, 4);
+});
+
+/** Pisé des remparts : lits horizontaux et trous de boulin. */
+export const piseTex = () => pair(1024, 23, (c, b, s, r) => {
+  c.fillStyle = hsl(31, 32, 53); c.fillRect(0, 0, s, s);
+  b.fillStyle = '#a0a0a0'; b.fillRect(0, 0, s, s);
+  const rows = 6, h = s / rows;
+  for (let j = 0; j < rows; j++) {
+    c.fillStyle = hsl(28 + r() * 8, 32, 49 + r() * 11, 0.7); c.fillRect(0, j * h, s, h);
+    for (let k = 0; k < 9; k++) {
+      c.fillStyle = hsl(26, 38, 40 + r() * 24, 0.2); c.fillRect(0, j * h + r() * h, s, 2 + r() * 12);
+    }
+    b.fillStyle = 'rgb(40 40 40 / .75)'; b.fillRect(0, j * h, s, 5);
+    c.fillStyle = hsl(20, 40, 24, 0.35); c.fillRect(0, j * h, s, 4);
+  }
+  blotches(c, s, r, 80, (q) => hsl(q() > 0.4 ? 24 : 38, 38, q() > 0.5 ? 32 : 66, 0.22), 30, 150);
+  blotches(b, s, r, 160, (q) => (q() > 0.5 ? 'rgb(30 30 30 / .5)' : 'rgb(240 240 240 / .35)'), 8, 60);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < 5; i++) {
+    const x = (i + 0.5) * s / 5 + (r() - 0.5) * 14, y = j * h + 6;
+    c.fillStyle = hsl(20, 45, 11); c.fillRect(x, y, 17, 20);
+    b.fillStyle = '#000'; b.fillRect(x, y, 17, 20);
+  }
+  speckle(c, s, r, 30000, 0.3, 3.5);
+  speckle(b, s, r, 26000, 0.28, 5);
+});
+
+export const brickTex = () => pair(512, 31, (c, b, s, r) => {
+  c.fillStyle = hsl(22, 22, 52); c.fillRect(0, 0, s, s);
+  b.fillStyle = '#333'; b.fillRect(0, 0, s, s);
+  const rows = 16, cols = 8, h = s / rows, w = s / cols;
+  for (let j = 0; j < rows; j++) for (let i = -1; i < cols; i++) {
+    const x = i * w + (j % 2) * w / 2;
+    c.fillStyle = hsl(16 + r() * 9, 38, 44 + r() * 14); c.fillRect(x + 1.5, j * h + 1.5, w - 3, h - 3);
+    b.fillStyle = '#c8c8c8'; b.fillRect(x + 2, j * h + 2, w - 4, h - 4);
+  }
+  speckle(c, s, r, 9000, 0.25);
+});
+
+/** Panneau sculpté d'arabesques pour le portail. */
+export const carvedTex = () => pair(1024, 47, (c, b, s, r) => {
+  c.fillStyle = hsl(28, 44, 50); c.fillRect(0, 0, s, s);
+  b.fillStyle = '#444'; b.fillRect(0, 0, s, s);
+  const n = 8, q = s / n;
+  const curl = (ctx: CanvasRenderingContext2D, x: number, y: number, dir: number, col: string, lw: number) => {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let t = 0; t <= 1; t += 0.04) {
+      const a = t * Math.PI * 3.2 * dir, d = (1 - t) * q * 0.46;
+      const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+      if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    for (let k = 0; k < 5; k++) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate((k / 5) * Math.PI * 2 * dir);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(q * 0.33, 0, q * 0.12, q * 0.045, 0.5, 0, 7); ctx.fill(); ctx.restore();
+    }
+  };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) * q, y = (j + 0.5) * q, d = (i + j) % 2 ? 1 : -1;
+    curl(c, x + 2, y + 3, d, hsl(20, 45, 27), 10);
+    curl(c, x, y, d, hsl(33, 50, 63), 8);
+    curl(b, x, y, d, '#eee', 9);
+  }
+  blotches(c, s, r, 40, () => hsl(24, 40, 32, 0.25), 40, 140);
+  speckle(c, s, r, 16000, 0.25);
+});
+
+/** Détail de sol en niveaux de gris, multiplié par la couleur du relief. */
+export const groundTex = () => pair(1024, 59, (c, b, s, r) => {
+  c.fillStyle = '#cfcfcf'; c.fillRect(0, 0, s, s);
+  b.fillStyle = '#808080'; b.fillRect(0, 0, s, s);
+  blotches(c, s, r, 220, (q) => (q() > 0.5 ? 'rgb(255 250 235 / .3)' : 'rgb(95 85 65 / .28)'), 12, 90);
+  for (let i = 0; i < 15000; i++) {
+    const x = r() * s, y = r() * s, a = r() * 6.3, l = 4 + r() * 13, v = r();
+    c.strokeStyle = v > 0.5 ? 'rgb(255 250 220 / .3)' : 'rgb(70 65 45 / .26)';
+    c.lineWidth = 1 + r();
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke();
+  }
+  for (let i = 0; i < 480; i++) {
+    const x = r() * s, y = r() * s, d = 1.5 + r() * 4.5;
+    c.fillStyle = 'rgb(80 70 55 / .5)'; c.beginPath(); c.arc(x + 1, y + 1.5, d, 0, 7); c.fill();
+    c.fillStyle = `rgb(235 228 212 / ${0.5 + r() * 0.4})`; c.beginPath(); c.arc(x, y, d, 0, 7); c.fill();
+    b.fillStyle = '#fff'; b.beginPath(); b.arc(x, y, d, 0, 7); b.fill();
+  }
+  speckle(b, s, r, 20000, 0.5, 4);
+});
+
+export const asphaltTex = () => pair(512, 67, (c, b, s, r) => {
+  c.fillStyle = '#5f5d5a'; c.fillRect(0, 0, s, s);
+  b.fillStyle = '#808080'; b.fillRect(0, 0, s, s);
+  blotches(c, s, r, 50, (q) => (q() > 0.5 ? 'rgb(150 140 125 / .16)' : 'rgb(30 30 32 / .22)'), 20, 110);
+  speckle(c, s, r, 26000, 0.32, 1.8);
+  speckle(b, s, r, 20000, 0.8, 2.5);
+  c.strokeStyle = 'rgb(35 34 34 / .55)'; c.lineWidth = 1.6;
+  for (let i = 0; i < 7; i++) {
+    let x = r() * s, y = r() * s; c.beginPath(); c.moveTo(x, y);
+    for (let k = 0; k < 14; k++) { x += (r() - 0.5) * 34; y += r() * 18; c.lineTo(x, y); }
+    c.stroke();
+  }
+});
+
+/** Grappe de feuilles sur fond transparent. */
+export function leafTex(kind: 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier' | 'oranger') {
+  if (kind === 'palmier') return frondTex();
+  const s = 256, cv = document.createElement('canvas');
+  cv.width = cv.height = s;
+  const c = cv.getContext('2d')!, r = rng(kind.length * 97);
+  const broad = kind === 'olive' || kind === 'feuillu' || kind === 'oranger', n = broad ? 210 : 420;
+  for (let i = 0; i < n; i++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * s * 0.43;
+    const x = s / 2 + Math.cos(a) * d, y = s / 2 + Math.sin(a) * d;
+    c.save(); c.translate(x, y);
+    c.rotate(kind === 'cypres' ? -Math.PI / 2 + (r() - 0.5) * 1.1 : a + (r() - 0.5) * 2);
+    const l = 34 + (i / n) * 24 + r() * 10;
+    c.fillStyle = kind === 'feuillu' ? hsl(88 + r() * 16, 38, l - 11) : kind === 'oranger' ? (i > 190 ? hsl(28, 88, 52) : hsl(105 + r() * 14, 38, l - 14)) : kind === 'olive' ? hsl(72 + r() * 22, 20 + r() * 12, l) : kind === 'pin' ? hsl(82 + r() * 18, 32, l - 5) : hsl(100 + r() * 24, 28, l - 11);
+    c.beginPath();
+    if (kind === 'oranger' && i > 190) c.arc(0, 0, 11, 0, 7); else if (kind === 'feuillu' || kind === 'oranger') c.ellipse(0, 0, 13 + r() * 6, 8, 0, 0, 7); else if (kind === 'olive') c.ellipse(0, 0, 15 + r() * 6, 4.4, 0, 0, 7); else c.ellipse(0, 0, 15 + r() * 8, 2.5, 0, 0, 7);
+    c.fill(); c.restore();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+function frondTex() {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 512;
+  const c = cv.getContext('2d')!, r = rng(9);
+  c.lineCap = 'round';
+  for (let i = 0; i < 64; i++) for (const s of [-1, 1]) {
+    const y = 505 - i * 7.7, l = 62 * Math.sin(Math.min(1, 0.25 + (i / 64) * 1.1) * Math.PI) ** 0.6;
+    c.strokeStyle = hsl(84 + r() * 16, 30, 30 + r() * 18); c.lineWidth = 4.6;
+    c.beginPath(); c.moveTo(64, y); c.lineTo(64 + s * l, y - 34 - r() * 8); c.stroke();
+  }
+  c.strokeStyle = hsl(62, 32, 46); c.lineWidth = 7; c.beginPath(); c.moveTo(64, 512); c.lineTo(64, 12); c.stroke();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+/** Pavés irréguliers des ruelles. */
+export const cobbleTex = () => pair(512, 71, (c, b, s, r) => {
+  c.fillStyle = hsl(34, 12, 40); c.fillRect(0, 0, s, s); b.fillStyle = '#222'; b.fillRect(0, 0, s, s);
+  const n = 16, q = s / n;
+  for (let j = 0; j < n; j++) for (let i = -1; i < n; i++) {
+    const x = i * q + (j % 2) * q / 2, l = 52 + r() * 14;
+    c.fillStyle = hsl(32 + r() * 8, 13, l); c.beginPath(); c.roundRect(x + 1.5, j * q + 1.5, q - 3, q - 3, 6); c.fill();
+    b.fillStyle = '#ccc'; b.beginPath(); b.roundRect(x + 2, j * q + 2, q - 4, q - 4, 8); b.fill();
+  }
+  speckle(c, s, r, 12000, 0.25);
+});
+
+/** Enduit à la chaux, légèrement taché. */
+export const plasterTex = () => pair(512, 73, (c, b, s, r) => {
+  c.fillStyle = '#efe9de'; c.fillRect(0, 0, s, s); b.fillStyle = '#808080'; b.fillRect(0, 0, s, s);
+  blotches(c, s, r, 60, (q) => (q() > 0.5 ? 'rgb(255 252 244 / .4)' : 'rgb(190 170 140 / .07)'), 60, 200, true);
+  blotches(b, s, r, 160, (q) => (q() > 0.5 ? 'rgb(255 255 255 / .25)' : 'rgb(0 0 0 / .22)'), 6, 50, true);
+  speckle(c, s, r, 5000, 0.1);
+});
+
+/** Tuiles canal : rangs verticaux arrondis. */
+export const tileTex = (green = false) => pair(512, 79, (c, b, s, r) => {
+  const n = 12, m = 9, w = s / n, h = s / m;
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+    const l = (green ? 27 : 47) + r() * 13, H = green ? 145 + r() * 12 : 17 + r() * 10, S = green ? 38 : 36;
+    const g = c.createLinearGradient(i * w, 0, (i + 1) * w, 0), k = b.createLinearGradient(i * w, 0, (i + 1) * w, 0);
+    g.addColorStop(0, hsl(H, S, l * 0.42)); g.addColorStop(0.5, hsl(H, S, l * 1.1)); g.addColorStop(1, hsl(H, S, l * 0.42));
+    k.addColorStop(0, '#000'); k.addColorStop(0.5, '#fff'); k.addColorStop(1, '#000');
+    c.fillStyle = g; c.fillRect(i * w, j * h, w, h); b.fillStyle = k; b.fillRect(i * w, j * h, w, h);
+    c.fillStyle = 'rgb(20 10 5 / .4)'; c.fillRect(i * w, j * h, w, 4);
+  }
+  speckle(c, s, r, 7000, 0.3);
+});
+
+/** Zellige : étoiles à huit branches vertes, bleues, miel et blanches. */
+export const zelligeTex = () => pair(1024, 83, (c, b, s) => {
+  c.fillStyle = '#efe8d6'; c.fillRect(0, 0, s, s); b.fillStyle = '#b0b0b0'; b.fillRect(0, 0, s, s);
+  const n = 8, q = s / n, cols = ['#1f6f63', '#24427c', '#b9803a', '#2f8a7a'];
+  const star = (k: CanvasRenderingContext2D, x: number, y: number, R: number, f: string) => {
+    k.fillStyle = f; k.beginPath();
+    for (let a = 0; a < 16; a++) { const d = a % 2 ? R * 0.72 : R, t = (a * Math.PI) / 8; k.lineTo(x + Math.cos(t) * d, y + Math.sin(t) * d); }
+    k.closePath(); k.fill();
+  };
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+    const x = i * q, y = j * q, m = (i % n) + (j % n);
+    star(c, x, y, q * 0.44, cols[m % 4]); star(c, x, y, q * 0.24, '#efe8d6'); star(c, x, y, q * 0.13, cols[(m + 2) % 4]);
+    star(b, x, y, q * 0.44, '#fff');
+    c.save(); c.translate(x + q / 2, y + q / 2); c.rotate(Math.PI / 4); c.fillStyle = cols[(m + 1) % 4]; c.fillRect(-q * 0.14, -q * 0.14, q * 0.28, q * 0.28); c.restore();
+  }
+});
+
+/** Zellige à rosaces de douze branches : étoiles ocre, pétales noirs, tesselles bleues et vertes dans un entrelacs blanc.
+ *  Réseau hexagonal ; le carreau contient deux rosaces et mesure √3 × 1 fois leur écart. */
+export const rosaceTex = () => {
+  const A = 328, L = A * Math.sqrt(3), OCRE = [207, 148, 28], NOIR = [30, 27, 30], BLEU = [96, 124, 208], VERT = [70, 146, 128];
+  const t = pair(1024, 131, (c, b, s, r) => {
+    c.fillStyle = '#ebe4da'; c.fillRect(0, 0, s, s); b.fillStyle = '#fff'; b.fillRect(0, 0, s, s);
+    speckle(c, s, r, 9000, 0.12);
+    for (const k of [c, b]) { k.scale(s / L, s / A); k.lineJoin = 'round'; }
+    // Points donnés le long de l'axe (r) et en travers (t), depuis le centre de la rosace, à l'angle `a` en degrés.
+    const piece = (ox: number, oy: number, a: number, col: number[], pts: number[][]) => {
+      const q = (a * Math.PI) / 180, sn = Math.sin(q), cs = Math.cos(q), xy = pts.map(([u, v]) => [ox + u * sn + v * cs, oy + u * cs - v * sn]);
+      // Nuance propre à chaque tesselle, identique d'un bord à l'autre du carreau.
+      const mx = xy.reduce((n, p) => n + p[0], 0) / xy.length, my = xy.reduce((n, p) => n + p[1], 0) / xy.length, w = (v: number, m: number) => Math.round(((v % m) + m) % m) % Math.round(m);
+      const h = Math.sin(w(mx, L) * 12.9898 + w(my, A) * 78.233) * 43758.5453, f = 0.9 + (h - Math.floor(h)) * 0.22;
+      for (const k of [c, b]) {
+        k.beginPath(); for (const [x, y] of xy) k.lineTo(x, y); k.closePath();
+        k.fillStyle = k === c ? `rgb(${col.map((v) => Math.round(v * f)).join(' ')})` : '#c4c4c4'; k.fill();
+        k.strokeStyle = k === c ? 'rgb(92 78 66 / .7)' : '#555'; k.lineWidth = 1.3; k.stroke();
+      }
+    };
+    const sym = (demi: number[][]) => [...demi, ...demi.filter(([, v]) => v).reverse().map(([u, v]) => [u, -v])];
+    const etoile = (d: number, n: number, R: number, ri: number) => Array.from({ length: n * 2 }, (_, i) => { const q = (i * Math.PI) / n, m = i % 2 ? ri : R; return [d + Math.cos(q) * m, Math.sin(q) * m]; });
+    const petale = sym([[45, 0], [62, 11.5], [86, 11.5], [91, 0]]), vert = sym([[100, 0], [106, 12], [117, 12.5], [130, 0]]), bleu = sym([[115, 0], [121, 12], [135, 14.5], [143, 0]]);
+    const branche = sym([[82, 0], [92, 3.6], [95, 12.5], [99.5, 6], [108, 7.5], [103, 0]]), grain = sym([[30.5, 3.6], [40, 0]]), demi = sym([[162, 0], [149, 24.5], [145.5, 12.5], [134.5, 12], [144, 0]]);
+    const milieu = A / 2, coin = A / Math.sqrt(3), hexagone = Array.from({ length: 6 }, (_, i) => [coin + Math.cos((i * Math.PI) / 3) * 13, Math.sin((i * Math.PI) / 3) * 13]);
+    const chevron = [[0, 32.5], [12, 43], [12, 75.5], [0, 69.5], [-12, 75.5], [-12, 43]];
+    for (let i = -1; i <= 3; i++) for (let j = -1; j <= 2; j++) {
+      const x = (i * L) / 2, y = j * A + (i & 1 ? A / 2 : 0);
+      piece(x, y, 0, OCRE, etoile(0, 12, 22, 16));
+      for (let a = 0; a < 360; a += 30) { piece(x, y, a, NOIR, petale); piece(x, y, a, VERT, vert); piece(x, y, a + 15, NOIR, grain); piece(x, y, a + 15, NOIR, branche); piece(x, y, a + 15, BLEU, bleu); }
+      for (let a = 0; a < 360; a += 60) {
+        piece(x, y, a + 30, OCRE, demi); piece(x, y, a + 30, NOIR, hexagone);
+        piece(x, y, a, NOIR, etoile(milieu, 8, 17, 12.8));
+        for (const k of [1, -1]) piece(x, y, a, NOIR, chevron.map(([u, v]) => [milieu + u, v * k]));
+        for (let g = 0; g < 8; g++) { const q = ((g + 0.5) * Math.PI) / 4, cs = Math.cos(q), sn = Math.sin(q); piece(x, y, a, NOIR, [[30, 0], [23.5, 3.4], [23.5, -3.4]].map(([u, v]) => [milieu + u * cs - v * sn, u * sn + v * cs])); }
+      }
+    }
+  });
+  for (const m of [t.map, t.bumpMap]) m.repeat.set(1, Math.sqrt(3));
+  return t;
+};
+
+/** Stuc blanc ciselé. */
+export const stuccoTex = () => pair(512, 89, (c, b, s, r) => {
+  c.fillStyle = '#cbbb9e'; c.fillRect(0, 0, s, s); b.fillStyle = '#222'; b.fillRect(0, 0, s, s);
+  const n = 8, q = s / n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (const [k, f] of [[c, '#f2eadb'], [b, '#fff']] as const) {
+    k.strokeStyle = f; k.lineWidth = 6; const x = i * q, y = j * q;
+    k.beginPath(); k.moveTo(x + q / 2, y); k.lineTo(x + q, y + q / 2); k.lineTo(x + q / 2, y + q); k.lineTo(x, y + q / 2); k.closePath(); k.stroke();
+    k.beginPath(); k.arc(x + q / 2, y + q / 2, q * 0.2, 0, 7); k.stroke();
+    k.beginPath(); k.arc(x, y, q * 0.24, 0, 7); k.stroke();
+  }
+  speckle(c, s, r, 5000, 0.2);
+});
+
+/** Bois sombre clouté des portes. */
+export const woodTex = () => pair(512, 97, (c, b, s, r) => {
+  c.fillStyle = hsl(9, 42, 24); c.fillRect(0, 0, s, s); b.fillStyle = '#777'; b.fillRect(0, 0, s, s);
+  for (let i = 0; i < 260; i++) { c.fillStyle = hsl(8 + r() * 12, 40, 14 + r() * 20, 0.35); c.fillRect(r() * s, 0, 1 + r() * 4, s); }
+  for (let i = 0; i < 6; i++) { c.fillStyle = 'rgb(15 5 0 / .7)'; c.fillRect((i * s) / 6, 0, 4, s); b.fillStyle = '#000'; b.fillRect((i * s) / 6, 0, 5, s); }
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 12; i++) { const x = (i + 0.5) * s / 12, y = (j + 0.5) * s / 8; c.fillStyle = hsl(30, 22, 38); c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); b.fillStyle = '#fff'; b.beginPath(); b.arc(x, y, 6, 0, 7); b.fill(); }
+});
+
+/** Tapis de prière rouge à frises. */
+export const carpetTex = () => pair(512, 101, (c, b, s, r) => {
+  c.fillStyle = '#7d1420'; c.fillRect(0, 0, s, s); b.fillStyle = '#808080'; b.fillRect(0, 0, s, s);
+  for (let j = 0; j < 4; j++) {
+    const y = j * s / 4;
+    c.fillStyle = '#4e0b14'; c.fillRect(0, y, s, 14); c.fillStyle = '#c79a4e'; c.fillRect(0, y + 18, s, 3);
+    for (let i = 0; i < 8; i++) { const x = (i + 0.5) * s / 8; c.strokeStyle = '#c79a4e'; c.lineWidth = 3; c.beginPath(); c.arc(x, y + 76, 17, 0, 7); c.stroke(); c.fillStyle = '#26324f'; c.beginPath(); c.arc(x, y + 76, 9, 0, 7); c.fill(); }
+  }
+  speckle(c, s, r, 24000, 0.22, 2); speckle(b, s, r, 24000, 0.7, 2);
+});
+
+/** Damier de dalles claires et rosées. */
+export const pavingTex = (check: boolean) => pair(512, 103, (c, b, s, r) => {
+  const n = 8, q = s / n; b.fillStyle = '#999'; b.fillRect(0, 0, s, s);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    c.fillStyle = check && (i + j) % 2 ? hsl(12, 24, 58 + r() * 6) : hsl(40, 16, 78 + r() * 7); c.fillRect(i * q, j * q, q, q);
+    c.strokeStyle = 'rgb(90 75 60 / .5)'; c.lineWidth = 2; c.strokeRect(i * q, j * q, q, q);
+    b.strokeStyle = '#000'; b.lineWidth = 3; b.strokeRect(i * q, j * q, q, q);
+  }
+   speckle(c, s, r, 6000, 0.16);
+});
+
+/** Calcaire : strates, coulures et fissures. */
+export const rockTex = () => pair(1024, 107, (c, b, s, r) => {
+  c.fillStyle = '#b49a80'; c.fillRect(0, 0, s, s); b.fillStyle = '#777'; b.fillRect(0, 0, s, s);
+  blotches(c, s, r, 160, (q) => (q() > 0.55 ? 'rgb(226 208 182 / .35)' : q() > 0.5 ? 'rgb(150 82 50 / .3)' : 'rgb(80 68 58 / .3)'), 20, 170, true);
+  blotches(b, s, r, 420, (q) => (q() > 0.5 ? 'rgb(255 255 255 / .4)' : 'rgb(0 0 0 / .4)'), 8, 70, true);
+  for (let i = 0; i < 90; i++) { const x = r() * s, y = r() * s, l = 40 + r() * 200; c.fillStyle = 'rgb(60 46 36 / .16)'; c.fillRect(x, y, 2 + r() * 7, l); }
+  speckle(c, s, r, 26000, 0.32, 4); speckle(b, s, r, 26000, 0.5, 5);
+});
+
+/** Filets d'eau verticaux, sur fond transparent. */
+export function fallTex() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+  const c = cv.getContext('2d')!, r = rng(113);
+  c.fillStyle = 'rgb(205 226 230 / .3)'; c.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 420; i++) { const x = r() * 512, y = r() * 512, l = 60 + r() * 260, a = r() * 0.5; for (const o of [0, -512]) { const g = c.createLinearGradient(0, y + o, 0, y + o + l); g.addColorStop(0, 'transparent'); g.addColorStop(0.5, `rgb(255 255 255 / ${a})`); g.addColorStop(1, 'transparent'); c.fillStyle = g; c.fillRect(x, y + o, 2 + r() * 7, l); } }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/** Relief de vaguelettes pour les bassins. */
+export const rippleTex = () => pair(512, 109, (_c, b, s, r) => {
+  b.fillStyle = '#808080'; b.fillRect(0, 0, s, s);
+  blotches(b, s, r, 260, (q) => (q() > 0.5 ? 'rgb(255 255 255 / .3)' : 'rgb(0 0 0 / .3)'), 14, 60, true);
+}).bumpMap;
+
+/** Travées de façade : 4 x 4 cases (fenêtres, murs, rez-de-chaussée, corniches) et leurs lumières. */
+export function facadeTex() {
+  const S = 1024, q = 256, mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
+  const a = mk(), l = mk(), c = a.getContext('2d')!, e = l.getContext('2d')!, r = rng(131);
+  c.fillStyle = '#f3eee4'; c.fillRect(0, 0, S, S); e.fillStyle = '#000'; e.fillRect(0, 0, S, S);
+  blotches(c, S, r, 120, (k) => (k() > 0.5 ? 'rgb(255 255 250 / .3)' : 'rgb(160 138 108 / .07)'), 30, 140, true);
+  speckle(c, S, r, 16000, 0.12);
+  const shut = ['#38685c', '#3f6485', '#7a4a2e', '#8d8f86'];
+  for (let i = 0; i < 4; i++) {
+    const x = i * q;
+    // Fenêtre à volets, ou arc géminé pour la dernière case.
+    c.fillStyle = 'rgb(90 70 50 / .35)'; c.fillRect(x + 56, 62, 148, 142);
+    c.fillStyle = '#e6dccb'; c.fillRect(x + 52, 56, 152, 8); c.fillRect(x + 46, 200, 164, 11);
+    c.fillStyle = '#1f2a30'; c.fillRect(x + 88, 66, 80, 134);
+    if (i !== 3) for (const o of [56, 168]) { c.fillStyle = shut[i]; c.fillRect(x + o, 64, 32, 138); c.fillStyle = 'rgb(0 0 0 / .28)'; for (let y = 70; y < 198; y += 8) c.fillRect(x + o + 4, y, 24, 3); }
+    else { c.fillStyle = '#f3eee4'; c.fillRect(x + 52, 50, 152, 156); c.fillStyle = '#1f2a30'; for (const o of [96, 160]) { c.beginPath(); c.arc(x + o, 104, 25, 0, 7); c.fill(); c.fillRect(x + o - 21, 104, 42, 92); } }
+    c.strokeStyle = 'rgb(230 225 215 / .8)'; c.lineWidth = 4; if (i !== 3) { c.beginPath(); c.moveTo(x + 128, 66); c.lineTo(x + 128, 200); c.moveTo(x + 88, 118); c.lineTo(x + 168, 118); c.stroke(); }
+    if (i % 2 === 0) { e.fillStyle = i ? '#ffb765' : '#ffd08a'; e.fillRect(x + 88, 66, 80, 134); e.fillStyle = '#000'; e.fillRect(x + 126, 66, 4, 134); e.fillRect(x + 88, 116, 80, 4); }
+    // Rez-de-chaussée : porte cintrée, portail, rideau de boutique, vitrine.
+    const y = q * 2;
+    if (i === 0) { c.fillStyle = '#d9ccb4'; c.beginPath(); c.arc(x + 128, y + 104, 62, 0, 7); c.fill(); c.fillRect(x + 70, y + 104, 116, 152); c.fillStyle = '#5c3420'; c.beginPath(); c.arc(x + 128, y + 106, 48, 0, 7); c.fill(); c.fillRect(x + 84, y + 106, 88, 150); c.fillStyle = 'rgb(20 8 2 / .6)'; c.fillRect(x + 126, y + 62, 4, 194); }
+    if (i === 1) { c.fillStyle = '#2f5d54'; c.fillRect(x + 66, y + 52, 124, 204); c.fillStyle = 'rgb(255 255 255 / .1)'; for (let k = 0; k < 6; k++) c.fillRect(x + 76, y + 64 + k * 32, 104, 22); }
+    if (i === 2) { c.fillStyle = '#8b9296'; c.fillRect(x + 22, y + 60, 212, 196); c.fillStyle = 'rgb(20 25 30 / .35)'; for (let k = 0; k < 24; k++) c.fillRect(x + 22, y + 62 + k * 8, 212, 3); c.fillStyle = '#a5472f'; c.fillRect(x + 14, y + 24, 228, 34); }
+    if (i === 3) { c.fillStyle = '#26333a'; c.fillRect(x + 22, y + 66, 212, 190); c.fillStyle = '#c9b48d'; for (let k = 0; k < 9; k++) c.fillRect(x + 34 + (k % 3) * 66, y + 92 + Math.floor(k / 3) * 52, 44, 28); c.fillStyle = '#2f6f63'; c.fillRect(x + 14, y + 26, 228, 38); e.fillStyle = '#ffc67c'; e.fillRect(x + 22, y + 66, 212, 190); }
+    // Corniche.
+    c.fillStyle = 'rgb(70 50 30 / .3)'; c.fillRect(x, q * 3 + 90, q, 10); c.fillStyle = '#fffaf0'; c.fillRect(x, q * 3 + 60, q, 30);
+  }
+  const tex = (cv: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  return { map: tex(a), emissiveMap: tex(l) };
+}

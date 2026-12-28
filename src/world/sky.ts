@@ -1,0 +1,145 @@
+import * as THREE from 'three';
+import { clamp, lerp, smoothstep } from '../core/math';
+import type { Interior } from '../interiors/types';
+
+interface Key { h: number; zenith: string; horizon: string; sun: string; sunI: number; ambI: number; ground: string }
+const KEYS: Key[] = [
+  { h: 0, zenith: '#060b1c', horizon: '#16223d', sun: '#8fa8d8', sunI: 0.7, ambI: 0.95, ground: '#1b2130' },
+  { h: 5, zenith: '#0d1a3a', horizon: '#3c4668', sun: '#8fa8d8', sunI: 0.6, ambI: 0.9, ground: '#262a38' },
+  { h: 6.4, zenith: '#33548c', horizon: '#eda06e', sun: '#ff9a55', sunI: 1.5, ambI: 0.8, ground: '#6b5443' },
+  { h: 8.5, zenith: '#2f6cb8', horizon: '#c9d8df', sun: '#ffe2b4', sunI: 3.4, ambI: 1.15, ground: '#8d7a5c' },
+  { h: 13, zenith: '#2467b8', horizon: '#bdd6e6', sun: '#fff3dc', sunI: 4, ambI: 1.3, ground: '#96835f' },
+  { h: 16.5, zenith: '#2c68b0', horizon: '#dcd9c6', sun: '#ffdca4', sunI: 3.8, ambI: 1.15, ground: '#94795a' },
+  { h: 18.3, zenith: '#33568f', horizon: '#f0b077', sun: '#ffab5e', sunI: 3.1, ambI: 0.95, ground: '#7a5c48' },
+  { h: 19.4, zenith: '#2a3a70', horizon: '#dd7657', sun: '#ff7a45', sunI: 1.1, ambI: 0.75, ground: '#4d4048' },
+  { h: 20.5, zenith: '#0f1a3c', horizon: '#443f66', sun: '#8fa8d8', sunI: 0.6, ambI: 0.9, ground: '#262a38' },
+  { h: 24, zenith: '#060b1c', horizon: '#16223d', sun: '#8fa8d8', sunI: 0.7, ambI: 0.95, ground: '#1b2130' },
+];
+
+export class Sky {
+  readonly sun = new THREE.DirectionalLight('#fff', 3);
+  readonly hemi = new THREE.HemisphereLight('#fff', '#876', 1);
+  readonly fog = new THREE.Fog('#fff', 250, 4600);
+  readonly dir = new THREE.Vector3(0, 1, 0);
+  night = 0;
+  /** Ambiance d'une scène fermée ; `null` à l'extérieur. */
+  private clos: Interior['air'] | null = null;
+  private readonly dome: THREE.Mesh;
+  private readonly u;
+  private envHour = -99;
+  private env?: THREE.WebGLRenderTarget;
+
+  constructor(private scene: THREE.Scene, private pmrem: THREE.PMREMGenerator) {
+    this.u = {
+      zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() },
+      sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, time: { value: 0 },
+    };
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.u,
+      vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
+      fragmentShader: `
+        varying vec3 vDir; uniform vec3 zenith, horizon, sunCol, sunDir; uniform float night, time;
+        float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
+        float fb(vec2 p){ float a = .5, s = 0.; for(int i=0;i<5;i++){ s += a*n2(p); p = mat2(1.6,1.2,-1.2,1.6)*p; a *= .5; } return s; }
+        void main(){
+          vec3 d = normalize(vDir); float y = max(d.y, 0.0);
+          vec3 col = mix(horizon, zenith, 1.0 - pow(1.0 - y, 3.2));
+          float s = max(dot(d, sunDir), 0.0);
+          col += sunCol * (pow(s, 6.0) * .16 + pow(s, 60.0) * .3) * (1.0 - night);
+          col += sunCol * smoothstep(.99965, .9998, s) * mix(9.0, 1.4, night);
+          if (d.y > 0.0) {
+            vec2 p = d.xz / (d.y + .16) * 1.25 + time * .004;
+            float c = fb(p + fb(p * 1.7) * .6);
+            float m = smoothstep(.5, .82, c) * smoothstep(0.0, .16, d.y);
+            float lit = fb(p + sunDir.xz * .16 + fb(p * 1.7) * .6);
+            vec3 cc = mix(mix(horizon, vec3(1.0), .55), sunCol, .3) * mix(1.12, .1, night);
+            cc *= 1.0 - smoothstep(.45, .95, lit) * .38;
+            col = mix(col, cc, m * .8);
+            vec2 g = d.xz / (d.y + .4) * 130.0; float st = h2(floor(g));
+            col += step(.9965, st) * night * smoothstep(.45, .0, length(fract(g) - .5)) * (1.0 - m) * smoothstep(.02, .3, d.y);
+          }
+          gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), mat);
+    this.dome.frustumCulled = false;
+    this.dome.renderOrder = 10;
+    scene.add(this.dome, this.sun, this.sun.target, this.hemi);
+    scene.fog = this.fog;
+    this.sun.castShadow = true;
+    this.sun.shadow.bias = -0.00025;
+    this.sun.shadow.normalBias = 0.06;
+  }
+
+  private recul = 300;
+  private brume: [number, number] = [250, 4600];
+  /** Éloigne la brume pour la vue aérienne ; sans argument, revient au réglage du sol. */
+  setHaze(pres = 250, loin = 4600) { this.brume = [pres, loin]; [this.fog.near, this.fog.far] = this.brume; }
+
+  setShadow(size: number, half: number, recul = 300) {
+    this.recul = recul;
+    this.sun.shadow.normalBias = half > 200 ? 0.6 : 0.06;
+    const s = this.sun.shadow, c = s.camera;
+    this.sun.castShadow = size > 0;
+    if (!size) return;
+    if (s.mapSize.x !== size) { s.mapSize.set(size, size); s.map?.dispose(); s.map = null; }
+    c.left = c.bottom = -half; c.right = c.top = half; c.near = 1; c.far = recul * 2 + 20;
+    c.updateProjectionMatrix();
+  }
+
+  setIndoor(a: Interior['air'] | null) {
+    this.clos = a;
+    this.dome.visible = this.sun.visible = !a;
+    this.fog.near = a?.pres ?? this.brume[0]; this.fog.far = a?.loin ?? this.brume[1];
+    this.scene.environmentIntensity = a?.reflets ?? 0.28;
+  }
+
+  update(hour: number, focus: THREE.Vector3, elapsed: number) {
+    let i = 0;
+    while (i < KEYS.length - 2 && KEYS[i + 1].h <= hour) i++;
+    const a = KEYS[i], b = KEYS[i + 1], t = clamp((hour - a.h) / (b.h - a.h), 0, 1);
+    const mix = (out: THREE.Color, k: 'zenith' | 'horizon' | 'sun' | 'ground') => out.set(a[k]).lerp(new THREE.Color(b[k]), t);
+    mix(this.u.zenith.value, 'zenith'); mix(this.u.horizon.value, 'horizon'); mix(this.u.sunCol.value, 'sun');
+    this.sun.color.copy(this.u.sunCol.value);
+    this.sun.intensity = lerp(a.sunI, b.sunI, t);
+    this.hemi.color.copy(this.u.zenith.value).lerp(this.u.horizon.value, 0.55);
+    mix(this.hemi.groundColor, 'ground');
+    this.hemi.intensity = lerp(a.ambI, b.ambI, t) * 0.72;
+    this.fog.color.copy(this.u.horizon.value).lerp(this.u.zenith.value, 0.12);
+    this.night = this.u.night.value = 1 - smoothstep(5.2, 6.6, hour) * (1 - smoothstep(19.3, 20.4, hour));
+
+    // Lever à l'est, midi au sud, coucher à l'ouest-nord-ouest ; la nuit, une lune fixe.
+    const dayT = (hour - 5.8) / (19.9 - 5.8);
+    if (dayT > 0 && dayT < 1) {
+      const az = lerp(-0.15, Math.PI + 0.42, dayT), el = Math.sin(dayT * Math.PI) * 1.12 + 0.02;
+      this.dir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
+      this.sun.intensity *= smoothstep(0, 0.035, Math.min(dayT, 1 - dayT)) * 0.9 + 0.1;
+    } else this.dir.set(-0.45, 0.62, -0.5).normalize();
+    this.u.sunDir.value.copy(this.dir);
+    this.u.time.value = elapsed;
+
+    // Ombres stables : le cadre suit le joueur par pas d'un texel.
+    const cam = this.sun.shadow.camera, texel = (cam.right - cam.left) / this.sun.shadow.mapSize.x;
+    const right = new THREE.Vector3(0, 1, 0).cross(this.dir).normalize(), up = this.dir.clone().cross(right);
+    const r = Math.round(focus.dot(right) / texel) * texel, u = Math.round(focus.dot(up) / texel) * texel;
+    const p = right.multiplyScalar(r).addScaledVector(up, u).addScaledVector(this.dir, focus.dot(this.dir));
+    this.sun.target.position.copy(p);
+    this.sun.position.copy(p).addScaledVector(this.dir, this.recul);
+
+    if (this.clos) { this.fog.color.set(this.clos.brume); this.hemi.color.set(this.clos.ciel); this.hemi.groundColor.set(this.clos.sol); this.hemi.intensity = this.clos.force; return; }
+    if (Math.abs(hour - this.envHour) > 0.5) {
+      this.envHour = hour;
+      const s = new THREE.Scene();
+      s.add(new THREE.Mesh(this.dome.geometry, this.dome.material));
+      const next = this.pmrem.fromScene(s, 0, 0.1, 10);
+      this.scene.environment = next.texture;
+      this.scene.environmentIntensity = 0.28;
+      this.env?.dispose();
+      this.env = next;
+    }
+  }
+}
