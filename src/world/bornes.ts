@@ -50,6 +50,42 @@ const DESSINS: Record<string, Dessin> = {
     c.fillStyle = '#3a2a24'; c.fillRect(0, 0, W, IMG); c.fillStyle = '#e39a3b'; c.beginPath(); c.ellipse(384, 250, 270, 130, 0, 0, 7); c.fill();
     c.fillStyle = '#7d4a30'; for (let i = 0; i < 13; i++) { const x = i * 64, h = 120 + ((i * 53) % 90); forme(c, [[x - 32, 0], [x + 32, 0], [x + 3, h], [x - 3, h]]); forme(c, [[x - 6, IMG], [x + 58, IMG], [x + 27, IMG - h * 0.72]]); }
   },
+  'santa-cruz': (c) => {
+    c.fillStyle = '#2f7f9e'; c.fillRect(0, 300, W, 120); c.fillStyle = '#4c6f45'; forme(c, [[0, 330], [120, 210], [250, 150], [420, 300], [W, 350], [W, IMG], [0, IMG]]);
+    c.fillStyle = '#a4552f'; forme(c, [[96, 214], [110, 116], [270, 116], [284, 214]]); creneaux(c, 110, 270, 118, 26);
+    c.fillStyle = '#f3e6cc'; c.fillRect(478, 170, 84, 250); c.fillRect(462, 160, 116, 14); forme(c, [[498, 162], [520, 116], [542, 162]]); c.beginPath(); c.arc(520, 78, 11, 0, 7); c.fill(); forme(c, [[502, 122], [512, 86], [528, 86], [538, 122]]); c.beginPath(); c.arc(660, 330, 66, Math.PI, 0); c.fill(); c.fillRect(594, 328, 132, 92);
+    c.fillStyle = '#1b5a5c'; arc(c, 520, IMG, 24, 70); for (const x of [505, 535]) arc(c, x, 270, 9, 50); for (let i = 0; i < 5; i++) arc(c, 612 + i * 24, 380, 7, 22);
+  },
+  'front-de-mer': (c) => {
+    c.fillStyle = '#2f7f9e'; c.fillRect(0, 230, W, 190); c.fillStyle = '#4c6f45'; forme(c, [[0, 232], [90, 130], [190, 170], [330, 232]]); c.fillStyle = '#f7efdf'; c.fillRect(82, 100, 14, 34);
+    forme(c, [[520, 262], [690, 262], [668, 292], [540, 292]]); c.fillRect(556, 236, 90, 28); c.fillStyle = '#a4552f'; c.fillRect(590, 214, 18, 24);
+    c.fillStyle = '#f7efdf'; c.fillRect(0, 320, W, 16); c.fillRect(0, 396, W, 24); for (let x = 14; x < W; x += 40) { c.beginPath(); c.ellipse(x, 366, 8, 32, 0, 0, 7); c.fill(); }
+    c.strokeStyle = '#1b5a5c'; for (const x of [250, 430]) { c.lineWidth = 13; c.beginPath(); c.moveTo(x, IMG); c.quadraticCurveTo(x + 12, 220, x, 96); c.stroke(); c.lineWidth = 11; for (let i = 0; i < 7; i++) { const a = -Math.PI + (i * Math.PI) / 6; c.beginPath(); c.moveTo(x, 96); c.quadraticCurveTo(x + Math.cos(a) * 60, 74 + Math.sin(a) * 40, x + Math.cos(a) * 96, 124 + Math.sin(a) * 60); c.stroke(); } }
+  },
+  'place-1er-novembre': (c) => {
+    c.fillStyle = '#f7efdf'; c.fillRect(40, 190, 690, 230); c.fillRect(290, 150, 190, 60); forme(c, [[290, 152], [385, 92], [480, 152]]); c.fillStyle = '#4b5661'; forme(c, [[40, 192], [95, 110], [150, 192]]); forme(c, [[620, 192], [675, 110], [730, 192]]);
+    c.fillStyle = '#1b5a5c'; for (const x of [325, 385, 445]) arc(c, x, IMG, 21, 80); for (let i = 0; i < 10; i++) if (i < 3 || i > 6) c.fillRect(64 + i * 70, 226, 24, 56);
+    c.fillStyle = '#26474a'; for (const k of [-1, 1]) { const x = 385 + k * 170; c.fillRect(x - 46, 378, 92, 42); c.beginPath(); c.ellipse(x, 340, 30, 42, 0, 0, 7); c.fill(); c.beginPath(); c.arc(x, 288, 32, 0, 7); c.fill(); c.fillRect(x - 24, 340, 16, 40); c.fillRect(x + 8, 340, 16, 40); }
+  },
+  arenes: (c) => {
+    c.fillStyle = '#b0623a'; forme(c, [[30, 220], [W - 30, 220], [W - 50, IMG], [50, IMG]]); c.fillStyle = '#8c8a82'; c.fillRect(16, 176, W - 32, 48); c.fillStyle = '#6d3b20'; for (let i = 0; i < 9; i++) if (i < 3 || i > 5) { c.beginPath(); c.arc(98 + i * 72, 300, 17, 0, 7); c.fill(); }
+    c.fillStyle = '#f3e6cc'; c.fillRect(270, 150, 228, 270); c.fillStyle = '#1b5a5c'; arc(c, 384, IMG, 48, 84); for (const x of [300, 350, 402, 452]) c.fillRect(x, 186, 20, 48);
+  },
+  'disco-maghreb': (c) => {
+    c.fillStyle = '#f3e6cc'; c.fillRect(120, 0, 528, IMG); c.fillStyle = '#e5b13c'; c.fillRect(120, 226, 528, 26); c.fillStyle = '#1c2023'; c.fillRect(150, 152, 468, 66); c.fillStyle = '#f3c63a'; c.textAlign = 'center'; c.font = '800 50px "Figtree Variable", sans-serif'; c.fillText('DISCO MAGHREB', 384, 203); c.textAlign = 'left';
+    c.fillStyle = '#8d9093'; c.fillRect(160, 270, 200, 150); c.fillStyle = '#c2452f'; for (const x of [124, 370, 616]) c.fillRect(x, 252, 28, 168); c.fillStyle = '#5d8496'; for (const x of [200, 350, 500]) c.fillRect(x, 24, 64, 96);
+    c.fillStyle = '#4b5661'; c.fillRect(420, 262, 176, 112); c.fillStyle = '#f3ead3'; c.fillRect(436, 274, 144, 62); c.fillStyle = '#26333a'; for (const x of [474, 542]) { c.beginPath(); c.arc(x, 306, 17, 0, 7); c.fill(); }
+  },
+  'la-bastille': (c) => {
+    c.fillStyle = '#e2c79b'; c.fillRect(0, 0, 190, IMG); c.fillRect(578, 0, 190, IMG); c.fillStyle = '#5d8496'; for (const x of [34, 112, 604, 684]) for (const y of [30, 130]) c.fillRect(x, y, 46, 66);
+    for (const [x, t] of [[20, '#c2452f'], [270, '#2f7d58'], [520, '#2f6ea3']] as const) { for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#f7efdf' : t; forme(c, [[x + 20 + i * 32, 212], [x + 52 + i * 32, 212], [x + 38 + i * 38, 274], [x + i * 38, 274]]); } c.fillStyle = '#6d3b20'; c.fillRect(x, 350, 228, 70); }
+    ['#ef8a1f', '#cf3322', '#5b8f35', '#e5b13c', '#4a2550', '#ef8a1f'].forEach((t, i) => { c.fillStyle = t; for (let k = 0; k < 8; k++) { c.beginPath(); c.arc(38 + i * 122 + (k % 4) * 27 + (i > 1 ? 14 : 0) + (i > 3 ? 14 : 0), 344 - Math.floor(k / 4) * 20, 15, 0, 7); c.fill(); } });
+  },
+  'sacre-coeur': (c) => {
+    c.fillStyle = '#c98a45'; for (const x of [130, 528]) { c.fillRect(x, 96, 110, 324); c.fillStyle = '#a4552f'; forme(c, [[x - 10, 98], [x + 55, 44], [x + 120, 98]]); c.fillStyle = '#f7efdf'; for (const y of [150, 238, 320]) c.fillRect(x, y, 110, 9); c.fillStyle = '#1b5a5c'; for (const k of [30, 80]) arc(c, x + k, 142, 12, 22); c.fillStyle = '#c98a45'; }
+    arc(c, 384, IMG, 144, 150); c.fillStyle = '#1d4c80'; arc(c, 384, IMG, 128, 150); c.fillStyle = '#c98a45'; arc(c, 384, IMG, 100, 150); c.fillStyle = '#f0c27b'; for (let i = 0; i <= 8; i++) { const a = Math.PI + (i * Math.PI) / 8; c.beginPath(); c.arc(384 + Math.cos(a) * 114, 270 + Math.sin(a) * 114, 8, 0, 7); c.fill(); }
+    c.fillStyle = '#1d4c80'; c.beginPath(); c.arc(384, 252, 34, 0, 7); c.fill(); for (const x of [324, 384, 444]) arc(c, x, 396, 21, 50); c.fillStyle = '#f7efdf'; for (let i = 0; i < 3; i++) c.fillRect(90 - i * 26, 390 + i * 10, 588 + i * 52, 8);
+  },
 };
 
 function affiche(p: Place) {

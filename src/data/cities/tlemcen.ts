@@ -1,8 +1,11 @@
+import { reliefTlemcen } from '../../world/heightmap';
 import type { City } from '../types';
 
 export const tlemcen: City = {
   id: 'tlemcen',
   nom: 'Tlemcen',
+  accroche: 'Flânez dans ses ruelles, montez à Lalla Setti, descendez dans les grottes.',
+  relief: reliefTlemcen,
   taille: [1200, 1200],
   // Une seule promenade : chaque lieu s'ouvre dessus, à quelques pas du suivant.
   routes: [
@@ -13,7 +16,7 @@ export const tlemcen: City = {
     { id: 'acces-beni-add', largeur: 5, sol: 'pave', lissage: 9, points: [[310, 2], [310, 40]] },
   ],
   panneaux: [
-    { position: [366, 13], cap: -Math.PI / 2, lignes: ['Oran', 'Alger'], note: 'Bientôt disponible' },
+    { position: [366, 13], cap: -Math.PI / 2, lignes: ['Oran'], note: 'À visiter depuis la carte' },
   ],
   quartiers: [
     // S'arrête après Sidi Boumediene : El Ourit et les grottes sont hors de la ville.

@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import { fbm, smoothstep } from '../core/math';
-import { CELL, Heightmap, inOurit, naturalHeight } from './heightmap';
+import type { Relief } from '../data/types';
+import { CELL, Heightmap } from './heightmap';
 import { asphaltTex, cobbleTex, groundTex, pavingTex } from './textures';
 
 const C = (h: string) => new THREE.Color(h);
 const DRY = C('#b9a263'), GREEN = C('#7f8a48'), EARTH = C('#a88760'), ROCK = C('#a08b74'), PINE = C('#56683c'), DIRT = C('#b3966c'), TOWN = C('#b8a68a'), LUSH = C('#7d9c46'), RED = C('#c08a66');
 
 /** Couleur du sol selon l'altitude, la pente et l'humidité. */
-function groundColor(x: number, z: number, slope: number, road: number, out: THREE.Color) {
+function groundColor(relief: Relief, x: number, z: number, slope: number, road: number, out: THREE.Color) {
   const m = fbm(x / 130, z / 130, 4, 101), n = fbm(x / 28, z / 28, 3, 131);
   out.copy(DRY).lerp(GREEN, smoothstep(-0.2, 0.35, m + n * 0.45));
   out.lerp(EARTH, smoothstep(0.08, 0.42, n - m * 0.5) * 0.7);
-  out.lerp(PINE, smoothstep(170, 420, z) * smoothstep(-0.25, 0.2, m) * 0.75);
+  out.lerp(PINE, (relief.mer === undefined ? smoothstep(170, 420, z) : relief.pinede(x, z) ? 1 : 0) * smoothstep(-0.25, 0.2, m) * 0.75);
   out.lerp(ROCK, smoothstep(0.42, 0.8, slope + n * 0.2));
   out.lerp(DIRT, (1 - smoothstep(-1, 5, road + n * 4)) * 0.85);
-  if (inOurit(x, z)) out.lerp(slope > 1.9 + n * 0.8 ? RED : LUSH, 0.8);
+  if (relief.humide?.(x, z)) out.lerp(slope > 1.9 + n * 0.8 ? RED : LUSH, 0.8);
   out.offsetHSL(0, 0, n * 0.035);
   return out;
 }
@@ -35,6 +36,7 @@ function groundMaterial() {
 export function buildTerrain(hm: Heightmap) {
   const group = new THREE.Group();
   const mat = groundMaterial();
+  const { relief } = hm.city, naturalHeight = relief.hauteur;
   const chunk = 25, col = new THREE.Color();
   for (let cj = 0; cj < hm.nz; cj += chunk) for (let ci = 0; ci < hm.nx; ci += chunk) {
     const w = Math.min(chunk, hm.nx - ci), d = Math.min(chunk, hm.nz - cj);
@@ -45,7 +47,7 @@ export function buildTerrain(hm: Heightmap) {
       const h = at(i, j), dx = (at(i + 1, j) - at(i - 1, j)) / (2 * CELL), dz = (at(i, j + 1) - at(i, j - 1)) / (2 * CELL);
       const l = Math.hypot(dx, 1, dz);
       pos.push(x, h - drop, z); nor.push(-dx / l, 1 / l, -dz / l); uv.push(x / 7, z / 7);
-      groundColor(x, z, Math.hypot(dx, dz), hm.roadDist[j * (hm.nx + 1) + i], col);
+      groundColor(relief, x, z, Math.hypot(dx, dz), hm.roadDist[j * (hm.nx + 1) + i], col);
       const u = hm.urban(x, z);
       if (u > 0) col.lerp(TOWN, u * 0.85);
       color.push(col.r, col.g, col.b);
@@ -82,12 +84,12 @@ export function buildTerrain(hm: Heightmap) {
 function farTerrain(hm: Heightmap, mat: THREE.Material) {
   const R = 6400, S = 100, n = (R * 2) / S;
   const pos: number[] = [], uv: number[] = [], color: number[] = [], idx: number[] = [];
-  const col = new THREE.Color();
+  const col = new THREE.Color(), { relief } = hm.city, naturalHeight = relief.hauteur;
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
     const x = i * S - R, z = j * S - R, h = naturalHeight(x, z);
     pos.push(x, h, z); uv.push(x / 7, z / 7);
     const sl = Math.hypot(naturalHeight(x + 30, z) - h, naturalHeight(x, z + 30) - h) / 30;
-    groundColor(x, z, sl, 999, col); color.push(col.r, col.g, col.b);
+    groundColor(relief, x, z, sl, 999, col); color.push(col.r, col.g, col.b);
     if (i < n && j < n && !(x >= -hm.halfX && x < hm.halfX && z >= -hm.halfZ && z < hm.halfZ)) {
       const a = j * (n + 1) + i, c = a + n + 1;
       idx.push(a, c, a + 1, a + 1, c, c + 1);
@@ -100,6 +102,15 @@ function farTerrain(hm: Heightmap, mat: THREE.Material) {
   g.setIndex(idx);
   g.computeVertexNormals();
   return new THREE.Mesh(g, mat);
+}
+
+/** Nappe de mer jusqu'à l'horizon. */
+export function buildSea(niveau: number, mat: THREE.Material) {
+  const g = new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), uv = g.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 900, uv.getY(i) * 900);
+  const m = new THREE.Mesh(g, mat);
+  m.position.y = niveau; m.receiveShadow = true;
+  return m;
 }
 
 /** Chaussées drapées sur le relief, avec marquage au sol. */

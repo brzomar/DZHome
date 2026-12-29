@@ -16,6 +16,8 @@ export interface UIEvents {
   sensitivity(v: number): void;
   hour(h: number): void;
   son(on: boolean): void;
+  /** Ville choisie à l'accueil ou sur la carte. */
+  ville(id: string): void;
   /** Lieu choisi sur la carte. */
   voyager(id: string): void;
   /** Déplacement en pixels, facteur de zoom ou recadrage de la vue aérienne. */
@@ -35,15 +37,20 @@ export class UI {
   private readonly debut: string;
   private lastFocus: HTMLElement | null = null;
 
-  constructor(private city: City, private ev: UIEvents, save: Save, private touch: boolean) {
+  constructor(private city: City, villes: City[], private ev: UIEvents, save: Save, private touch: boolean, suite: boolean) {
+    this.attendu = suite;
+    document.title = `DZHome, ${city.nom} en 3D`; el('#vue').setAttribute('aria-label', `Vue 3D de ${city.nom}`); document.documentElement.dataset.ville = city.id;
     this.debut = save.commence ? 'Continuer' : 'Commencer';
     document.body.classList.toggle('tactile', touch);
     el('#ui').innerHTML = `
     <section id="accueil" class="ecran" aria-labelledby="titre">
       <div class="accueil-corps">
-        <h1 id="titre">Tlemcen</h1>
-        <p class="accroche">Flânez dans ses ruelles, montez à Lalla Setti, descendez dans les grottes.</p>
+        <h1 id="titre">${city.nom}</h1>
+        <p class="accroche">${city.accroche}</p>
         <div id="depart">
+          <fieldset class="choix"><legend>Votre ville</legend>
+            ${villes.map((v) => `<label><input type="radio" name="ville" value="${v.id}"${v === city ? ' checked' : ''}><span>${v.nom}</span></label>`).join('')}
+          </fieldset>
           <fieldset class="choix"><legend>Votre personnage</legend>
             <label><input type="radio" name="look" value="femme"><span>Femme</span></label>
             <label><input type="radio" name="look" value="homme"><span>Homme</span></label>
@@ -77,7 +84,7 @@ export class UI {
     <section id="carte" class="ecran" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="carte-titre" hidden>
       <div class="carte-zone" aria-hidden="true"></div>
       <div id="etiquettes" aria-hidden="true">${city.lieux.map((l) => `<button tabindex="-1" data-id="${l.id}">${LOZENGE}<strong>${l.nom}</strong></button>`).join('')}</div>
-      <div class="carte-panneau"><h2 id="carte-titre">Où voulez-vous aller ?</h2><ol id="lieux" aria-label="Lieux à visiter"></ol></div>
+      <div class="carte-panneau"><h2 id="carte-titre">Où voulez-vous aller ?</h2><ol id="lieux" aria-label="Lieux à visiter"></ol><div class="villes">${villes.filter((v) => v !== city).map((v) => `<button data-ville="${v.id}">Visiter ${v.nom}</button>`).join('')}</div></div>
       <button class="fermer">Fermer</button>
       <div class="carte-outils"><button data-zoom="0.75" aria-label="Zoomer">+</button><button data-zoom="1.33" aria-label="Dézoomer">−</button><button data-cadrer>Tout voir</button></div>
     </section>
@@ -99,6 +106,8 @@ export class UI {
     this.mini = el<HTMLCanvasElement>('#mini canvas').getContext('2d')!;
     el<HTMLInputElement>(`input[value=${save.look}]`).checked = true;
     document.querySelectorAll<HTMLInputElement>('input[name=look]').forEach((i) => i.addEventListener('change', () => ev.look(i.value as Look)));
+    document.querySelectorAll<HTMLInputElement>('input[name=ville]').forEach((i) => i.addEventListener('change', () => ev.ville(i.value)));
+    document.querySelectorAll<HTMLElement>('button[data-ville]').forEach((b) => b.addEventListener('click', () => ev.ville(b.dataset.ville!)));
     // Un appui avant la fin du chargement est retenu : la visite commence dès que tout est prêt.
     el('#commencer').addEventListener('click', () => { if (this.pret) ev.start(); else { this.attendu = true; el('#commencer').setAttribute('aria-busy', 'true'); el('#commencer').textContent = 'Encore un instant…'; } });
     el('#btn-son').addEventListener('click', () => { const on = el('#btn-son').getAttribute('aria-pressed') !== 'true'; el('#btn-son').setAttribute('aria-pressed', String(on)); ev.son(on); });
@@ -117,6 +126,7 @@ export class UI {
       const f = [...el(`#${this.screen}`).querySelectorAll<HTMLElement>('button, a[href], input, select')].filter((x) => x.tabIndex >= 0 && x.offsetParent), a = f[0], z = f[f.length - 1];
       if (e.shiftKey && document.activeElement === a) { z.focus(); e.preventDefault(); } else if (!e.shiftKey && document.activeElement === z) { a.focus(); e.preventDefault(); }
     });
+    if (suite) { el('#commencer').setAttribute('aria-busy', 'true'); el('#commencer').textContent = 'Encore un instant…'; }
     this.brancherVue();
     const b = (n: string) => el(`[data-b=${n}]`);
     this.touchParts = { pad: el('#pad'), knob: el('#pad i'), buttons: { frein: b('frein'), gaz: b('gaz') } };
@@ -271,6 +281,7 @@ export class UI {
       const sh = (hm.height(wx + 8, wz) - hm.height(wx - 8, wz) + hm.height(wx, wz + 8) - hm.height(wx, wz - 8)) * 4.2;
       const k = Math.min(1, Math.max(0, (e - 30) / 160)), o = (j * w + i) * 4;
       img.data[o] = 34 + k * 50 + sh; img.data[o + 1] = 70 + k * 30 + sh; img.data[o + 2] = 72 + k * 12 + sh; img.data[o + 3] = 255;
+      if (hm.city.relief.mer !== undefined && e < hm.city.relief.mer) { img.data[o] = 38; img.data[o + 1] = 104; img.data[o + 2] = 140; }
     }
     x.putImageData(img, 0, 0);
     const path = (p: Vec2[]) => { x.beginPath(); p.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo']((a + hm.halfX) * s, (b + hm.halfZ) * s)); };

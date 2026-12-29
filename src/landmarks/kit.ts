@@ -51,12 +51,31 @@ export function createMaterials() { // teintes relevées sur des photos du site
     claustra: std({ color: '#c9b48c', emissive: '#ffe2ae', emissiveIntensity: 0.32 }),
     jour: std({ color: '#fff', emissive: '#fff3dc', emissiveIntensity: 0.75 }),
     lampe: std({ color: '#fff2d0', emissive: '#ffcf8a', emissiveIntensity: 2.2 }),
+    // Matières d'Oran.
+    pierreBlanche: std({ ...plaster, bumpScale: 2, color: '#f3e6cd' }),
+    pierreBlonde: std({ ...plaster, bumpScale: 2, color: '#eacb9c' }),
+    briqueJaune: std({ ...brickTex(), bumpScale: 2, color: new THREE.Color(1.3, 1.85, 1.15) }),
+    tomette: std({ ...pavingTex(true), bumpScale: 1, roughness: 0.8, color: '#e39a78' }),
+    blanc: std({ color: '#e9e5da', roughness: 0.9 }),
+    carreau: std({ color: '#33505f', roughness: 0.25, envMapIntensity: 0.7 }),
+    beton: std({ ...plaster, bumpScale: 2, color: '#a9a69d' }),
+    ardoise: std({ color: '#4b5661', roughness: 0.6 }),
+    volet: std({ color: '#5d8496', roughness: 0.7 }),
+    rideau: std({ color: '#a3a19a', roughness: 0.5, metalness: 0.4 }),
+    lion: std({ color: '#47564c', roughness: 0.45, metalness: 0.45 }),
+    or: std({ color: '#c98f3c', roughness: 0.5, metalness: 0.2 }),
+    sable: std({ ...plaster, bumpScale: 2, color: '#d9b57c' }),
+    brun: std({ color: '#5a3b30', roughness: 0.75 }),
+    azur: std({ color: '#3f7fae', roughness: 0.5 }),
+    toileRouge: std({ color: '#c2452f', side: THREE.DoubleSide }), toileVerte: std({ color: '#2f7d58', side: THREE.DoubleSide }), toileBleue: std({ color: '#2f6ea3', side: THREE.DoubleSide }), toileJaune: std({ color: '#e5b13c', side: THREE.DoubleSide }), toileBlanche: std({ color: '#f1ece0', side: THREE.DoubleSide }),
+    agrume: std({ color: '#ef8a1f', roughness: 0.6 }), tomate: std({ color: '#cf3322', roughness: 0.4 }), verdure: std({ color: '#5b8f35' }), aubergine: std({ color: '#4a2550', roughness: 0.35 }), sardine: std({ color: '#b9c6cf', roughness: 0.25, metalness: 0.5 }),
+    mer: std({ color: '#1f6286', roughness: 0.22, metalness: 0.05, bumpMap: rippleTex(), bumpScale: 0.8, envMapIntensity: 1.6 }),
     eau: std({ color: '#2f7478', roughness: 0.06, metalness: 0.1, bumpMap: rippleTex(), bumpScale: 0.6, envMapIntensity: 3 }),
   };
 }
 export type Materials = ReturnType<typeof createMaterials>;
 export type MatKey = keyof Materials;
-export const TILE: Partial<Record<MatKey, number>> = { pierre: 5, pise: 5.1, brique: 1.6, sculpte: 2.6, chaux: 4, creme: 4, ocre: 4, tuile: 2.6, vernis: 2.6, zellige: 1.8, rosace: 1.56, stuc: 1.5, stucOcre: 1.4, bronze: 1.5, bois: 1.6, dalle: 4, damier: 8, roche: 7, travertin: 5, humide: 6, falaise: 6, bassin: 9, eau: 5, chute: 5, grotte: 5 };
+export const TILE: Partial<Record<MatKey, number>> = { pierreBlanche: 5, pierreBlonde: 4, briqueJaune: 1.6, tomette: 6, beton: 4, sable: 4, pierre: 5, pise: 5.1, brique: 1.6, sculpte: 2.6, chaux: 4, creme: 4, ocre: 4, tuile: 2.6, vernis: 2.6, zellige: 1.8, rosace: 1.56, stuc: 1.5, stucOcre: 1.4, bronze: 1.5, bois: 1.6, dalle: 4, damier: 8, roche: 7, travertin: 5, humide: 6, falaise: 6, bassin: 9, eau: 5, chute: 5, grotte: 5 };
 
 /** Coordonnées de texture projetées selon la face dominante, à l'échelle du monde. Géométrie non indexée. */
 export function boxUV(g: THREE.BufferGeometry, tile: number) {

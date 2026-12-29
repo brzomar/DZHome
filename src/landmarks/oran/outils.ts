@@ -1,0 +1,45 @@
+import * as THREE from 'three';
+import { arcade, type Builder, type MatKey } from '../kit';
+
+/** Image peinte (enseigne, mosaïque, drapeau) posée sur un plan de w × h mètres. */
+export function peinture(s: { extra: THREE.Group }, m: THREE.Matrix4, w: number, h: number, dessin: (c: CanvasRenderingContext2D, W: number, H: number) => void, o: { px?: number; lumiere?: number; decoupe?: boolean } = {}) {
+  const cv = document.createElement('canvas'), k = o.px ?? 128;
+  cv.width = Math.min(2048, Math.round(w * k)); cv.height = Math.min(2048, Math.round(h * k));
+  dessin(cv.getContext('2d')!, cv.width, cv.height);
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.7, side: THREE.DoubleSide, alphaTest: o.decoupe ? 0.5 : 0, ...(o.lumiere ? { emissive: '#fff', emissiveMap: map, emissiveIntensity: o.lumiere } : {}) }));
+  mesh.applyMatrix4(m); mesh.receiveShadow = true;
+  s.extra.add(mesh);
+}
+
+export interface Facade { w: number; etages: number; volets: MatKey; y0?: number; pas?: number; haut?: number; balcons?: 'tous' | 'un-sur-deux' | 'aucun'; cadre?: MatKey }
+/** Fenêtres à volets, balcons de fer et bandeaux, sur un mur dans le plan z = 0. */
+export function facade(b: Builder, m: THREE.Matrix4 | undefined, o: Facade) {
+  const { w, etages } = o, y0 = o.y0 ?? 4.2, e = o.haut ?? 3.3, n = Math.max(1, Math.round(w / (o.pas ?? 3.2))), s = w / n, cadre = o.cadre ?? 'chaux';
+  const p = (mat: MatKey, a: number, h: number, d: number, x: number, y: number, z: number) => b.add(mat, new THREE.BoxGeometry(a, h, d).translate(x, y, z), m, false);
+  for (let j = 0; j < etages; j++) {
+    const y = y0 + j * e;
+    p(cadre, w, 0.14, 0.16, 0, y, 0.06);
+    for (let i = 0; i < n; i++) {
+      const x = -w / 2 + (i + 0.5) * s, balcon = o.balcons === 'tous' || (o.balcons !== 'aucun' && (i + j) % 2 === 0);
+      p('carreau', 1.05, 2.15, 0.05, x, y + 1.35, 0.02); p(cadre, 1.4, 0.14, 0.14, x, y + 2.5, 0.06); p(cadre, 0.06, 2.1, 0.07, x, y + 1.35, 0.04);
+      for (const k of [-1, 1]) p(o.volets, 0.5, 2.15, 0.07, x + k * 0.8, y + 1.35, 0.05);
+      if (!balcon) { p(cadre, 1.3, 0.1, 0.22, x, y + 0.24, 0.1); continue; }
+      p(cadre, 2.1, 0.13, 0.85, x, y + 0.14, 0.42); p('fer', 2.1, 0.05, 0.05, x, y + 1.12, 0.82);
+      for (const k of [-1, 1]) p('fer', 0.05, 0.05, 0.8, x + k * 1.03, y + 1.12, 0.42);
+      for (let q = 0; q < 9; q++) p('fer', 0.03, 0.95, 0.03, x - 1.03 + q * 0.2575, y + 0.65, 0.82);
+    }
+  }
+}
+
+/** Immeuble oranais : arcades ou boutiques au rez-de-chaussée, étages à balcons. Façade en z = 0, tournée vers +z. */
+export function immeuble(b: Builder, m: THREE.Matrix4, o: Facade & { d: number; mur: MatKey; arcades?: number }) {
+  const y0 = o.y0 ?? 4.2, H = y0 + o.etages * (o.haut ?? 3.3) + 0.4, f = o.arcades ?? 0;
+  b.add(o.mur, new THREE.BoxGeometry(o.w, H - y0 + 0.3, o.d).translate(0, (H + y0 - 0.3) / 2, -o.d / 2), m);
+  b.add(o.mur, new THREE.BoxGeometry(o.w, y0 + 1, o.d - f).translate(0, y0 / 2 - 0.5, -(o.d + f) / 2), m);
+  if (f) arcade(b, m, o.mur, -o.w / 2, o.w / 2, Math.round(o.w / 4.4), { y0: -0.5, spring: 2.2, top: y0, z: -0.3, t: 0.6, pile: 1, swell: 1.001 });
+  const n = Math.round(o.w / 4.4), s = o.w / n;
+  for (let i = 0; i < n; i++) { b.add('carreau', new THREE.BoxGeometry(s - 1.3, 2.5, 0.06).translate(-o.w / 2 + (i + 0.5) * s, 1.5, -f + 0.04), m, false); b.add(o.volets, new THREE.BoxGeometry(s - 1, 0.5, 0.14).translate(-o.w / 2 + (i + 0.5) * s, 3, -f + 0.08), m, false); }
+  facade(b, m, o); facade(b, m.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -o.d)), { ...o, balcons: 'aucun' });
+  b.add('chaux', new THREE.BoxGeometry(o.w + 0.5, 0.4, 0.9).translate(0, H, 0.1), m, false); b.add(o.mur, new THREE.BoxGeometry(o.w, 0.9, 0.3).translate(0, H + 0.5, -0.2), m, false);
+}

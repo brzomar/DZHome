@@ -4,12 +4,14 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { VILLES } from '../data/cities';
 import type { City, Place, Vec2 } from '../data/types';
 import { Bornes } from '../world/bornes';
 import { LANDMARKS } from '../landmarks';
 import { createMaterials, type Materials } from '../landmarks/kit';
 import type { Landmark } from '../landmarks/types';
 import { grotte } from '../interiors/grotte';
+import { bibliotheque } from '../interiors/bibliotheque';
 import { sallePriere } from '../interiors/priere';
 import type { Interior } from '../interiors/types';
 import { Car } from '../player/car';
@@ -18,7 +20,7 @@ import { FollowCamera } from '../player/camera';
 import { Heightmap } from '../world/heightmap';
 import { Sky } from '../world/sky';
 import { buildSigns } from '../world/signs';
-import { buildRoads, buildTerrain } from '../world/terrain';
+import { buildRoads, buildSea, buildTerrain } from '../world/terrain';
 import { Town } from '../world/town';
 import { Vegetation, wind } from '../world/vegetation';
 import { UI } from '../ui/ui';
@@ -64,6 +66,7 @@ export class Game {
   /** Scènes intérieures : construites à la première entrée, pour ne pas retarder le démarrage. */
   private readonly interieurs: Record<string, { invite: string; faire: (m: Materials) => Interior }> = {
     'grande-mosquee': { invite: 'Entrer dans la salle de prière', faire: sallePriere }, 'beni-add': { invite: 'Entrer dans la grotte', faire: grotte },
+    'sacre-coeur': { invite: 'Entrer dans la bibliothèque', faire: bibliotheque },
   };
   private solides = new Set<Place>();
   /** Part de la densité de pixels réellement utilisée, ajustée à la vitesse du téléphone. */
@@ -94,7 +97,9 @@ export class Game {
     this.input.sensitivity = this.save.sensibilite;
     this.level = this.save.qualite === 'auto' ? detect(this.input.touch) : this.save.qualite;
     finesse.textures = this.input.touch ? 0.5 : 1;
-    this.ui = new UI(city, {
+    // Une ville choisie sur la carte s'ouvre directement sur la sienne.
+    const suite = sessionStorage.getItem('dzhome-suite') === '1'; sessionStorage.removeItem('dzhome-suite');
+    this.ui = new UI(city, VILLES, {
       start: () => this.start(),
       look: (l) => { this.save.look = l; store(this.save); this.character?.setLook(l); },
       close: () => this.resume(),
@@ -104,9 +109,10 @@ export class Game {
       hour: (h) => { this.hour = h; },
       son: (on) => { this.save.son = on; store(this.save); this.ambiance.activer(on); },
       voyager: (id) => { void this.voyager(this.city.lieux.find((l) => l.id === id)!); },
+      ville: (id) => this.changerVille(id),
       vue: (v) => { if (v.zoom) this.aerien.zoomer(v.zoom); if (v.dx || v.dy) this.aerien.glisser(v.dx ?? 0, v.dy ?? 0, innerHeight); if (v.cadrer) this.aerien.cadrer(innerWidth, innerHeight, this.ui.marges()); },
       home: () => { this.input.enabled = false; this.ui.setStartLabel('Continuer'); this.ui.show('accueil'); },
-    }, this.save, this.input.touch);
+    }, this.save, this.input.touch, suite);
     this.input.bindTouch(this.ui.touchParts.pad, this.ui.touchParts.knob, this.ui.touchParts.buttons);
     this.input.onAction = (a) => this.action(a);
     this.input.onPad = () => this.ui.finDemo();
@@ -142,6 +148,7 @@ export class Game {
       this.dehors.add(l.group);
       await pause();
     }
+    if (this.city.relief.mer !== undefined) this.dehors.add(buildSea(this.city.relief.mer, mats.mer));
     await step(0.6, 'Construction des quartiers');
     const all = [...this.landmarks.values()];
     this.town = new Town(this.hm, (x, z, m) => this.bornes.blocked(x, z, m) || all.some((l) => l.blocked(x, z, m)));
@@ -222,6 +229,14 @@ export class Game {
     if (this.lieu) this.resume(); else this.ouvrirCarte();
   }
 
+  /** Chaque ville a son monde : on enregistre le choix, puis la page se rouvre sur la nouvelle ville. */
+  private changerVille(id: string) {
+    if (id === this.city.id) return;
+    this.save.ville = id; store(this.save);
+    if (this.ui.screen === 'carte') sessionStorage.setItem('dzhome-suite', '1');
+    void this.ui.fade(true).then(() => location.reload());
+  }
+
   /** Change de lieu depuis la carte. */
   voyager(l: Place) {
     if (this.passage) return;
@@ -297,7 +312,7 @@ export class Game {
 
   /** Ce que l'on entend ici : l'eau proche, la nuit, ou le silence de la salle de prière. */
   private ecouter(dt: number) {
-    const p = this.focus(), id = this.lieu?.id, eaux: Record<string, [number, number, number]> = { 'el-ourit': [230, 112, 1], 'mechouar': [0, 89, 0.22], 'grande-mosquee': [0, -82, 0.18] };
+    const p = this.focus(), id = this.lieu?.id, eaux: Record<string, [number, number, number]> = { 'el-ourit': [230, 112, 1], 'mechouar': [0, 89, 0.22], 'grande-mosquee': [0, -82, 0.18], 'front-de-mer': [75, -112, 0.3] };
     const e = id ? eaux[id] : undefined, milieu = this.dedans ? (this.dedans.lieu.id === 'beni-add' ? 'grotte' : 'silence') : this.ui.screen === 'accueil' ? 'silence' : 'dehors';
     this.ambiance.update(dt, this.elapsed, { eau: e ? Math.hypot(p.x - e[0], p.z - e[1]) : 1e3, debit: e?.[2] ?? 0, nuit: this.sky.night, milieu });
   }
@@ -311,6 +326,7 @@ export class Game {
     const l = this.lieu;
     if (!l || this.dedans) { this.character.limite = null; return; }
     const [x0, z0, x1, z1] = l.zone, [px, pz] = l.position, s = Math.sin(l.cap), c = Math.cos(l.cap);
+    this.character.sol = (x, z) => this.hm.height(x, z);
     this.character.limite = (x, z) => {
       const dx = x - px, dz = z - pz, u = clamp(dx * c - dz * s, x0, x1), v = clamp(dx * s + dz * c, z0, z1);
       return [px + u * c + v * s, pz - u * s + v * c];
@@ -436,13 +452,13 @@ export class Game {
 
   focus() { return this.driving && this.car ? this.car.position : this.character.position; }
 
-  private angleAccueil(t: number) { return this.city.lieux[0].cap + Math.PI + 0.56 + Math.sin(this.calm ? 0 : t * 0.06) * 0.09; }
+  private angleAccueil(t: number) { return (this.city.accueil?.angle ?? this.city.lieux[0].cap + Math.PI + 0.56) + Math.sin(this.calm ? 0 : t * 0.06) * 0.09; }
 
   /** Vue d'accueil : lent mouvement autour du premier monument. */
   private placeCamera(t: number) {
     const l = [...this.landmarks.values()][0], a = this.angleAccueil(t);
     const off = this.cam.aspect > 1 ? 13 : 0;
-    const x = l.focus.x + Math.sin(a) * 56, z = l.focus.z + Math.cos(a) * 56;
+    const recul = this.city.accueil?.distance ?? 56, x = l.focus.x + Math.sin(a) * recul, z = l.focus.z + Math.cos(a) * recul;
     this.cam.position.set(x, this.hm.height(x, z) + 1.75, z);
     this.cam.lookAt(l.focus.x + Math.cos(a) * -off, l.focus.y - 6, l.focus.z + Math.sin(a) * off);
     // Debout, l'écran montre toute la tour et garde le personnage visible à droite du texte.
@@ -493,11 +509,12 @@ export class Game {
     this.mats.lampe.emissiveIntensity = this.dedans ? 2.2 : 0.25 + this.sky.night * 2.6;
     this.mats.chute.map!.offset.y = this.elapsed * 0.55;
     this.mats.eau.bumpMap!.offset.set(this.elapsed * 0.012, this.elapsed * 0.03);
+    this.mats.mer.bumpMap!.offset.set(this.elapsed * 0.02, this.elapsed * 0.035);
     this.mats.bassin.bumpMap!.offset.set(this.elapsed * 0.01, -this.elapsed * 0.02);
     if (!this.dedans) for (const l of this.landmarks.values()) l.anime?.(this.elapsed);
     this.ecouter(dt);
     const haut = ciel || this.aerien.vol > 0.35;
-    for (const [l, m] of this.landmarks) m.group.visible = haut || l === this.lieu || Math.hypot(l.position[0] - eye.x, l.position[1] - eye.z) < q.monuments;
+    for (const [l, m] of this.landmarks) m.group.visible = haut || l.repere || l === this.lieu || Math.hypot(l.position[0] - eye.x, l.position[1] - eye.z) < q.monuments;
     if (this.image++ % q.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true;
     if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.cam);
   }

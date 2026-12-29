@@ -28,6 +28,8 @@ export class Character {
   private prev = new THREE.Vector3();
   /** Ramène une position dans la zone de promenade ; sans limite dans les scènes intérieures. */
   limite: ((x: number, z: number) => [number, number]) | null = null;
+  /** Hauteur du terrain : glisser le long de la limite ne doit pas enfoncer dans une pente. */
+  sol: ((x: number, z: number) => number) | null = null;
   /** Secondes depuis la dernière butée contre la limite. */
   butee = 9;
   private phase = 0;
@@ -79,7 +81,7 @@ export class Character {
     if (this.grounded && this.vel.y < 0) this.vel.y = -2;
     const n = { x: t.x + m.x, y: t.y + m.y, z: t.z + m.z };
     this.butee += dt;
-    if (this.limite) { const [x, z] = this.limite(n.x, n.z); if (Math.hypot(x - n.x, z - n.z) > 1e-4) { n.x = x; n.z = z; this.butee = 0; } }
+    if (this.limite) { const [x, z] = this.limite(n.x, n.z); if (Math.hypot(x - n.x, z - n.z) > 1e-4) { n.x = x; n.z = z; this.butee = 0; if (this.sol) n.y = Math.max(n.y, this.sol(x, z) + FEET + 0.03); } }
     this.body.setNextKinematicTranslation(n);
     this.position.set(n.x, n.y - FEET - 0.03, n.z);
     this.speed = Math.hypot(m.x, m.z) / dt;

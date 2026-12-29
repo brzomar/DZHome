@@ -6,12 +6,14 @@ export interface Save {
   look: Look;
   qualite: QualityChoice;
   sensibilite: number;
+  /** Ville où reprendre la visite. */
+  ville: string;
   visites: string[];
   commence: boolean;
   son: boolean;
 }
 export const KEY = 'dzhome';
-export const defaults = (): Save => ({ version: 1, look: 'femme', qualite: 'auto', sensibilite: 1, visites: [], commence: false, son: false });
+export const defaults = (): Save => ({ version: 1, look: 'femme', qualite: 'auto', sensibilite: 1, ville: 'tlemcen', visites: [], commence: false, son: false });
 
 /** Relit une sauvegarde en ignorant toute valeur invalide. */
 export function parseSave(raw: string | null): Save {
@@ -25,6 +27,7 @@ export function parseSave(raw: string | null): Save {
       look: v.look === 'homme' ? 'homme' : 'femme',
       qualite: (['auto', 'basse', 'moyenne', 'haute'] as const).find((q) => q === v.qualite) ?? 'auto',
       sensibilite: typeof v.sensibilite === 'number' && v.sensibilite >= 0.3 && v.sensibilite <= 2.5 ? v.sensibilite : 1,
+      ville: typeof v.ville === 'string' ? v.ville : 'tlemcen',
       visites: Array.isArray(v.visites) ? [...new Set(v.visites.filter((x) => typeof x === 'string'))] : [],
       commence: v.commence === true,
       son: v.son === true,

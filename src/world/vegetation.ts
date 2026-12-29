@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fbm, hash2, rng } from '../core/math';
-import { inOurit, type Heightmap } from './heightmap';
+import type { Heightmap } from './heightmap';
 import { leafTex } from './textures';
 
 export type Blocked = (x: number, z: number, margin: number) => boolean;
@@ -124,8 +124,9 @@ export class Vegetation {
     for (let gx = -hm.halfX + 20; gx < hm.halfX - 20; gx += step) for (let gz = -hm.halfZ + 20; gz < hm.halfZ - 20; gz += step) {
       const h = hash2(gx, gz, 1), h2 = hash2(gx, gz, 2), h3 = hash2(gx, gz, 3);
       const forest = fbm(gx / 170, gz / 170, 3, 201);
-      const south = gz > (gx > 110 ? 70 : 160);
-      const lush = inOurit(gx, gz) && Math.abs(gx - 224) < 68, urban = hm.urban(gx, gz);
+      const { relief } = hm.city, south = relief.pinede(gx, gz);
+      if (relief.mer !== undefined && hm.height(gx, gz) < relief.mer + 3) continue;
+      const lush = !!relief.humide?.(gx, gz) && Math.abs(gx - 224) < 68, urban = hm.urban(gx, gz);
       const kind: Kind = lush ? 'feuillu' : south ? 'pin' : urban > 0.3 && h3 > 0.6 ? 'feuillu' : h3 > 0.965 ? 'cypres' : 'olive';
       const p = lush ? 0.85 : urban > 0.3 ? 0.3 : south ? 0.42 + forest * 0.6 : forest > 0.02 ? 0.62 : 0.05;
       if (h > p) continue;

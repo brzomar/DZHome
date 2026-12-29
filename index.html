@@ -4,18 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e2f33">
-  <meta name="description" content="Visitez Tlemcen en 3D : sept lieux à découvrir à pied.">
+  <meta name="description" content="Visitez Tlemcen et Oran en 3D : quatorze lieux à découvrir à pied.">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icone-180.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="DZHome">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23122a3f'/><path d='M16 3l6 7 4 6-4 6-6 7-6-7-4-6 4-6z' fill='%235fb596'/></svg>">
-  <title>DZHome, Tlemcen en 3D</title>
+  <title>DZHome, l’Algérie en 3D</title>
+  <script>try { document.documentElement.dataset.ville = JSON.parse(localStorage.dzhome).ville } catch {}</script>
 </head>
 <body>
-  <canvas id="vue" aria-label="Vue 3D de Tlemcen"></canvas>
-  <div id="ui"><section id="accueil" class="ecran"><div class="accueil-corps"><h1>Tlemcen</h1><p class="accroche">Flânez dans ses ruelles, montez à Lalla Setti, descendez dans les grottes.</p><p>Chargement…</p></div></section></div>
+  <canvas id="vue" aria-label="Vue 3D"></canvas>
+  <div id="ui"><section id="accueil" class="ecran"><div class="accueil-corps"><h1>DZHome</h1><p class="accroche">L’Algérie se visite à pied, en 3D.</p><p>Chargement…</p></div></section></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -20,6 +20,8 @@ button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-col
 /* Pendant la construction du monde, une image du lieu tient la place de la 3D. */
 body { background: var(--nuit) url(/accueil-large.jpg) center / cover no-repeat; }
 @media (orientation: portrait) { body { background-image: url(/accueil.jpg); } }
+[data-ville=oran] body { background-image: url(/accueil-oran-large.jpg); }
+@media (orientation: portrait) { [data-ville=oran] body { background-image: url(/accueil-oran.jpg); } }
 body:not([data-ecran]) #vue, body[data-ecran=chargement] #vue { visibility: hidden; }
 .accueil-corps { max-width: 34rem; }
 #accueil h1 { font-size: clamp(3.6rem, 11vw, 7.5rem); line-height: .95; letter-spacing: -.02em; }
@@ -128,6 +130,9 @@ body:not(.au-volant) #boutons { display: none; }
 .carte-panneau { position: absolute; z-index: 1; left: calc(1.2rem + var(--sl)); top: calc(1.2rem + var(--st)); bottom: calc(1.2rem + var(--sb)); width: min(21rem, 38vw); background: rgb(14 47 51 / .9); border-radius: 10px; padding: 1.1rem .9rem .9rem; display: grid; grid-template-rows: auto 1fr; gap: .8rem; }
 #carte h2 { font-size: clamp(1.25rem, 2.4vw, 1.7rem); padding: 0 .3rem; }
 #carte > .fermer { position: absolute; top: calc(1.2rem + var(--st)); right: calc(1.4rem + var(--sr)); background: rgb(14 47 51 / .9); padding: .65rem 1.3rem; border-radius: 6px; }
+.villes { flex: none; display: flex; gap: .5rem; padding: .6rem .3rem 0; }
+.villes button { flex: 1; padding: .7rem 1rem; border-radius: 6px; background: var(--turquoise); color: #08211d; font-weight: 650; }
+.villes button:hover { background: #7ccbad; }
 .carte-outils { position: absolute; right: calc(1.4rem + var(--sr)); bottom: calc(1.4rem + var(--sb)); display: flex; gap: .5rem; }
 .carte-outils button { min-width: 46px; height: 46px; padding: 0 1rem; border-radius: 6px; background: rgb(14 47 51 / .9); font-weight: 600; }
 .carte-outils [data-zoom] { padding: 0; font-size: 1.5rem; line-height: 1; }
@@ -187,3 +192,11 @@ body:not(.au-volant) #boutons { display: none; }
   #aide { width: calc(100% - 2rem); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+/* Téléphone couché : ville et personnage côte à côte pour que le titre reste visible. */
+@media (max-height: 480px) and (orientation: landscape) {
+  #accueil h1 { font-size: 3rem; }
+  .accroche { font-size: 1rem; margin: .4rem 0 .8rem; }
+  #depart { grid-template-columns: auto auto; gap: .8rem 1.6rem; }
+  #depart > :not(fieldset) { grid-column: 1 / -1; }
+}

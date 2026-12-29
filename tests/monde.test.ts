@@ -2,13 +2,13 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { addTerrain } from '../src/core/physics';
 import { parseSave } from '../src/core/save';
-import { tlemcen } from '../src/data/cities/tlemcen';
+import { VILLES } from '../src/data/cities';
 import { Heightmap } from '../src/world/heightmap';
 
-let hm: Heightmap;
-beforeAll(async () => { await RAPIER.init(); hm = new Heightmap(tlemcen); });
+beforeAll(async () => { await RAPIER.init(); });
 
-describe('terrain', () => {
+describe.each(VILLES.map((v) => [v.nom, v] as const))('terrain de %s', (_nom, ville) => {
+  const hm = new Heightmap(ville);
   it('a le même relief à l’écran et dans la physique', () => {
     const w = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     addTerrain(w, hm);
@@ -23,17 +23,22 @@ describe('terrain', () => {
   });
   it('laisse les rues dégagées et la ville intacte', () => {
     expect(hm.height(0, 0)).toBeGreaterThan(35);
-    expect(tlemcen.lieux).toHaveLength(7);
-    for (const l of tlemcen.lieux) expect(hm.distToRoad(...l.position), l.id).toBeGreaterThan(4);
+    expect(ville.lieux).toHaveLength(7);
+    // Le marché de la Bastille est lui-même une rue.
+    for (const l of ville.lieux) if (l.id !== 'la-bastille') expect(hm.distToRoad(...l.position), l.id).toBeGreaterThan(4);
   });
   it('place chaque borne dans la zone de promenade', () => {
-    for (const l of tlemcen.lieux) {
+    for (const l of ville.lieux) {
       const dx = l.borne.position[0] - l.position[0], dz = l.borne.position[1] - l.position[1], s = Math.sin(l.cap), c = Math.cos(l.cap), u = dx * c - dz * s, v = dx * s + dz * c, [x0, z0, x1, z1] = l.zone;
       expect(Math.min(u - x0, x1 - u, v - z0, z1 - v), l.id).toBeGreaterThan(3);
     }
   });
-  it('laisse El Ourit et les grottes hors de la ville', () => {
-    for (const id of ['el-ourit', 'beni-add']) { const [x, z] = tlemcen.lieux.find((l) => l.id === id)!.position; for (const dz of [0, -60, -90]) expect(hm.urban(x, z + dz), id).toBe(0); }
+  it.runIf(ville.id === 'tlemcen')('laisse El Ourit et les grottes hors de la ville', () => {
+    for (const id of ['el-ourit', 'beni-add']) { const [x, z] = ville.lieux.find((l) => l.id === id)!.position; for (const dz of [0, -60, -90]) expect(hm.urban(x, z + dz), id).toBe(0); }
+  });
+  it.runIf(ville.id === 'oran')('met la mer au pied du Front de mer et les lieux au sec', () => {
+    expect(hm.height(75, -190)).toBeLessThan(ville.relief.mer!);
+    for (const l of ville.lieux) expect(hm.height(...l.position), l.id).toBeGreaterThan(ville.relief.mer! + 20);
   });
   it('garde des routes praticables', () => {
     for (const r of hm.roads) for (let i = 4; i < r.pts.length - 4; i++) {
@@ -45,10 +50,14 @@ describe('terrain', () => {
 });
 
 describe('contenu', () => {
-  it('chaque lieu est dans le monde et cite ses sources', () => {
-    for (const l of tlemcen.lieux) {
-      expect(Math.abs(l.position[0])).toBeLessThan(tlemcen.taille[0] / 2 - 60);
-      expect(Math.abs(l.position[1])).toBeLessThan(tlemcen.taille[1] / 2 - 60);
+  it('chaque lieu a son propre identifiant', () => {
+    const ids = VILLES.flatMap((v) => v.lieux.map((l) => l.id));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it.each(VILLES.map((v) => [v.nom, v] as const))('chaque lieu de %s est dans le monde et cite ses sources', (_nom, ville) => {
+    for (const l of ville.lieux) {
+      expect(Math.abs(l.position[0])).toBeLessThan(ville.taille[0] / 2 - 60);
+      expect(Math.abs(l.position[1])).toBeLessThan(ville.taille[1] / 2 - 60);
       expect(l.sources.length).toBeGreaterThan(0);
       for (const s of l.sources) expect(s.url).toMatch(/^https:\/\//);
     }
@@ -59,6 +68,8 @@ describe('sauvegarde', () => {
   it('résiste aux données invalides', () => {
     expect(parseSave('{oups').look).toBe('femme');
     expect(parseSave('{"version":1}').son).toBe(false);
+    expect(parseSave('{"version":1}').ville).toBe('tlemcen');
+    expect(parseSave('{"version":1,"ville":"oran"}').ville).toBe('oran');
     expect(parseSave('{"version":1,"son":true}').son).toBe(true);
     expect(parseSave('null').visites).toEqual([]);
     expect(parseSave('{"version":1,"visites":["mansourah","mansourah",3],"sensibilite":99}')).toMatchObject({ visites: ['mansourah'], sensibilite: 1 });

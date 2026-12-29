@@ -1,5 +1,5 @@
 import { clamp, fbm, lerp, noise2, smoothstep } from '../core/math';
-import type { City, Road, Vec2 } from '../data/types';
+import type { City, Relief, Road, Vec2 } from '../data/types';
 
 export const CELL = 8;
 
@@ -47,6 +47,8 @@ function gorge(x: number, z: number, h: number) {
   return floor < h ? lerp(h, lerp(floor, h, wall), ends) : h;
 }
 
+export const reliefTlemcen: Relief = { hauteur: naturalHeight, sol: SOL, humide: inOurit, pinede: (x, z) => z > (x > 110 ? 70 : 160) };
+
 /** Courbe lissée passant par les points, échantillonnée régulièrement. */
 export function sampleSpline(points: Vec2[], step: number): Vec2[] {
   const out: Vec2[] = [];
@@ -81,15 +83,17 @@ export class Heightmap {
     this.data = new Float32Array((this.nx + 1) * (this.nz + 1));
     this.roadDist = new Float32Array(this.data.length).fill(999);
 
-    const pads = city.lieux.map((l) => ({ x: l.position[0], z: l.position[1], r: l.plateforme, e: l.raccord ?? 90, h: l.id === 'el-ourit' ? OURIT.fond + 2.2 : l.belvedere !== undefined ? naturalHeight(...l.position) : SOL }));
+    const { hauteur, sol } = city.relief;
+    const pads = city.lieux.map((l) => ({ x: l.position[0], z: l.position[1], r: l.plateforme, e: l.raccord ?? 90, h: l.id === 'el-ourit' ? OURIT.fond + 2.2 : l.belvedere !== undefined ? hauteur(...l.position) : sol }));
+    for (const t of city.terrasses ?? []) pads.push({ x: t.position[0], z: t.position[1], r: t.rayon, e: t.raccord, h: t.altitude });
     const padded = (x: number, z: number) => {
-      let h = naturalHeight(x, z);
+      let h = hauteur(x, z);
       for (const p of pads) {
         const k = 1 - smoothstep(p.r, p.r + p.e, Math.hypot(x - p.x, z - p.z));
         if (k > 0) h = lerp(h, p.h, k);
       }
       for (const l of city.lieux) if (l.belvedere !== undefined && z < l.belvedere) {
-        const cap = Math.max(SOL, naturalHeight(...l.position) - 0.6 - (l.belvedere - z) * 0.45), k = 1 - smoothstep(75, 125, Math.abs(x - l.position[0]));
+        const cap = Math.max(sol, hauteur(...l.position) - 0.6 - (l.belvedere - z) * 0.45), k = 1 - smoothstep(75, 125, Math.abs(x - l.position[0]));
         if (h > cap && k > 0) h = lerp(h, cap, k);
       }
       return h;
@@ -134,7 +138,13 @@ export class Heightmap {
     for (let j = 0; j <= this.nz; j++) for (let i = 0; i <= this.nx; i++) {
       const id = j * (this.nx + 1) + i;
       let h = padded(i * CELL - this.halfX, j * CELL - this.halfZ);
-      if (sumW[id] > 0) h = lerp(h, sumH[id] / sumW[id], 1 - smoothstep(9, 28, this.roadDist[id]));
+      if (sumW[id] > 0) {
+        let k = 1 - smoothstep(9, 28, this.roadDist[id]);
+        for (const l of city.lieux) if (l.plat) k *= smoothstep(l.plat, l.plat + 20, Math.hypot(i * CELL - this.halfX - l.position[0], j * CELL - this.halfZ - l.position[1]));
+        // Au bord de la mer, la falaise reste une falaise.
+        if (city.relief.mer !== undefined) k *= smoothstep(sol - 6, sol - 1, hauteur(i * CELL - this.halfX, j * CELL - this.halfZ));
+        h = lerp(h, sumH[id] / sumW[id], k);
+      }
       this.data[id] = h;
     }
   }

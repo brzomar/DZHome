@@ -1,5 +1,18 @@
 export type Vec2 = [number, number];
 
+/** Relief naturel d'une ville, avant les aplats, les routes et les monuments. */
+export interface Relief {
+  hauteur(x: number, z: number): number;
+  /** Altitude des rues et des lieux qui les bordent. */
+  sol: number;
+  /** Niveau de la mer, s'il y en a une. */
+  mer?: number;
+  /** Fond de vallée verdoyant. */
+  humide?(x: number, z: number): boolean;
+  /** Versants plantés de pins. */
+  pinede(x: number, z: number): boolean;
+}
+
 export interface Source { titre: string; url: string }
 export interface Repere { date: string; texte: string }
 
@@ -19,6 +32,10 @@ export interface Place {
   raccord?: number;
   /** Bord nord (z) d'un belvédère : le relief est abaissé au-delà pour dégager la vue. */
   belvedere?: number;
+  /** Rayon où les routes ne modifient pas le relief. */
+  plat?: number;
+  /** Visible de loin : dessiné quelle que soit la distance. */
+  repere?: boolean;
   /** Borne d'information à l'entrée : position, et direction vers laquelle l'affiche est tournée. */
   borne: { position: Vec2; cap: number };
   /** Emprise où l'on se promène, dans le repère du monument : x0, z0, x1, z1. */
@@ -40,6 +57,13 @@ export interface Quartier { centre: Vec2; rayon: Vec2; etages: [number, number];
 export interface City {
   id: string;
   nom: string;
+  /** Phrase d'accueil. */
+  accroche: string;
+  relief: Relief;
+  /** Aplats supplémentaires, hors des lieux. */
+  terrasses?: { position: Vec2; rayon: number; raccord: number; altitude: number }[];
+  /** Angle et distance de la vue d'accueil autour du premier lieu. */
+  accueil?: { angle: number; distance: number };
   /** Dimensions du monde (est-ouest, nord-sud) en mètres, multiples de 200 pour se raccorder au relief lointain. */
   taille: Vec2;
   routes: Road[];

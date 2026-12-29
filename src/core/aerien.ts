@@ -47,8 +47,9 @@ export class Aerien {
 
   glisser(dx: number, dy: number, h: number) {
     const k = this.pas(h);
-    this.centre.x = clamp(this.centre.x - dx * k, -350, 550);
-    this.centre.z = clamp(this.centre.z - (dy * k) / Math.sin(PENTE), -300, 500);
+    const b = new THREE.Box3().setFromPoints(this.points);
+    this.centre.x = clamp(this.centre.x - dx * k, b.min.x - 200, b.max.x + 240);
+    this.centre.z = clamp(this.centre.z - (dy * k) / Math.sin(PENTE), b.min.z - 220, b.max.z + 240);
   }
   zoomer(f: number) { this.dist = clamp(this.dist * f, 110, this.max); }
   redimensionner(w: number, h: number) { this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }

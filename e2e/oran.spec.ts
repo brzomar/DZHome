@@ -1,0 +1,130 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+declare const __dz: any;
+
+const start = async (page: Page, lieu: string) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(() => { localStorage.dzhome ??= JSON.stringify({ version: 1, ville: 'oran' }); });
+  await page.goto('/');
+  await page.locator('#commencer').click({ timeout: 60_000 });
+  await page.locator(`#lieux [data-id=${lieu}]`).click();
+  await expect.poll(() => page.evaluate(() => !__dz.passage && __dz.lieu?.id), { timeout: 20_000 }).toBe(lieu);
+  return errors;
+};
+const poser = (page: Page, id: string) => page.evaluate((k) => __dz.poser(__dz.city.lieux.find((l: any) => l.id === k)), id);
+/** Suit une suite de points (x, z) en simulant la physique ; rend la position finale. */
+const suivre = (page: Page, depart: [number, number], points: [number, number][], secondes = 30) => page.evaluate(([[x, z], pts, s]) => {
+  const g = __dz; g.character.teleport(x, g.hm.height(x, z) + 0.5, z, 0);
+  for (const [bx, bz] of pts) for (let i = 0; i < s * 60; i++) {
+    const p = g.character.position, dx = bx - p.x, dz = bz - p.z; if (Math.hypot(dx, dz) < 0.5) break;
+    g.follow.yaw = Math.atan2(dx, dz); g.input.moveX = 0; g.input.moveY = 1; g.input.run = true; g.tick();
+  }
+  const p = g.character.position; return { x: p.x, y: p.y - g.hm.height(p.x, p.z), z: p.z };
+}, [depart, points, secondes] as [[number, number], [number, number][], number]);
+
+test('la borne de chaque lieu d’Oran se lit en arrivant', async ({ page }) => {
+  const errors = await start(page, 'santa-cruz');
+  const lieux = await page.evaluate(() => __dz.city.lieux.map((l: any) => ({ id: l.id, nom: l.nom, x: l.borne.position[0], z: l.borne.position[1], cap: l.borne.cap })));
+  expect(lieux).toHaveLength(7);
+  for (const l of lieux) {
+    await poser(page, l.id);
+    // L'invite affichée est encore celle du lieu précédent : on attend l'image suivante.
+    const p = await suivre(page, [l.x + Math.sin(l.cap) * 6, l.z + Math.cos(l.cap) * 6], [[l.x, l.z]], 4), d = Math.hypot(p.x - l.x, p.z - l.z);
+    expect(d, l.id).toBeGreaterThan(0.4); expect(d, l.id).toBeLessThan(1.6);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await page.getByRole('button', { name: 'Lire l’affiche' }).waitFor();
+    await page.keyboard.press('e');
+    await expect(page.getByRole('dialog', { name: l.nom })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#fiche')).toBeHidden();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('on se promène dans chaque lieu d’Oran sans pouvoir en sortir', async ({ page }) => {
+  await start(page, 'santa-cruz');
+  const bilan = await page.evaluate(() => {
+    const g = __dz, out: any[] = [];
+    for (const l of g.city.lieux) {
+      g.poser(l);
+      const a = { ...g.character.position }, [x0, z0, x1, z1] = l.zone;
+      let loin = 0, dehors = 0, chute = 0;
+      for (const cap of [0, 1, 2, 3].map((k) => g.character.yaw + (k * Math.PI) / 2)) {
+        g.poser(l);
+        for (let i = 0; i < 60 * 11; i++) {
+          g.follow.yaw = cap; g.input.moveX = 0; g.input.moveY = 1; g.input.run = true; g.tick();
+          const p = g.character.position, u = p.x - l.position[0], v = p.z - l.position[1];
+          loin = Math.max(loin, Math.hypot(p.x - a.x, p.z - a.z)); dehors = Math.max(dehors, x0 - u, u - x1, z0 - v, v - z1); chute = Math.max(chute, g.hm.height(p.x, p.z) - p.y);
+        }
+      }
+      out.push({ id: l.id, loin, dehors, chute });
+    }
+    return out;
+  });
+  for (const b of bilan) { expect(b.loin, b.id).toBeGreaterThan(15); expect(b.dehors, b.id).toBeLessThan(0.01); expect(b.chute, b.id).toBeLessThan(0.5); }
+});
+
+test('les lieux d’Oran s’explorent à pied', async ({ page }) => {
+  const errors = await start(page, 'santa-cruz');
+  // De la chapelle au fort par le sentier, jusque dans la cour.
+  let p = await suivre(page, [-203, 8], [[-192, 24], [-198, 42], [-216, 48], [-229, 54], [-232, 66], [-232, 75]]);
+  expect(Math.hypot(p.x + 232, p.z - 75)).toBeLessThan(1);
+  // Le cloître, puis le passage sous la tour.
+  p = await suivre(page, [-222, -8], [[-219.5, -30], [-215, -37], [-215, -44]]);
+  expect(p.z).toBeLessThan(-43);
+  await poser(page, 'front-de-mer');
+  p = await suivre(page, [90, -88], [[90, -120]], 6);
+  expect(p.z).toBeGreaterThan(-97); // la balustrade protège du vide
+  await poser(page, 'arenes');
+  // Porche, passage, piste, couloir, puis dernier rang des gradins.
+  p = await suivre(page, [-84, 172], [[-84, 124]]);
+  expect(Math.hypot(p.x + 84, p.z - 124)).toBeLessThan(1);
+  const a = Math.PI / 8, s = Math.sin(a), c = Math.cos(a);
+  p = await suivre(page, [-84, 139.2], [[-84 + s * 15.1, 124 + c * 15.1], [-84 + s * 31, 124 + c * 31]]);
+  expect(p.y).toBeGreaterThan(7);
+  await poser(page, 'place-1er-novembre');
+  p = await suivre(page, [-77, -12], [[-77, -30]], 5);
+  expect(p.y).toBeGreaterThan(0.4); // sur les marches de l'hôtel de ville
+  await poser(page, 'sacre-coeur');
+  p = await suivre(page, [112, 20], [[112, 3]]);
+  expect(p.y).toBeGreaterThan(2.4);
+  expect(errors).toEqual([]);
+});
+
+test('la cathédrale s’ouvre sur la bibliothèque', async ({ page }) => {
+  const errors = await start(page, 'sacre-coeur');
+  await suivre(page, [112, 20], [[112, 2.4]]);
+  await page.getByRole('button', { name: 'Entrer dans la bibliothèque' }).waitFor();
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => !!__dz.dedans && !__dz.passage), { timeout: 20_000 }).toBe(true);
+  const p = await page.evaluate(() => { const g = __dz; for (let i = 0; i < 60 * 25; i++) { g.follow.yaw = 0; g.input.moveX = 0; g.input.moveY = 1; g.tick(); } return { ...g.character.position }; });
+  expect(p.z).toBeGreaterThan(30); expect(p.y).toBeGreaterThan(-600.5);
+  await page.evaluate(() => { const s = __dz.dedans.salle.seuils[0]; __dz.character.teleport(s.sortie.x, s.arrivee.y + 0.1, s.sortie.z + 1.2); });
+  await page.getByRole('button', { name: 'Sortir sur le parvis' }).waitFor();
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => !__dz.dedans && !__dz.passage), { timeout: 20_000 }).toBe(true);
+  expect(await page.evaluate(() => __dz.character.position.y - __dz.hm.height(112, 2))).toBeGreaterThan(2);
+  expect(errors).toEqual([]);
+});
+
+test('on change de ville à l’accueil puis depuis la carte', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('h1')).toHaveText('Tlemcen', { timeout: 60_000 });
+  await page.locator('#commencer').waitFor();
+  await page.locator('#accueil label', { hasText: 'Oran' }).click();
+  await expect(page.locator('h1')).toHaveText('Oran', { timeout: 60_000 });
+  await expect(page).toHaveTitle(/Oran/);
+  await page.locator('#commencer').click({ timeout: 60_000 });
+  await expect(page.locator('#lieux button')).toHaveCount(7);
+  await page.locator('#lieux [data-id=disco-maghreb]').click();
+  await expect.poll(() => page.evaluate(() => !__dz.passage && __dz.lieu?.id), { timeout: 20_000 }).toBe('disco-maghreb');
+  // Depuis la carte, la nouvelle ville s'ouvre directement sur la sienne ; les visites sont gardées.
+  await page.locator('#mini').click();
+  await page.getByRole('button', { name: 'Visiter Tlemcen' }).click();
+  await expect(page.locator('#lieux [data-id=mansourah]')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#carte')).toBeVisible({ timeout: 60_000 });
+  expect(await page.evaluate(() => { const s = JSON.parse(localStorage.dzhome); return [s.ville, s.visites]; })).toEqual(['tlemcen', ['disco-maghreb']]);
+});
