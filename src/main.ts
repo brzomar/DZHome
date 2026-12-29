@@ -1,9 +1,11 @@
-import '@fontsource/reem-kufi/500.css';
+import '@fontsource/reem-kufi/latin-500.css';
 import '@fontsource-variable/figtree';
 import './ui/style.css';
 import { Game } from './core/game';
+import { horsConnexion } from './ui/installer';
 import { tlemcen } from './data/cities/tlemcen';
 
+horsConnexion();
 const canvas = document.querySelector<HTMLCanvasElement>('#vue')!;
 try {
   const game = new Game(tlemcen, canvas);

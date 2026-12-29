@@ -135,7 +135,9 @@ test('la carte sert à passer d’un lieu à l’autre', async ({ page }) => {
   await page.goto('/');
   await page.locator('#commencer').click({ timeout: 60_000 });
   // Premier choix obligatoire : la carte ne se ferme pas sans lieu.
-  await page.waitForTimeout(1800);
+  // La caméra met un moment à s'élever, davantage sur une machine chargée.
+  await expect.poll(() => page.evaluate(() => (__dz as any).aerien?.vol), { timeout: 60_000 }).toBe(1);
+  await page.waitForTimeout(300);
   await expect(page.locator('#carte .fermer')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.locator('#carte')).toBeVisible();

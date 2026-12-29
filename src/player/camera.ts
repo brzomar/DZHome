@@ -14,6 +14,9 @@ export class FollowCamera {
 
   reset(yaw: number) { this.yaw = yaw; this.pitch = 0.06; this.first = true; }
 
+  /** Ramène doucement la caméra derrière le visiteur qui marche seul, tant qu'il ne regarde pas ailleurs. */
+  suivre(cap: number, dt: number) { if (this.idle > 0.8) this.yaw += wrapAngle(cap - this.yaw) * (1 - Math.exp(-1.3 * dt)); }
+
   update(dt: number, input: Input, target: THREE.Vector3, car: { yaw: number; speed: number } | null, floor: (x: number, z: number) => number) {
     const moved = Math.abs(input.lookX) + Math.abs(input.lookY) > 1e-4;
     this.yaw = wrapAngle(this.yaw - input.lookX);

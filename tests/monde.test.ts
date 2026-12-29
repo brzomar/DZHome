@@ -58,6 +58,8 @@ describe('contenu', () => {
 describe('sauvegarde', () => {
   it('résiste aux données invalides', () => {
     expect(parseSave('{oups').look).toBe('femme');
+    expect(parseSave('{"version":1}').son).toBe(false);
+    expect(parseSave('{"version":1,"son":true}').son).toBe(true);
     expect(parseSave('null').visites).toEqual([]);
     expect(parseSave('{"version":1,"visites":["mansourah","mansourah",3],"sensibilite":99}')).toMatchObject({ visites: ['mansourah'], sensibilite: 1 });
   });

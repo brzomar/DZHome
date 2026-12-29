@@ -131,7 +131,7 @@ export class Sky {
     this.sun.position.copy(p).addScaledVector(this.dir, this.recul);
 
     if (this.clos) { this.fog.color.set(this.clos.brume); this.hemi.color.set(this.clos.ciel); this.hemi.groundColor.set(this.clos.sol); this.hemi.intensity = this.clos.force; return; }
-    if (Math.abs(hour - this.envHour) > 0.5) {
+    if (Math.abs(hour - this.envHour) > 1) {
       this.envHour = hour;
       const s = new THREE.Scene();
       s.add(new THREE.Mesh(this.dome.geometry, this.dome.material));

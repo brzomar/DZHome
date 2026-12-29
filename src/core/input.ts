@@ -14,6 +14,10 @@ export class Input {
   private stick = { x: 0, y: 0, id: -1 };
   private lookId = -1;
   private last = { x: 0, y: 0 };
+  private appui = { t: 0, chemin: 0 };
+  onPad: () => void = () => {};
+  /** Appui bref du doigt sur la vue, sans glisser. */
+  onTouche: (x: number, y: number) => void = () => {};
   /** Pédales tactiles : 1 accélère, -1 freine. */
   pedal = 0;
 
@@ -36,16 +40,18 @@ export class Input {
       if (e.pointerType === 'mouse') {
         if (document.pointerLockElement !== canvas) Promise.resolve(canvas.requestPointerLock()).catch(() => {});
       }
-      if (this.lookId < 0) { this.lookId = e.pointerId; this.last = { x: e.clientX, y: e.clientY }; }
+      if (this.lookId < 0) { this.appui = { t: performance.now(), chemin: 0 }; this.lookId = e.pointerId; this.last = { x: e.clientX, y: e.clientY }; }
     });
     addEventListener('pointermove', (e) => {
       if (!this.enabled) return;
       if (document.pointerLockElement === canvas) { this.look(e.movementX, e.movementY, 1); return; }
       if (e.pointerId !== this.lookId) return;
+      this.appui.chemin += Math.hypot(e.clientX - this.last.x, e.clientY - this.last.y);
       this.look(e.clientX - this.last.x, e.clientY - this.last.y, 2.1);
       this.last = { x: e.clientX, y: e.clientY };
     });
     const end = (e: PointerEvent) => { if (e.pointerId === this.lookId) this.lookId = -1; };
+    canvas.addEventListener('pointerup', (e) => { if (this.enabled && e.pointerType !== 'mouse' && e.pointerId === this.lookId && this.appui.chemin < 12 && performance.now() - this.appui.t < 350) this.onTouche(e.clientX, e.clientY); });
     addEventListener('pointerup', end); addEventListener('pointercancel', end);
     canvas.addEventListener('wheel', (e) => { if (this.enabled) this.zoom += Math.sign(e.deltaY); }, { passive: true });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -64,7 +70,7 @@ export class Input {
       this.stick.x = x; this.stick.y = y;
       knob.style.transform = `translate(${x * R * 0.6}px, ${y * R * 0.6}px)`;
     };
-    pad.addEventListener('pointerdown', (e) => { pad.classList.remove('demo'); this.stick.id = e.pointerId; pad.setPointerCapture(e.pointerId); set(e); });
+    pad.addEventListener('pointerdown', (e) => { this.onPad(); this.stick.id = e.pointerId; pad.setPointerCapture(e.pointerId); set(e); });
     pad.addEventListener('pointermove', (e) => { if (e.pointerId === this.stick.id) set(e); });
     const up = () => { this.stick = { x: 0, y: 0, id: -1 }; knob.style.transform = ''; };
     pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);

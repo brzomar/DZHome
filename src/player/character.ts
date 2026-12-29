@@ -19,7 +19,7 @@ export class Character {
   readonly body: RAPIER.RigidBody;
   readonly collider: RAPIER.Collider;
   private ctrl: RAPIER.KinematicCharacterController;
-  private rig: Rig = buildRig('homme');
+  private rig: Rig;
   private pose: Pose = {
     chest: new THREE.Matrix4(), head: new THREE.Matrix4(), hipsY: REST.hips, trail: 0, sway: 0, flare: 0,
     legs: [0, 1].map(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]) as Pose['legs'],
@@ -33,7 +33,8 @@ export class Character {
   private phase = 0;
   private air = 0;
 
-  constructor(world: RAPIER.World) {
+  constructor(world: RAPIER.World, look: Look) {
+    this.rig = buildRig(look);
     this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
     this.collider = world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(GROUPS.acteur), this.body);
     this.ctrl = world.createCharacterController(0.03);

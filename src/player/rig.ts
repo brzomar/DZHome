@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { lerp, smoothstep } from '../core/math';
 import { Drape, type Ring } from './drape';
+import { assembler } from './assemblage';
 import { aadjarTex, checheTex, drapTex, hairTex, haikTex, kachabiaTex } from './fabric';
 
 export type Look = 'femme' | 'homme';
@@ -276,11 +277,12 @@ function woman(): Rig {
   return { root, hips, chest, head, armL: arm(1), armR: arm(-1), ...buildLegs(hips, mat('#efe8d8'), mat('#191516', 0.35), skin, true), drapes: [lower, upper], armSwing: 0.28, stride: 0.66, holds: true };
 }
 
-export const buildRig = (look: Look): Rig => (look === 'femme' ? woman() : man());
+export const buildRig = (look: Look): Rig => assembler(look === 'femme' ? woman() : man());
 
 /** Libère les géométries, matières et textures d'une tenue remplacée. */
 export function disposeRig(r: Rig) {
   r.root.traverse((o) => {
+    if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
     if (!(o instanceof THREE.Mesh)) return;
     o.geometry.dispose();
     const m = o.material as THREE.MeshStandardMaterial;

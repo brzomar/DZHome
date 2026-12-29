@@ -110,7 +110,8 @@ export interface TreeSpot { x: number; y: number; z: number; r: number }
 export class Vegetation {
   readonly group = new THREE.Group();
   readonly trunks: TreeSpot[] = [];
-  private chunks: { mesh: THREE.InstancedMesh; x: number; z: number; loin: boolean }[] = [];
+  private especes: { list: { x: number; z: number }[]; mats: Float32Array; teintes: Float32Array; pres: THREE.InstancedMesh[]; loin: THREE.InstancedMesh[] }[] = [];
+  private rangeEn = { x: 1e9, z: 1e9, cle: '' };
   private grass?: THREE.InstancedMesh;
   private grassAt = new THREE.Vector2(1e9, 1e9);
   private grassRadius = 0;
@@ -136,37 +137,29 @@ export class Vegetation {
     }
 
     const bark = new THREE.MeshStandardMaterial({ color: '#6f5b48', roughness: 1 });
-    const size = 200, m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
     for (const kind of Object.keys(spots) as Kind[]) {
-      const { leaf, wood, radius } = KINDS[kind](false), loin = KINDS[kind](true).leaf, futLoin = new THREE.CylinderGeometry(radius * 0.6, radius, kind === 'palmier' ? 7 : 3, 5, 1, true).translate(0, kind === 'palmier' ? 3.5 : 1.5, 0);
+      const list = spots[kind], n = list.length;
+      if (!n) continue;
+      const { leaf, wood, radius } = KINDS[kind](false), futLoin = new THREE.CylinderGeometry(radius * 0.6, radius, kind === 'palmier' ? 7 : 3, 5, 1, true).translate(0, kind === 'palmier' ? 3.5 : 1.5, 0);
       const mat = new THREE.MeshStandardMaterial({ map: leafTex(kind), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.95 });
       sway(mat, 'position.y * .006');
-      const bins = new Map<string, typeof spots.olive>();
-      for (const s of spots[kind]) {
-        const k = `${Math.floor(s.x / size)},${Math.floor(s.z / size)}`;
-        if (!bins.has(k)) bins.set(k, []);
-        bins.get(k)!.push(s);
-      }
-      for (const [key, list] of bins) {
-        const [cx, cz] = key.split(',').map((v) => (Number(v) + 0.5) * size);
-        const leaves = new THREE.InstancedMesh(leaf, mat, list.length), woods = new THREE.InstancedMesh(wood, bark, list.length), leaves2 = new THREE.InstancedMesh(loin, mat, list.length), woods2 = new THREE.InstancedMesh(futLoin, bark, list.length);
-        list.forEach((s, i) => {
-          const y = s.y ?? hm.height(s.x, s.z) - 0.12;
-          m.compose(new THREE.Vector3(s.x, y, s.z), q.setFromAxisAngle(Y, s.a), new THREE.Vector3(s.s, s.s * (0.9 + hash2(s.x, s.z, 8) * 0.25), s.s));
-          leaves.setMatrixAt(i, m); woods.setMatrixAt(i, m);
-          const l = 0.82 + hash2(s.x, s.z, 9) * 0.36;
-          leaves.setColorAt(i, tint.setRGB(l * 1.04, l, l * 0.92));
-          leaves2.setMatrixAt(i, m); woods2.setMatrixAt(i, m); leaves2.setColorAt(i, tint);
-          this.trunks.push({ x: s.x, y, z: s.z, r: radius * s.s });
-        });
-        for (const mesh of [leaves, woods, leaves2, woods2]) {
-          const loin = mesh === leaves2 || mesh === woods2;
-          mesh.castShadow = mesh.receiveShadow = !loin;
-          mesh.computeBoundingSphere();
-          this.group.add(mesh);
-          this.chunks.push({ mesh, x: cx, z: cz, loin });
-        }
-      }
+      const mats = new Float32Array(n * 16), teintes = new Float32Array(n * 3);
+      list.forEach((s, i) => {
+        const y = s.y ?? hm.height(s.x, s.z) - 0.12;
+        m.compose(new THREE.Vector3(s.x, y, s.z), q.setFromAxisAngle(Y, s.a), new THREE.Vector3(s.s, s.s * (0.9 + hash2(s.x, s.z, 8) * 0.25), s.s)).toArray(mats, i * 16);
+        const l = 0.82 + hash2(s.x, s.z, 9) * 0.36;
+        tint.setRGB(l * 1.04, l, l * 0.92).toArray(teintes, i * 3);
+        this.trunks.push({ x: s.x, y, z: s.z, r: radius * s.s });
+      });
+      const lot = (g: THREE.BufferGeometry, mt: THREE.Material, couleur: boolean, pres: boolean) => {
+        const o = new THREE.InstancedMesh(g, mt, n);
+        if (couleur) o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+        o.castShadow = o.receiveShadow = pres; o.frustumCulled = false; o.count = 0;
+        this.group.add(o);
+        return o;
+      };
+      this.especes.push({ list, mats, teintes, pres: [lot(leaf, mat, true, true), lot(wood, bark, false, true)], loin: [lot(KINDS[kind](true).leaf, mat, true, false), ...(kind === 'buisson' ? [] : [lot(futLoin, bark, false, false)])] });
     }
   }
 
@@ -195,8 +188,30 @@ export class Vegetation {
   }
 
   /** `ciel` : vue aérienne, tous les arbres en version légère et sans herbe. */
-  update(p: THREE.Vector3, view: number, ciel = false) {
-    for (const c of this.chunks) { const d = Math.hypot(c.x - p.x, c.z - p.z); c.mesh.visible = ciel ? c.loin : c.loin ? d >= 290 && d < view + 140 : d < 290; }
+  /** Range chaque arbre : détaillé tout près, silhouette au loin, rien au-delà de la vue. */
+  private ranger(p: THREE.Vector3, detail: number, view: number) {
+    for (const e of this.especes) {
+      let n = 0, l = 0;
+      e.list.forEach((s, i) => {
+        const d = Math.hypot(s.x - p.x, s.z - p.z);
+        if (d > view) return;
+        const pres = d < detail, k = pres ? n++ : l++, src = i * 16;
+        for (const o of pres ? e.pres : e.loin) {
+          (o.instanceMatrix.array as Float32Array).set(e.mats.subarray(src, src + 16), k * 16);
+          if (o.instanceColor) (o.instanceColor.array as Float32Array).set(e.teintes.subarray(i * 3, i * 3 + 3), k * 3);
+        }
+      });
+      for (const [lot, c] of [[e.pres, n], [e.loin, l]] as const) for (const o of lot) {
+        o.count = c; o.visible = c > 0;
+        o.instanceMatrix.clearUpdateRanges(); o.instanceMatrix.addUpdateRange(0, c * 16); o.instanceMatrix.needsUpdate = true;
+        if (o.instanceColor) { o.instanceColor.clearUpdateRanges(); o.instanceColor.addUpdateRange(0, c * 3); o.instanceColor.needsUpdate = true; }
+      }
+    }
+  }
+
+  update(p: THREE.Vector3, detail: number, view: number, ciel = false) {
+    const r = this.rangeEn, cle = `${ciel} ${detail} ${view}`;
+    if (r.cle !== cle || (!ciel && Math.hypot(p.x - r.x, p.z - r.z) > 8)) { this.rangeEn = { x: p.x, z: p.z, cle }; this.ranger(p, ciel ? -1 : detail, ciel ? 1e9 : view); }
     if (this.grass) this.grass.visible = !ciel;
     if (!this.grass || this.grassAt.distanceTo(new THREE.Vector2(p.x, p.z)) < 5) return;
     this.grassAt.set(p.x, p.z);

@@ -17,11 +17,16 @@ button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-col
 .principal:hover { background: #7ccbad; }
 
 #accueil { display: flex; align-items: flex-end; padding: calc(clamp(1.2rem, 5vw, 4.5rem) + var(--sb)) clamp(1.2rem, 5vw, 5rem); background: linear-gradient(75deg, rgb(8 28 32 / .82), rgb(8 28 32 / .3) 42%, transparent 62%); }
-body[data-ecran=chargement] #accueil, body:not([data-ecran]) #accueil { background: var(--nuit); }
+/* Pendant la construction du monde, une image du lieu tient la place de la 3D. */
+body { background: var(--nuit) url(/accueil-large.jpg) center / cover no-repeat; }
+@media (orientation: portrait) { body { background-image: url(/accueil.jpg); } }
+body:not([data-ecran]) #vue, body[data-ecran=chargement] #vue { visibility: hidden; }
 .accueil-corps { max-width: 34rem; }
 #accueil h1 { font-size: clamp(3.6rem, 11vw, 7.5rem); line-height: .95; letter-spacing: -.02em; }
 .accroche { font-size: clamp(1.05rem, 2vw, 1.3rem); max-width: 26rem; margin: .9rem 0 2rem; color: #e4eeea; }
-#chargement { display: grid; gap: .6rem; color: #c5d8d3; min-height: 8rem; align-content: start; }
+#chargement { display: grid; gap: .5rem; color: #e4eeea; font-size: .95rem; }
+#aide-iphone { max-width: 22rem; color: #e4eeea; }
+.ecran:focus { outline: none; }
 .barre { display: block; width: min(20rem, 80vw); height: 5px; border-radius: 3px; background: rgb(255 255 255 / .16); overflow: hidden; }
 .barre i { display: block; height: 100%; background: var(--turquoise); transform: scaleX(0); transform-origin: left; transition: transform .3s; }
 .erreur { color: #ffd9c2; max-width: 30rem; }
@@ -33,7 +38,7 @@ body[data-ecran=chargement] #accueil, body:not([data-ecran]) #accueil { backgrou
 .choix span:hover { background: rgb(255 255 255 / .22); }
 .choix input:checked + span { background: #fff; color: var(--encre); font-weight: 600; }
 .choix input:focus-visible + span { outline: 3px solid var(--ocre); outline-offset: 3px; }
-.aide-paysage { display: none; color: #d3e2dd; font-size: .95rem; }
+
 
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; text-shadow: 0 1px 3px rgb(0 0 0 / .55); }
 #hud button { pointer-events: auto; }
@@ -58,6 +63,9 @@ kbd { font: 600 .9rem var(--texte); background: #fff; color: var(--encre); borde
 #aide.parti { opacity: 0; }
 .rond { position: absolute; top: calc(1.2rem + var(--st)); right: calc(1.4rem + var(--sr)); width: 46px; height: 46px; border-radius: 50%; background: rgb(14 47 51 / .8); display: grid; place-items: center; }
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+
+#btn-son { right: calc(1.4rem + 56px + var(--sr)); }
+#btn-son[aria-pressed=true] .croix, #btn-son[aria-pressed=false] .onde { display: none; }
 
 #tactile { display: none; }
 .tactile #tactile { display: block; }
@@ -168,9 +176,13 @@ body:not(.au-volant) #boutons { display: none; }
   #etiquettes strong { font-size: .92rem; padding: .12rem .4rem; }
 }
 @media (orientation: portrait) and (max-width: 600px) {
-  .aide-paysage { display: block; }
-  #pad span { left: auto; bottom: calc(100% + 1.6rem); } .tactile #aide { top: calc(8.4rem + var(--st)); }
-  .tactile #invites { left: 1rem; right: 1rem; height: auto; justify-content: center; bottom: calc(9.6rem + var(--sb)); } #banniere { bottom: 16rem; left: 1rem; }
+  #accueil { background: linear-gradient(0deg, rgb(8 28 32 / .94), rgb(8 28 32 / .8) 22%, transparent 42%), linear-gradient(90deg, rgb(8 28 32 / .72), rgb(8 28 32 / .45) 45%, transparent 72%); }
+  .accroche { margin: .6rem 0 1.2rem; max-width: 14.5rem; } #depart { gap: 1rem; } #commencer { width: min(100%, 22rem); }
+  .accueil-corps { width: 100%; }
+  #pad span { left: auto; bottom: calc(100% + 1.6rem); text-align: center; } .tactile #aide { top: calc(8.6rem + var(--st)); }
+  .tactile #mini { left: calc(1rem + var(--sl)); width: 92px; height: 92px; } .rond { right: calc(1rem + var(--sr)); } #btn-son { right: calc(1rem + 56px + var(--sr)); }
+  #menu select, #menu input, #lieux button { min-height: 44px; }
+  .tactile #invites { left: 1rem; right: 1rem; height: auto; justify-content: center; bottom: calc(9.6rem + var(--sb)); } #banniere { bottom: auto; top: calc(8.4rem + var(--st)); left: 1rem; right: 1rem; text-align: center; transform: translateY(-10px); }
   .tactile #vitesse { bottom: calc(15.5rem + var(--sb)); }
   #aide { width: calc(100% - 2rem); }
 }

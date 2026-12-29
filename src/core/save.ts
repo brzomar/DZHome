@@ -8,9 +8,10 @@ export interface Save {
   sensibilite: number;
   visites: string[];
   commence: boolean;
+  son: boolean;
 }
 export const KEY = 'dzhome';
-export const defaults = (): Save => ({ version: 1, look: 'femme', qualite: 'auto', sensibilite: 1, visites: [], commence: false });
+export const defaults = (): Save => ({ version: 1, look: 'femme', qualite: 'auto', sensibilite: 1, visites: [], commence: false, son: false });
 
 /** Relit une sauvegarde en ignorant toute valeur invalide. */
 export function parseSave(raw: string | null): Save {
@@ -26,6 +27,7 @@ export function parseSave(raw: string | null): Save {
       sensibilite: typeof v.sensibilite === 'number' && v.sensibilite >= 0.3 && v.sensibilite <= 2.5 ? v.sensibilite : 1,
       visites: Array.isArray(v.visites) ? [...new Set(v.visites.filter((x) => typeof x === 'string'))] : [],
       commence: v.commence === true,
+      son: v.son === true,
     };
   } catch { return d; }
 }

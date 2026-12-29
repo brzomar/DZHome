@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { rng } from '../core/math';
+import { anisotropie, finesse, toile } from '../core/toile';
 
 type Ctx = CanvasRenderingContext2D;
 function canvases(w: number, h: number, draw: (c: Ctx, b: Ctx) => void) {
-  const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  const a = mk(), b = mk();
+  const a = toile(w, h), b = toile(w, h);
   draw(a.getContext('2d')!, b.getContext('2d')!);
-  const t = (cv: HTMLCanvasElement) => { const x = new THREE.CanvasTexture(cv); x.anisotropy = 8; x.wrapS = x.wrapT = THREE.RepeatWrapping; return x; };
+  const t = (cv: HTMLCanvasElement) => { const x = new THREE.CanvasTexture(cv); x.anisotropy = anisotropie(); x.wrapS = x.wrapT = THREE.RepeatWrapping; return x; };
   const map = t(a); map.colorSpace = THREE.SRGBColorSpace;
   return { map, bumpMap: t(b) };
 }
@@ -16,7 +16,7 @@ function drap(c: Ctx, b: Ctx, w: number, h: number, base = '#c3a373') {
   const r = rng(5);
   c.fillStyle = base; c.fillRect(0, 0, w, h);
   b.fillStyle = '#808080'; b.fillRect(0, 0, w, h);
-  for (let i = 0; i < (w * h) / 26; i++) {
+  for (let i = 0; i < ((w * h) / 26) * finesse.textures; i++) {
     const x = r() * w, y = r() * h, clair = r() > 0.5;
     c.fillStyle = clair ? 'rgb(232 206 160 / .13)' : 'rgb(84 58 28 / .12)'; c.fillRect(x, y, 1.2, 2 + r() * 4);
     b.fillStyle = clair ? 'rgb(255 255 255 / .07)' : 'rgb(0 0 0 / .07)'; b.fillRect(x, y, 1.2, 2 + r() * 3);
@@ -94,7 +94,7 @@ export const haikTex = (lace: boolean) => canvases(1024, 1024, (c, b) => {
 
 /** Aadjar : voilette de tissu fin bordée de dentelle ajourée. */
 export function aadjarTex() {
-  const s = 512, cv = document.createElement('canvas'); cv.width = cv.height = s;
+  const s = 512, cv = toile(s);
   const c = cv.getContext('2d')!;
   c.fillStyle = '#fbf9f3'; c.fillRect(0, 0, s, 380);
   c.fillStyle = '#e9e3d3'; c.fillRect(0, 0, s, 12);
@@ -107,13 +107,13 @@ export function aadjarTex() {
   for (let i = 0; i < 16; i++) { c.beginPath(); c.arc(i * 32 + 16, 350, 5, 0, 7); c.fill(); }
   c.globalCompositeOperation = 'destination-in';
   c.beginPath(); c.moveTo(0, 0); c.lineTo(s, 0); c.lineTo(s, 400); c.quadraticCurveTo(s * 0.9, s * 0.97, s / 2, s); c.quadraticCurveTo(s * 0.1, s * 0.97, 0, 400); c.fill();
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropie();
   return t;
 }
 
 /** Pilosité peinte sur la sphère de la tête ; `cover` donne la densité selon la direction. */
 export function hairTex(color: string, cover: (x: number, y: number, z: number) => number) {
-  const w = 1024, h = 512, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const w = 1024 * finesse.textures, h = 512 * finesse.textures, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const c = cv.getContext('2d')!, img = c.createImageData(w, h), base = new THREE.Color(color).convertLinearToSRGB(), r = rng(3);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const u = (i / w) * Math.PI * 2, t = (j / h) * Math.PI, q = Math.sin(t), o = (j * w + i) * 4;
@@ -122,6 +122,6 @@ export function hairTex(color: string, cover: (x: number, y: number, z: number) 
     img.data[o + 3] = 255 * Math.min(1, Math.max(0, cover(-Math.cos(u) * q, Math.cos(t), Math.sin(u) * q) + (n - 0.5) * 0.25));
   }
   c.putImageData(img, 0, 0);
-  const x = new THREE.CanvasTexture(cv); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8;
+  const x = new THREE.CanvasTexture(cv); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = anisotropie();
   return x;
 }

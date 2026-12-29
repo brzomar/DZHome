@@ -1,22 +1,18 @@
 import * as THREE from 'three';
 import { rng } from '../core/math';
+import { anisotropie, finesse, toile } from '../core/toile';
 
 type Draw = (c: CanvasRenderingContext2D, b: CanvasRenderingContext2D, s: number, r: () => number) => void;
 
 /** Dessine ensemble la couleur et le relief d'une matière répétable. */
 function pair(size: number, seed: number, draw: Draw) {
-  const make = () => {
-    const c = document.createElement('canvas');
-    c.width = c.height = size;
-    return c;
-  };
-  const cc = make(), bc = make();
+  const cc = toile(size), bc = toile(size);
   const c = cc.getContext('2d')!, b = bc.getContext('2d')!;
   draw(c, b, size, rng(seed));
   const tex = (cv: HTMLCanvasElement, srgb: boolean) => {
     const t = new THREE.CanvasTexture(cv);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
+    t.anisotropy = anisotropie();
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
@@ -26,8 +22,12 @@ function pair(size: number, seed: number, draw: Draw) {
 const hsl = (h: number, s: number, l: number, a = 1) => `hsl(${h} ${s}% ${l}% / ${a})`;
 
 function speckle(ctx: CanvasRenderingContext2D, s: number, r: () => number, n: number, alpha: number, max = 2.5) {
+  // Seize teintes préparées : analyser une couleur par grain coûtait l'essentiel du temps.
+  const teintes = Array.from({ length: 16 }, (_, i) => `rgb(${i < 8 ? '255 240 210' : '50 25 10'} / ${(alpha * ((i % 8) + 0.5)) / 8})`);
+  n *= finesse.textures ** 2;
   for (let i = 0; i < n; i++) {
-    ctx.fillStyle = r() > 0.5 ? `rgb(255 240 210 / ${alpha * r()})` : `rgb(50 25 10 / ${alpha * r()})`;
+    const clair = r() > 0.5 ? 0 : 8;
+    ctx.fillStyle = teintes[clair + Math.floor(r() * 8)];
     const d = 0.5 + r() * max;
     ctx.fillRect(r() * s, r() * s, d, d);
   }
@@ -359,7 +359,7 @@ export const rockTex = () => pair(1024, 107, (c, b, s, r) => {
 
 /** Filets d'eau verticaux, sur fond transparent. */
 export function fallTex() {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+  const cv = toile(512);
   const c = cv.getContext('2d')!, r = rng(113);
   c.fillStyle = 'rgb(205 226 230 / .3)'; c.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 420; i++) { const x = r() * 512, y = r() * 512, l = 60 + r() * 260, a = r() * 0.5; for (const o of [0, -512]) { const g = c.createLinearGradient(0, y + o, 0, y + o + l); g.addColorStop(0, 'transparent'); g.addColorStop(0.5, `rgb(255 255 255 / ${a})`); g.addColorStop(1, 'transparent'); c.fillStyle = g; c.fillRect(x, y + o, 2 + r() * 7, l); } }
@@ -388,7 +388,7 @@ export const rippleTex = () => pair(512, 109, (_c, b, s, r) => {
 
 /** Travées de façade : 4 x 4 cases (fenêtres, murs, rez-de-chaussée, corniches) et leurs lumières. */
 export function facadeTex() {
-  const S = 1024, q = 256, mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; };
+  const S = 1024, q = 256, mk = () => toile(S);
   const a = mk(), l = mk(), c = a.getContext('2d')!, e = l.getContext('2d')!, r = rng(131);
   c.fillStyle = '#f3eee4'; c.fillRect(0, 0, S, S); e.fillStyle = '#000'; e.fillRect(0, 0, S, S);
   blotches(c, S, r, 120, (k) => (k() > 0.5 ? 'rgb(255 255 250 / .3)' : 'rgb(160 138 108 / .07)'), 30, 140, true);

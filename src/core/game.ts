@@ -23,10 +23,12 @@ import { Town } from '../world/town';
 import { Vegetation, wind } from '../world/vegetation';
 import { UI } from '../ui/ui';
 import { Aerien } from './aerien';
+import { Ambiance } from './ambiance';
 import { Input, type Action } from './input';
-import { addTerrain, addTrimesh, addTrunks } from './physics';
+import { addTerrain, addTrimesh, addTrunks, GROUPS } from './physics';
 import { detect, LEVELS, lower, type Level } from './quality';
-import { clamp } from './math';
+import { finesse } from './toile';
+import { clamp, wrapAngle } from './math';
 import { load, store } from './save';
 
 const STEP = 1 / 60;
@@ -59,6 +61,19 @@ export class Game {
   private mats!: Materials;
   private town!: Town;
   private salles = new Map<string, Interior>();
+  /** Scènes intérieures : construites à la première entrée, pour ne pas retarder le démarrage. */
+  private readonly interieurs: Record<string, { invite: string; faire: (m: Materials) => Interior }> = {
+    'grande-mosquee': { invite: 'Entrer dans la salle de prière', faire: sallePriere }, 'beni-add': { invite: 'Entrer dans la grotte', faire: grotte },
+  };
+  private solides = new Set<Place>();
+  /** Part de la densité de pixels réellement utilisée, ajustée à la vitesse du téléphone. */
+  private echelle = 1;
+  private depuis = 0;
+  readonly ambiance = new Ambiance();
+  /** Marche automatique vers un point touché du doigt. */
+  private but: { x: number; z: number; reste: number; bloque: number } | null = null;
+  private readonly cible = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fe0bd', transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }));
+  private image = 0;
   /** Scène intérieure en cours, et porte par laquelle on est entré. */
   dedans: { salle: Interior; lieu: Place } | null = null;
   private passage = false;
@@ -78,25 +93,30 @@ export class Game {
     this.input = new Input(canvas);
     this.input.sensitivity = this.save.sensibilite;
     this.level = this.save.qualite === 'auto' ? detect(this.input.touch) : this.save.qualite;
+    finesse.textures = this.input.touch ? 0.5 : 1;
     this.ui = new UI(city, {
       start: () => this.start(),
-      look: (l) => { this.save.look = l; store(this.save); this.character.setLook(l); },
+      look: (l) => { this.save.look = l; store(this.save); this.character?.setLook(l); },
       close: () => this.resume(),
       action: (a) => this.action(a),
       quality: (q) => { this.save.qualite = q; store(this.save); this.setLevel(q === 'auto' ? detect(this.input.touch) : q); },
       sensitivity: (v) => { this.save.sensibilite = v; this.input.sensitivity = v; store(this.save); },
       hour: (h) => { this.hour = h; },
+      son: (on) => { this.save.son = on; store(this.save); this.ambiance.activer(on); },
       voyager: (id) => { void this.voyager(this.city.lieux.find((l) => l.id === id)!); },
       vue: (v) => { if (v.zoom) this.aerien.zoomer(v.zoom); if (v.dx || v.dy) this.aerien.glisser(v.dx ?? 0, v.dy ?? 0, innerHeight); if (v.cadrer) this.aerien.cadrer(innerWidth, innerHeight, this.ui.marges()); },
       home: () => { this.input.enabled = false; this.ui.setStartLabel('Continuer'); this.ui.show('accueil'); },
     }, this.save, this.input.touch);
     this.input.bindTouch(this.ui.touchParts.pad, this.ui.touchParts.knob, this.ui.touchParts.buttons);
     this.input.onAction = (a) => this.action(a);
+    this.input.onPad = () => this.ui.finDemo();
+    this.input.onTouche = (x, y) => this.viser(x, y);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = 1.55;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
   }
 
   async init() {
@@ -111,7 +131,7 @@ export class Game {
     this.dehors.add(buildTerrain(this.hm), buildRoads(this.hm), buildSigns(this.hm));
     addTerrain(this.world, this.hm);
     await step(0.45, 'Construction des monuments');
-    await Promise.all(['600 92px "Reem Kufi"', '500 46px "Figtree Variable"', '600 42px "Figtree Variable"'].map((f) => document.fonts.load(f)));
+    await Promise.all(['600 92px "Reem Kufi"', '500 46px "Figtree Variable"', '600 42px "Figtree Variable"'].map((f) => document.fonts.load(f).catch(() => [])));
     this.bornes = new Bornes(this.city, this.hm);
     this.dehors.add(this.bornes.group);
     addTrimesh(this.world, this.bornes.vertices);
@@ -120,15 +140,7 @@ export class Game {
       const l = LANDMARKS[p.id](p, this.hm, mats);
       this.landmarks.set(p, l);
       this.dehors.add(l.group);
-      addTrimesh(this.world, l.vertices);
       await pause();
-    }
-    for (const [id, faire] of [['grande-mosquee', sallePriere], ['beni-add', grotte]] as const) {
-      const s = faire(mats);
-      s.group.visible = false;
-      this.salles.set(id, s);
-      this.scene.add(s.group);
-      addTrimesh(this.world, s.vertices);
     }
     await step(0.6, 'Construction des quartiers');
     const all = [...this.landmarks.values()];
@@ -136,7 +148,10 @@ export class Game {
     this.dehors.add(this.town.group);
     addTrimesh(this.world, this.town.vertices);
     await step(0.75, 'Plantation des oliviers');
-    const d = this.city.depart, clear = (x: number, z: number) => Math.hypot(x - d.position[0], z - d.position[1]) < 7 || (!!d.voiture && Math.hypot(x - d.voiture.position[0], z - d.voiture.position[1]) < 7);
+    const d = this.city.depart, vue = this.angleAccueil(0), { x: ax, z: az } = all[0].focus;
+    // Rien ne pousse entre la caméra d'accueil et le premier monument.
+    const allee = (x: number, z: number) => { const u = (x - ax) * Math.sin(vue) + (z - az) * Math.cos(vue), v = (x - ax) * Math.cos(vue) - (z - az) * Math.sin(vue); return u > 0 && u < 68 && Math.abs(v) < 13; };
+    const clear = (x: number, z: number) => allee(x, z) || Math.hypot(x - d.position[0], z - d.position[1]) < 7 || (!!d.voiture && Math.hypot(x - d.voiture.position[0], z - d.voiture.position[1]) < 7);
     this.veg = new Vegetation(this.hm, (x, z, m) => (m > 1 && clear(x, z)) || this.town.blocked(x, z, Math.min(m, 1.5)) || this.bornes.blocked(x, z, Math.min(m, 1)) || all.some((l) => l.blocked(x, z, m)), all.flatMap((l) => l.trees));
     this.dehors.add(this.veg.group);
     addTrunks(this.world, this.veg.trunks);
@@ -147,10 +162,10 @@ export class Game {
       this.car = new Car(this.world, vx, this.hm.height(vx, vz), vz, d.voiture.cap);
       this.dehors.add(this.car.object);
     }
-    this.character = new Character(this.world);
-    this.character.setLook(this.save.look);
+    this.character = new Character(this.world, this.save.look);
     this.character.teleport(d.position[0], this.hm.height(...d.position), d.position[1], d.cap);
-    this.scene.add(this.character.object);
+    this.cible.visible = false; this.cible.renderOrder = 5;
+    this.scene.add(this.character.object, this.cible);
     this.follow = new FollowCamera(this.cam, this.world);
     this.follow.tactile = this.input.touch;
     this.follow.reset(d.cap);
@@ -159,11 +174,12 @@ export class Game {
     this.setLevel(this.level);
     addEventListener('resize', () => this.resize());
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.ui.screen === 'jeu' && document.hasFocus()) this.action('menu'); });
-    document.addEventListener('visibilitychange', () => { this.last = performance.now(); if (document.hidden) this.input.release(); });
+    document.addEventListener('visibilitychange', () => { this.last = performance.now(); if (document.hidden) this.input.release(); this.ambiance.pause(document.hidden); });
     await step(0.95, 'Derniers détails');
     this.placeCamera(0);
     this.sky.update(this.hour, this.character.position, 0);
-    this.renderer.compile(this.scene, this.cam);
+    // Compilation en parallèle quand le téléphone le permet : la page ne se fige pas.
+    await this.renderer.compileAsync(this.scene, this.cam);
     this.ui.ready();
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
@@ -182,7 +198,7 @@ export class Game {
       this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.5, 1.6));
       this.composer.addPass(new OutputPass());
     }
-    this.slow = 0;
+    this.slow = 0; this.echelle = 1;
     this.resize();
   }
 
@@ -193,7 +209,7 @@ export class Game {
   }
 
   private resize() {
-    const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, LEVELS[this.level].ratio);
+    const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, LEVELS[this.level].ratio) * this.echelle;
     this.renderer.setPixelRatio(r); this.renderer.setSize(w, h, false);
     this.composer?.setPixelRatio(r); this.composer?.setSize(w, h);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
@@ -202,6 +218,7 @@ export class Game {
 
   private start() {
     this.save.commence = true; store(this.save);
+    if (this.save.son) this.ambiance.activer(true);
     if (this.lieu) this.resume(); else this.ouvrirCarte();
   }
 
@@ -217,6 +234,7 @@ export class Game {
     if (this.dedans) { this.dedans.salle.group.visible = false; this.dedans = null; this.sky.setIndoor(null); }
     this.dehors.visible = true;
     this.lieu = l;
+    this.solidifier(l);
     this.aerien.vol = 0; this.sky.setHaze(); this.ombres();
     const { position: [bx, bz], cap } = l.borne, [px, pz] = l.position, sn = Math.sin(cap), cs = Math.cos(cap);
     const k = (px - bx) * cs - (pz - bz) * sn > 0 ? 2.2 : -2.2, x = bx + sn * 4.6 + cs * k, z = bz + cs * 4.6 - sn * k;
@@ -225,6 +243,63 @@ export class Game {
     this.follow.reset(cap + Math.PI);
     this.ui.banner(l.nom, l.sousTitre);
     if (!this.save.visites.includes(l.id)) { this.save.visites.push(l.id); store(this.save); }
+  }
+
+  /** Les collisions d'un monument ne servent qu'une fois sur place. */
+  private solidifier(l: Place) {
+    if (this.solides.has(l)) return;
+    this.solides.add(l);
+    addTrimesh(this.world, this.landmarks.get(l)!.vertices);
+  }
+
+  private salle(id: string) {
+    let s = this.salles.get(id);
+    if (!s) {
+      s = this.interieurs[id].faire(this.mats);
+      s.group.visible = false;
+      this.salles.set(id, s); this.scene.add(s.group);
+      addTrimesh(this.world, s.vertices);
+    }
+    return s;
+  }
+
+  /** Un appui bref envoie le visiteur vers le point touché, dans la limite du lieu. */
+  private viser(px: number, py: number) {
+    if (this.driving || this.passage) return;
+    const o = this.cam.position, d = new THREE.Vector3((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2, 0.5).unproject(this.cam).sub(o).normalize();
+    const hit = this.world.castRay(new RAPIER.Ray(o, d), 90, true, undefined, GROUPS.camera);
+    if (!hit) return;
+    const p = this.character.position;
+    let x = o.x + d.x * hit.timeOfImpact, z = o.z + d.z * hit.timeOfImpact;
+    if (this.character.limite) [x, z] = this.character.limite(x, z);
+    const reste = Math.hypot(x - p.x, z - p.z);
+    if (reste < 0.5) return;
+    this.but = { x, z, reste, bloque: 0 };
+    const y = this.dedans ? o.y + d.y * hit.timeOfImpact : Math.max(this.hm.height(x, z), o.y + d.y * hit.timeOfImpact);
+    this.cible.position.set(x, Math.min(y, p.y + 2.5) + 0.06, z); this.cible.visible = true;
+    this.ui.finDemo();
+  }
+
+  /** Remplace le joystick tant qu'un but est fixé ; s'arrête à l'arrivée, devant un obstacle ou dès qu'on reprend la main. */
+  private guider(dt: number) {
+    const b = this.but;
+    if (b && (this.ui.screen !== 'jeu' || !this.input.enabled || Math.hypot(this.input.moveX, this.input.moveY) > 0.1)) this.but = null;
+    this.cible.visible = !!this.but;
+    if (!this.but || !b) return;
+    const p = this.character.position, dx = b.x - p.x, dz = b.z - p.z, l = Math.hypot(dx, dz), s = Math.sin(this.follow.yaw), c = Math.cos(this.follow.yaw);
+    b.bloque = l < b.reste - 0.02 ? 0 : b.bloque + dt; b.reste = Math.min(b.reste, l);
+    if (l < 0.35 || b.bloque > 0.6) { this.but = null; this.cible.visible = false; return; }
+    const f = Math.min(1, l / 0.9);
+    this.input.moveY = ((s * dx + c * dz) / l) * f; this.input.moveX = ((-c * dx + s * dz) / l) * f; this.input.run = l > 14;
+    if (l > 2.5 && Math.abs(wrapAngle(Math.atan2(dx, dz) - this.follow.yaw)) < 2.4) this.follow.suivre(Math.atan2(dx, dz), dt);
+    this.cible.scale.setScalar(1 + Math.sin(this.elapsed * 6) * 0.12);
+  }
+
+  /** Ce que l'on entend ici : l'eau proche, la nuit, ou le silence de la salle de prière. */
+  private ecouter(dt: number) {
+    const p = this.focus(), id = this.lieu?.id, eaux: Record<string, [number, number, number]> = { 'el-ourit': [230, 112, 1], 'mechouar': [0, 89, 0.22], 'grande-mosquee': [0, -82, 0.18] };
+    const e = id ? eaux[id] : undefined, milieu = this.dedans ? (this.dedans.lieu.id === 'beni-add' ? 'grotte' : 'silence') : this.ui.screen === 'accueil' ? 'silence' : 'dehors';
+    this.ambiance.update(dt, this.elapsed, { eau: e ? Math.hypot(p.x - e[0], p.z - e[1]) : 1e3, debit: e?.[2] ?? 0, nuit: this.sky.night, milieu });
   }
 
   /** Coins de la zone de promenade, en coordonnées monde. */
@@ -315,7 +390,7 @@ export class Game {
   private surSeuil() {
     const p = this.character.position;
     if (this.dedans) return p.distanceTo(this.dedans.salle.sortie) < 2.6;
-    const o = this.lieu && this.salles.has(this.lieu.id) ? this.landmarks.get(this.lieu)?.porte : undefined;
+    const o = this.lieu && this.lieu.id in this.interieurs ? this.landmarks.get(this.lieu)?.porte : undefined;
     return !!o && p.distanceTo(o.position) < 3.4;
   }
 
@@ -331,8 +406,8 @@ export class Game {
   }
 
   entrer(lieu: Place) {
-    const salle = this.salles.get(lieu.id)!;
     return this.fondu(() => {
+      const salle = this.salle(lieu.id);
       this.dedans = { salle, lieu };
       this.limiter();
       this.dehors.visible = false; salle.group.visible = true;
@@ -360,24 +435,32 @@ export class Game {
 
   focus() { return this.driving && this.car ? this.car.position : this.character.position; }
 
+  private angleAccueil(t: number) { return this.city.lieux[0].cap + Math.PI + 0.56 + Math.sin(this.calm ? 0 : t * 0.06) * 0.09; }
+
   /** Vue d'accueil : lent mouvement autour du premier monument. */
   private placeCamera(t: number) {
-    const [p, l] = [...this.landmarks][0], a = p.cap + Math.PI + 0.4 + Math.sin(this.calm ? 0 : t * 0.06) * 0.09;
+    const l = [...this.landmarks.values()][0], a = this.angleAccueil(t);
     const off = this.cam.aspect > 1 ? 13 : 0;
     const x = l.focus.x + Math.sin(a) * 56, z = l.focus.z + Math.cos(a) * 56;
     this.cam.position.set(x, this.hm.height(x, z) + 1.75, z);
     this.cam.lookAt(l.focus.x + Math.cos(a) * -off, l.focus.y - 6, l.focus.z + Math.sin(a) * off);
-    if (this.cam.fov !== 58) { this.cam.fov = 58; this.cam.updateProjectionMatrix(); }
+    // Debout, l'écran montre toute la tour et garde le personnage visible à droite du texte.
+    const debout = this.cam.aspect < 0.8, fov = debout ? 72 : 58;
+    if (debout) this.cam.lookAt(l.focus.x, this.cam.position.y + 1, l.focus.z);
+    if (this.cam.fov !== fov) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
     // Le personnage choisi pose au premier plan, tourné vers la caméra.
     const f = new THREE.Vector3(); this.cam.getWorldDirection(f); f.y = 0; f.normalize();
-    const o = this.character.object, side = this.cam.aspect > 1 ? Math.min(2.1, this.cam.aspect * 1.05) : 0.35, dist = 5;
+    const o = this.character.object, side = this.cam.aspect > 1 ? Math.min(2.1, this.cam.aspect * 1.05) : this.cam.aspect * 2.3, dist = 5;
     o.position.set(x + f.x * dist - f.z * side, 0, z + f.z * dist + f.x * side);
     o.position.y = this.hm.height(o.position.x, o.position.z);
     o.rotation.y = Math.atan2(-f.x, -f.z) - 0.25;
   }
 
   private frame(now: number) {
-    const raw = Math.max(0, (now - this.last) / 1000), dt = Math.min(0.1, raw);
+    // 60 images par seconde suffisent, et la 3D se repose derrière l'accueil, la fiche ou le menu.
+    const pose = this.input.touch && this.ui.screen !== 'jeu' && this.ui.screen !== 'carte';
+    if (now - this.last < (pose ? (this.ui.screen === 'accueil' ? 30 : 200) : 13)) return;
+    const raw = Math.max(0, (now - this.last) / 1000), dt = Math.min(0.1, raw), q = LEVELS[this.level];
     this.last = now;
     const playing = this.ui.screen === 'jeu', home = this.ui.screen === 'accueil', ciel = this.ui.screen === 'carte';
     if (raw < 1) this.adapt(raw, playing);
@@ -386,6 +469,7 @@ export class Game {
     if (playing || home) {
       if (playing) this.hour = (this.hour + dt / 60) % 24; // une heure par minute
       this.input.poll();
+      this.guider(dt);
       this.acc += dt;
       while (this.acc >= STEP) { this.tick(); this.acc -= STEP; }
     }
@@ -401,7 +485,7 @@ export class Game {
       if (ciel) this.etiquettes(); else this.hud(this.lieuCarte());
     }
     const eye = home ? this.cam.position : p;
-    this.veg.update(new THREE.Vector3(eye.x, 0, eye.z), LEVELS[this.level].view, ciel || this.aerien.vol > 0.35);
+    this.veg.update(new THREE.Vector3(eye.x, 0, eye.z), q.detail, q.view, ciel || this.aerien.vol > 0.35);
     // Vue du ciel toujours en plein jour, pour rester lisible.
     this.sky.update(ciel ? clamp(this.hour, 9.5, 15.5) : this.hour, home ? [...this.landmarks.values()][0].focus : ciel ? this.aerien.regard : p, this.elapsed);
     this.town.setNight(this.sky.night);
@@ -410,6 +494,10 @@ export class Game {
     this.mats.eau.bumpMap!.offset.set(this.elapsed * 0.012, this.elapsed * 0.03);
     this.mats.bassin.bumpMap!.offset.set(this.elapsed * 0.01, -this.elapsed * 0.02);
     if (!this.dedans) for (const l of this.landmarks.values()) l.anime?.(this.elapsed);
+    this.ecouter(dt);
+    const haut = ciel || this.aerien.vol > 0.35;
+    for (const [l, m] of this.landmarks) m.group.visible = haut || l === this.lieu || Math.hypot(l.position[0] - eye.x, l.position[1] - eye.z) < q.monuments;
+    if (this.image++ % q.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true;
     if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.cam);
   }
 
@@ -435,7 +523,7 @@ export class Game {
     if (this.driving && this.car) { if (Math.abs(this.car.speed) < 4) list.push({ a: 'voiture', touche: 'F', texte: 'Descendre' }); }
     else {
       if (this.passage) { /* rien pendant le fondu */ }
-      else if (this.surSeuil()) list.push({ a: 'interagir', touche: 'E', texte: this.dedans ? 'Sortir' : this.salles.get(this.lieu!.id)!.entrer });
+      else if (this.surSeuil()) list.push({ a: 'interagir', touche: 'E', texte: this.dedans ? 'Sortir' : this.interieurs[this.lieu!.id].invite });
       else if (this.affiche) list.push({ a: 'interagir', touche: 'E', texte: 'Lire l’affiche' });
       else if (this.character.butee < 1.5) list.push({ a: 'carte', touche: 'M', texte: 'Aller dans un autre lieu' });
       if (this.car && !this.dedans && p.distanceTo(this.car.position) < 4.2) list.push({ a: 'voiture', touche: 'F', texte: 'Monter en voiture' });
@@ -448,7 +536,14 @@ export class Game {
   /** En mode automatique, réduit la qualité si l'affichage ralentit durablement. */
   private adapt(dt: number, playing: boolean) {
     this.fps += (1 / Math.max(dt, 0.004) - this.fps) * 0.04;
-    if (this.save.qualite !== 'auto' || !playing || this.level === 'basse') return;
+    if (!playing) return;
+    // Téléphone : la netteté s'ajuste d'abord, par petites touches, avant de changer de niveau.
+    if (this.input.touch && (this.depuis += dt) > 1.5) {
+      const e = this.fps < 34 ? Math.max(0.6, this.echelle - 0.1) : this.fps > 54 ? Math.min(1, this.echelle + 0.05) : this.echelle;
+      this.depuis = 0;
+      if (e !== this.echelle) { this.echelle = e; this.resize(); }
+    }
+    if (this.save.qualite !== 'auto' || this.level === 'basse') return;
     this.slow = this.fps < (this.input.touch ? 28 : 40) ? this.slow + dt : 0;
     if (this.slow > 4) this.setLevel(lower(this.level));
   }

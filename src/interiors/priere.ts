@@ -80,7 +80,7 @@ export function sallePriere(mats: Materials): Interior {
   lampe('#fff0d2', 14, 0, 6.4, 22.6, 16); lampe('#ffc98a', 34, 0, 3.6, 14.5, 18); lampe('#dfeaff', 40, 0, 2, 2, 16);
   for (const k of [-1, 1]) lampe('#ffc98a', 40, k * 12, 3.4, 13, 20);
   return {
-    titre: 'Salle de prière', note: 'On y entre déchaussé, en silence', entrer: 'Entrer dans la salle de prière', group, vertices,
+    titre: 'Salle de prière', note: 'On y entre déchaussé, en silence', group, vertices,
     arrivee: new THREE.Vector3(0, Y + 0.05, 3), cap: 0, sortie: new THREE.Vector3(0, Y, 0.8),
     air: { brume: '#4a3a2c', pres: 14, loin: 90, ciel: '#ffeed4', sol: '#a0503c', force: 0.5, reflets: 0.22 },
   };

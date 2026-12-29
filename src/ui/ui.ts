@@ -1,3 +1,4 @@
+import { preparerInstallation } from './installer';
 import type { City, Place, Vec2 } from '../data/types';
 import type { QualityChoice, Save } from '../core/save';
 import type { Heightmap } from '../world/heightmap';
@@ -14,6 +15,7 @@ export interface UIEvents {
   quality(q: QualityChoice): void;
   sensitivity(v: number): void;
   hour(h: number): void;
+  son(on: boolean): void;
   /** Lieu choisi sur la carte. */
   voyager(id: string): void;
   /** Déplacement en pixels, facteur de zoom ou recadrage de la vue aérienne. */
@@ -29,23 +31,27 @@ export class UI {
   private mapImage!: HTMLCanvasElement;
   private mini: CanvasRenderingContext2D;
   private bannerTimer = 0;
+  private pret = false; private attendu = false;
+  private readonly debut: string;
   private lastFocus: HTMLElement | null = null;
 
-  constructor(private city: City, private ev: UIEvents, save: Save, touch: boolean) {
+  constructor(private city: City, private ev: UIEvents, save: Save, private touch: boolean) {
+    this.debut = save.commence ? 'Continuer' : 'Commencer';
     document.body.classList.toggle('tactile', touch);
     el('#ui').innerHTML = `
     <section id="accueil" class="ecran" aria-labelledby="titre">
       <div class="accueil-corps">
         <h1 id="titre">Tlemcen</h1>
         <p class="accroche">Flânez dans ses ruelles, montez à Lalla Setti, descendez dans les grottes.</p>
-        <div id="chargement" role="status"><span class="barre"><i></i></span><span id="etape">Préparation du monde</span></div>
-        <div id="depart" hidden>
+        <div id="depart">
           <fieldset class="choix"><legend>Votre personnage</legend>
             <label><input type="radio" name="look" value="femme"><span>Femme</span></label>
             <label><input type="radio" name="look" value="homme"><span>Homme</span></label>
           </fieldset>
-          <button id="commencer" class="principal">${save.commence ? 'Continuer' : 'Commencer'}</button>
-          <p class="aide-paysage">Tournez votre téléphone à l’horizontale pour plus de confort.</p>
+          <button id="commencer" class="principal">${this.debut}</button>
+          <button class="installer discret" hidden>Installer l’application</button>
+          <p id="aide-iphone" hidden>Dans Safari, touchez « Partager », puis « Sur l’écran d’accueil ».</p>
+          <div id="chargement" role="status"><span class="barre"><i></i></span><span id="etape">Préparation du monde</span></div>
         </div>
       </div>
     </section>
@@ -56,18 +62,19 @@ export class UI {
       <div id="vitesse" hidden><strong>0</strong> km/h</div>
       <div id="invites" aria-live="polite"></div>
       <p id="aide"></p>
+      <button id="btn-son" class="rond" aria-label="Sons d’ambiance" aria-pressed="${save.son}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="onde" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="croix" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
       <button id="btn-menu" class="rond" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div id="tactile">
-        <div id="pad" class="demo"><b></b><b></b><b></b><b></b><i></i><span>Glissez pour marcher</span></div>
+        <div id="pad" class="demo"><b></b><b></b><b></b><b></b><i></i><span>Glissez pour marcher,<br>ou touchez le sol</span></div>
         <div id="boutons">
           <button data-b="frein">Frein</button><button data-b="gaz">Gaz</button>
         </div>
       </div>
     </div>
 
-    <aside id="fiche" class="ecran" role="dialog" aria-modal="true" aria-labelledby="fiche-titre" hidden></aside>
+    <aside id="fiche" class="ecran" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="fiche-titre" hidden></aside>
 
-    <section id="carte" class="ecran" role="dialog" aria-modal="true" aria-labelledby="carte-titre" hidden>
+    <section id="carte" class="ecran" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="carte-titre" hidden>
       <div class="carte-zone" aria-hidden="true"></div>
       <div id="etiquettes" aria-hidden="true">${city.lieux.map((l) => `<button tabindex="-1" data-id="${l.id}">${LOZENGE}<strong>${l.nom}</strong></button>`).join('')}</div>
       <div class="carte-panneau"><h2 id="carte-titre">Où voulez-vous aller ?</h2><ol id="lieux" aria-label="Lieux à visiter"></ol></div>
@@ -77,7 +84,7 @@ export class UI {
 
     <div id="fondu" aria-hidden="true"></div>
 
-    <section id="menu" class="ecran" role="dialog" aria-modal="true" aria-labelledby="menu-titre" hidden>
+    <section id="menu" class="ecran" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="menu-titre" hidden>
       <div class="menu-corps">
         <h2 id="menu-titre">Pause</h2>
         <button class="principal fermer">Reprendre</button>
@@ -92,7 +99,10 @@ export class UI {
     this.mini = el<HTMLCanvasElement>('#mini canvas').getContext('2d')!;
     el<HTMLInputElement>(`input[value=${save.look}]`).checked = true;
     document.querySelectorAll<HTMLInputElement>('input[name=look]').forEach((i) => i.addEventListener('change', () => ev.look(i.value as Look)));
-    el('#commencer').addEventListener('click', () => ev.start());
+    // Un appui avant la fin du chargement est retenu : la visite commence dès que tout est prêt.
+    el('#commencer').addEventListener('click', () => { if (this.pret) ev.start(); else { this.attendu = true; el('#commencer').setAttribute('aria-busy', 'true'); el('#commencer').textContent = 'Encore un instant…'; } });
+    el('#btn-son').addEventListener('click', () => { const on = el('#btn-son').getAttribute('aria-pressed') !== 'true'; el('#btn-son').setAttribute('aria-pressed', String(on)); ev.son(on); });
+    preparerInstallation([el('.installer')], el('#aide-iphone'));
     document.querySelectorAll('.fermer').forEach((b) => b.addEventListener('click', () => ev.close()));
     el('#mini').addEventListener('click', () => ev.action('carte'));
     el('#btn-menu').addEventListener('click', () => ev.action('menu'));
@@ -110,7 +120,8 @@ export class UI {
     this.brancherVue();
     const b = (n: string) => el(`[data-b=${n}]`);
     this.touchParts = { pad: el('#pad'), knob: el('#pad i'), buttons: { frein: b('frein'), gaz: b('gaz') } };
-    el('#aide').textContent = touch ? 'Glissez ailleurs sur l’écran pour regarder autour' : 'ZQSD pour marcher, Maj pour courir, M pour changer de lieu';
+    el('#aide').textContent = touch ? 'Glissez sur la vue pour regarder autour' : 'ZQSD pour marcher, Maj pour courir, M pour changer de lieu';
+    if (touch) this.hideHelp();
   }
 
   /** Fondu au noir entre l'extérieur et une scène intérieure. */
@@ -177,8 +188,21 @@ export class UI {
   }
 
   progress(p: number, label: string) { el('.barre i').style.transform = `scaleX(${p})`; el('#etape').textContent = label; }
-  ready() { el('#chargement').hidden = true; el('#depart').hidden = false; this.show('accueil'); el('#commencer').focus({ preventScroll: true }); }
-  fail(msg: string) { el('#chargement').innerHTML = `<p class="erreur">${msg}</p>`; }
+  ready() {
+    this.pret = true;
+    el('#chargement').hidden = true; this.show('accueil');
+    const b = el('#commencer'); b.removeAttribute('aria-busy'); b.textContent = this.debut;
+    if (!this.touch) b.focus({ preventScroll: true });
+    if (this.attendu) this.ev.start();
+  }
+  /** Le visiteur a compris comment marcher. */
+  finDemo() {
+    if (!el('#pad').classList.contains('demo')) return;
+    el('#pad').classList.remove('demo');
+    // Sur téléphone, une aide à la fois : regarder ne s'explique qu'une fois la marche comprise.
+    if (this.touch) { el('#banniere').classList.remove('visible'); el('#aide').classList.remove('parti'); setTimeout(() => this.hideHelp(), 6000); }
+  }
+  fail(msg: string) { el('#commencer').hidden = true; el('#chargement').innerHTML = `<p class="erreur">${msg}</p>`; }
 
   show(s: Screen) {
     const was = this.screen;
@@ -188,7 +212,7 @@ export class UI {
     el('#hud').hidden = s === 'accueil' || s === 'chargement';
     el('#hud').inert = s !== 'jeu';
     document.body.dataset.ecran = s;
-    if (['fiche', 'carte', 'menu'].includes(s)) { if (was === 'jeu') this.lastFocus = document.activeElement as HTMLElement; el(s === 'carte' ? '#lieux button' : `#${s} button`).focus({ preventScroll: true }); }
+    if (['fiche', 'carte', 'menu'].includes(s)) { if (was === 'jeu') this.lastFocus = document.activeElement as HTMLElement; if (this.touch) el(`#${s}`).focus({ preventScroll: true }); else el(s === 'carte' ? '#lieux button' : `#${s} button`).focus({ preventScroll: true }); }
     else if (s === 'jeu') { this.lastFocus?.blur?.(); (document.activeElement as HTMLElement | null)?.blur?.(); }
   }
 
@@ -239,7 +263,7 @@ export class UI {
 
   /** Fond de carte ombré, calculé une seule fois à partir du relief. */
   buildMap(hm: Heightmap, plans: Vec2[][], maisons: Vec2[][] = []) {
-    const s = 0.75, w = hm.halfX * 2 * s, h = hm.halfZ * 2 * s, c = document.createElement('canvas');
+    const s = this.touch ? 0.4 : 0.75, w = hm.halfX * 2 * s, h = hm.halfZ * 2 * s, c = document.createElement('canvas');
     c.width = w; c.height = h;
     const x = c.getContext('2d')!, img = x.createImageData(w, h);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
