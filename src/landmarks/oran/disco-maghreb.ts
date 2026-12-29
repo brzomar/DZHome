@@ -134,11 +134,12 @@ export const discoMaghreb: LandmarkFactory = (place, hm, mats) => {
 
   // --- Trottoir en pointe, bordure rouge et blanche ---------------------------------
   const bord = (id: string, k: number): P2[] => {
-    const pts = hm.roads.find((x) => x.road.id === id)!.pts, out: P2[] = [], [px, pz] = place.position;
-    for (let i = 1; i < pts.length - 1; i++) { const dx = pts[i + 1][0] - pts[i - 1][0], dz = pts[i + 1][1] - pts[i - 1][1], l = Math.hypot(dx, dz), nx = Math.abs(dz) / l, nz = -Math.sign(dx * dz) * k * Math.abs(dx) / l, x = pts[i][0] - px - k * nx * 3.05, z = pts[i][1] - pz + nz * k * 3.05; if (z > ZB - 1 && k * x > 1.1 && z < 16.5) out.push([x, z]); }
+    const out: P2[] = [], [px, pz] = place.position, cs = Math.cos(place.cap), sn = Math.sin(place.cap);
+    const pts = hm.roads.find((x) => x.road.id === id)!.pts.map(([x, z]): P2 => [(x - px) * cs - (z - pz) * sn, (x - px) * sn + (z - pz) * cs]);
+    for (let i = 1; i < pts.length - 1; i++) { const dx = pts[i + 1][0] - pts[i - 1][0], dz = pts[i + 1][1] - pts[i - 1][1], l = Math.hypot(dx, dz), nx = Math.abs(dz) / l, nz = -Math.sign(dx * dz) * k * Math.abs(dx) / l, x = pts[i][0] - k * nx * 3.05, z = pts[i][1] + nz * k * 3.05; if (z > ZB - 1 && k * x > 1.1 && z < 16.5) out.push([x, z]); }
     return out.sort((a, c2) => a[1] - c2[1]);
   };
-  const est = bord('disco-est', 1), ouest = bord('disco-ouest', -1), [ex, ez] = est[est.length - 1], [ox, oz] = ouest[ouest.length - 1], nez: P2[] = [];
+  const est = bord('disco-sud', 1), ouest = bord('disco-nord', -1), [ex, ez] = est[est.length - 1], [ox, oz] = ouest[ouest.length - 1], nez: P2[] = [];
   for (let i = 1; i < 12; i++) { const a = (i * Math.PI) / 12, t = i / 12; nez.push([Math.cos(a) * (t < 0.5 ? ex : -ox), ez + (oz - ez) * t + Math.sin(a) * ex * 0.9]); }
   // Points tous les 40 cm : la bordure alterne ses couleurs régulièrement.
   const brut = [...est, ...nez, ...ouest.reverse()], contour: P2[] = [brut[0]];

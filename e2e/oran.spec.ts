@@ -50,13 +50,13 @@ test('on se promène dans chaque lieu d’Oran sans pouvoir en sortir', async ({
     const g = __dz, out: any[] = [];
     for (const l of g.city.lieux) {
       g.poser(l);
-      const a = { ...g.character.position }, [x0, z0, x1, z1] = l.zone;
+      const a = { ...g.character.position }, [x0, z0, x1, z1] = l.zone, s = Math.sin(l.cap), c = Math.cos(l.cap);
       let loin = 0, dehors = 0, chute = 0;
       for (const cap of [0, 1, 2, 3].map((k) => g.character.yaw + (k * Math.PI) / 2)) {
         g.poser(l);
         for (let i = 0; i < 60 * 11; i++) {
           g.follow.yaw = cap; g.input.moveX = 0; g.input.moveY = 1; g.input.run = true; g.tick();
-          const p = g.character.position, u = p.x - l.position[0], v = p.z - l.position[1];
+          const p = g.character.position, dx = p.x - l.position[0], dz = p.z - l.position[1], u = dx * c - dz * s, v = dx * s + dz * c;
           loin = Math.max(loin, Math.hypot(p.x - a.x, p.z - a.z)); dehors = Math.max(dehors, x0 - u, u - x1, z0 - v, v - z1); chute = Math.max(chute, g.hm.height(p.x, p.z) - p.y);
         }
       }
