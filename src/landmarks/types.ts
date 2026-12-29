@@ -6,6 +6,8 @@ import type { Kind } from '../world/vegetation';
 
 export interface Landmark {
   group: THREE.Group;
+  /** Petits détails, dessinés seulement à moins de `portee` mètres du visiteur (position monde). */
+  proches?: { objet: THREE.Object3D; x: number; z: number; portee: number }[];
   /** Triangles du collisionneur, en coordonnées monde. */
   vertices: Float32Array;
   blocked: (x: number, z: number, margin: number) => boolean;

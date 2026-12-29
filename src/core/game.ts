@@ -485,6 +485,7 @@ export class Game {
     this.ecouter(dt);
     const haut = ciel || this.aerien.vol > 0.35;
     for (const [l, m] of this.landmarks) m.group.visible = haut || l.repere || l === this.lieu || Math.hypot(l.position[0] - p.x, l.position[1] - p.z) < q.monuments;
+    for (const [l, m] of this.landmarks) for (const d of m.proches ?? []) d.objet.visible = l === this.lieu && !haut && Math.hypot(d.x - p.x, d.z - p.z) < d.portee;
     if (this.image++ % q.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true;
     if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.cam);
   }

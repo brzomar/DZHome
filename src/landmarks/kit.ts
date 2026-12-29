@@ -65,6 +65,7 @@ export function createMaterials() { // teintes relevées sur des photos du site
     lion: std({ color: '#47564c', roughness: 0.45, metalness: 0.45 }),
     or: std({ color: '#c98f3c', roughness: 0.5, metalness: 0.2 }),
     sable: std({ ...plaster, bumpScale: 2, color: '#d9b57c' }),
+    enduitGris: std({ ...plaster, bumpScale: 2, color: '#d3cdc1' }), voletGris: std({ color: '#7d7a72', roughness: 0.8 }), boisRouge: std({ color: '#7a3524', roughness: 0.65 }), bache: std({ color: '#7d3f4a', side: THREE.DoubleSide }), toileNoire: std({ color: '#33363b', side: THREE.DoubleSide }),
     brun: std({ color: '#5a3b30', roughness: 0.75 }),
     azur: std({ color: '#3f7fae', roughness: 0.5 }),
     toileRouge: std({ color: '#c2452f', side: THREE.DoubleSide }), toileVerte: std({ color: '#2f7d58', side: THREE.DoubleSide }), toileBleue: std({ color: '#2f6ea3', side: THREE.DoubleSide }), toileJaune: std({ color: '#e5b13c', side: THREE.DoubleSide }), toileBlanche: std({ color: '#f1ece0', side: THREE.DoubleSide }),
@@ -75,7 +76,7 @@ export function createMaterials() { // teintes relevées sur des photos du site
 }
 export type Materials = ReturnType<typeof createMaterials>;
 export type MatKey = keyof Materials;
-export const TILE: Partial<Record<MatKey, number>> = { pierreBlanche: 5, pierreBlonde: 4, briqueJaune: 1.6, tomette: 6, beton: 4, sable: 4, pierre: 5, pise: 5.1, brique: 1.6, sculpte: 2.6, chaux: 4, creme: 4, ocre: 4, tuile: 2.6, vernis: 2.6, zellige: 1.8, rosace: 1.56, stuc: 1.5, stucOcre: 1.4, bronze: 1.5, bois: 1.6, dalle: 4, damier: 8, roche: 7, travertin: 5, humide: 6, falaise: 6, bassin: 9, eau: 5, chute: 5, grotte: 5 };
+export const TILE: Partial<Record<MatKey, number>> = { enduitGris: 4, pierreBlanche: 5, pierreBlonde: 4, briqueJaune: 1.6, tomette: 6, beton: 4, sable: 4, pierre: 5, pise: 5.1, brique: 1.6, sculpte: 2.6, chaux: 4, creme: 4, ocre: 4, tuile: 2.6, vernis: 2.6, zellige: 1.8, rosace: 1.56, stuc: 1.5, stucOcre: 1.4, bronze: 1.5, bois: 1.6, dalle: 4, damier: 8, roche: 7, travertin: 5, humide: 6, falaise: 6, bassin: 9, eau: 5, chute: 5, grotte: 5 };
 
 /** Coordonnées de texture projetées selon la face dominante, à l'échelle du monde. Géométrie non indexée. */
 export function boxUV(g: THREE.BufferGeometry, tile: number) {
