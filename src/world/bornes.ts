@@ -58,7 +58,7 @@ const DESSINS: Record<string, Dessin> = {
   'front-de-mer': (c) => {
     c.fillStyle = '#2f7f9e'; c.fillRect(0, 230, W, 190); c.fillStyle = '#4c6f45'; forme(c, [[0, 232], [90, 130], [190, 170], [330, 232]]); c.fillStyle = '#f7efdf'; c.fillRect(82, 100, 14, 34);
     forme(c, [[520, 262], [690, 262], [668, 292], [540, 292]]); c.fillRect(556, 236, 90, 28); c.fillStyle = '#a4552f'; c.fillRect(590, 214, 18, 24);
-    c.fillStyle = '#f7efdf'; c.fillRect(0, 320, W, 16); c.fillRect(0, 396, W, 24); for (let x = 14; x < W; x += 40) { c.beginPath(); c.ellipse(x, 366, 8, 32, 0, 0, 7); c.fill(); }
+    c.fillStyle = '#8fa3bd'; c.fillRect(0, 396, W, 24); c.fillStyle = '#e8c46c'; for (let x = 40; x < W; x += 150) c.fillRect(x, 396, 46, 24); c.fillStyle = '#22292b'; c.fillRect(0, 322, W, 10); for (let x = 6; x < W; x += 15) c.fillRect(x, 330, 5, 66); c.fillStyle = '#f7efdf'; for (const x of [-20, 300, 620]) c.fillRect(x, 316, 130, 82);
     c.strokeStyle = '#1b5a5c'; for (const x of [250, 430]) { c.lineWidth = 13; c.beginPath(); c.moveTo(x, IMG); c.quadraticCurveTo(x + 12, 220, x, 96); c.stroke(); c.lineWidth = 11; for (let i = 0; i < 7; i++) { const a = -Math.PI + (i * Math.PI) / 6; c.beginPath(); c.moveTo(x, 96); c.quadraticCurveTo(x + Math.cos(a) * 60, 74 + Math.sin(a) * 40, x + Math.cos(a) * 96, 124 + Math.sin(a) * 60); c.stroke(); } }
   },
   'place-1er-novembre': (c) => {
