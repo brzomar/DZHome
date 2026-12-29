@@ -3,7 +3,6 @@
 .accroche { font-size: clamp(1.05rem, 1.6vw, 1.3rem); max-width: 24rem; margin-top: 1rem; color: #e4eeea; text-wrap: pretty; }
 .accueil-texte { display: grid; justify-items: start; position: relative; z-index: 1; transition: opacity .3s; }
 .accueil-options { display: grid; gap: .8rem; justify-items: start; margin-top: 2.4rem; }
-.aide-iphone { max-width: 22rem; color: #e4eeea; }
 
 #carte-pays { --taille: min(82vh, 52vw); position: relative; width: var(--taille); aspect-ratio: 912 / 907; margin-top: 3rem; }
 .relief { position: absolute; inset: 0; transition: transform 1.5s cubic-bezier(.3, 0, .1, 1); }
@@ -47,12 +46,13 @@
   .accueil-titre { justify-self: start; position: relative; z-index: 1; transition: opacity .3s; }
   #accueil h1 { font-size: clamp(2.8rem, 13vw, 5rem); }
   .accroche { margin-top: .6rem; max-width: 30rem; }
-  #carte-pays { --taille: min(100vw - 1.6rem, 100vh - 23rem - var(--st) - var(--sb), 44rem); order: 1; align-self: center; margin: 5rem 0 1rem; }
+  #carte-pays { --taille: min(100vw - 1.6rem, 100vh - 25.2rem - var(--st) - var(--sb), 44rem); order: 1; align-self: center; margin: 5rem 0 1rem; }
   .accueil-options { order: 2; justify-self: start; margin-top: 0; transition: opacity .3s; }
   #accueil.en-route :is(.accueil-titre, .accueil-options) { opacity: 0; }
 }
 @media (max-width: 480px) and (orientation: portrait) { .ville strong { font-size: 1.35rem; } .ville { padding: .35rem .75rem .45rem; } .fil .point { transform: scale(.85); } .ville em { font-size: .8rem; } }
 @media (max-height: 480px) and (orientation: landscape) {
+  .choix span { width: 60px; height: 60px; }
   #partage { width: min(560px, 100vw - 24px); padding: 16px; } #partage[open] { display: grid; grid-template-columns: auto 1fr; column-gap: 20px; align-content: center; }
   #partage img { grid-row: 1 / 8; width: min(240px, 100dvh - 64px); margin: 0; align-self: center; } #partage p { margin: 0 0 .5rem; } #partage button { min-height: 44px; margin-bottom: .4rem; }
   #accueil h1 { font-size: 2.8rem; } .accroche { font-size: 1rem; margin-top: .5rem; } .accueil-options { margin-top: 1rem; gap: .4rem; }
