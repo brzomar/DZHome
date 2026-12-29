@@ -177,10 +177,27 @@ test('on choisit sa ville sur la carte du pays, puis on en change', async ({ pag
   expect(errors).toEqual([]);
 });
 
+test('on partage l’application depuis l’accueil', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  const boite = page.locator('#partage');
+  await page.getByRole('button', { name: 'Partager l’application' }).click();
+  await expect(boite).toBeVisible();
+  expect(await boite.locator('img').evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBeGreaterThan(0);
+  await boite.getByRole('button', { name: 'Copier le lien' }).click();
+  await expect(boite.locator('.copier')).toHaveText('Lien copié');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://brzomar.github.io/DZHome/');
+  // Téléphone couché : tout tient sans défiler.
+  await page.setViewportSize({ width: 740, height: 340 });
+  expect(await boite.evaluate((d) => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(0);
+  await page.keyboard.press('Escape');
+  await expect(boite).toBeHidden();
+});
+
 for (const [w, h] of [[360, 640], [390, 844], [740, 340], [1280, 720]]) test(`l’accueil tient dans ${w} × ${h}`, async ({ page }) => {
   await page.setViewportSize({ width: w, height: h });
   await page.goto('/');
-  const b = await page.evaluate(() => ['h1', '.accroche', '.choix', '.ville[data-ville=oran]', '.ville[data-ville=tlemcen]', '.relief'].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { s, g: r.left, d: r.right, h: r.top, b: r.bottom }; }));
+  const b = await page.evaluate(() => ['h1', '.accroche', '.choix', '.ville[data-ville=oran]', '.ville[data-ville=tlemcen]', '.partager', '.relief'].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { s, g: r.left, d: r.right, h: r.top, b: r.bottom }; }));
   for (const a of b) { expect(a.g, a.s).toBeGreaterThanOrEqual(0); expect(a.d, a.s).toBeLessThanOrEqual(w); expect(a.h, a.s).toBeGreaterThanOrEqual(0); expect(a.b, a.s).toBeLessThanOrEqual(h); }
-  for (const i of b.slice(0, 5)) for (const j of b.slice(0, 5)) if (i.s < j.s) expect(i.d <= j.g || j.d <= i.g || i.b <= j.h || j.b <= i.h, `${i.s} / ${j.s}`).toBe(true);
+  for (const i of b.slice(0, 6)) for (const j of b.slice(0, 6)) if (i.s < j.s) expect(i.d <= j.g || j.d <= i.g || i.b <= j.h || j.b <= i.h, `${i.s} / ${j.s}`).toBe(true);
 });

@@ -7,8 +7,10 @@ import { load, store } from './core/save';
 import { VILLES } from './data/cities';
 import { Accueil } from './ui/accueil';
 import { horsConnexion } from './ui/installer';
+import { preparerPartage } from './ui/partage';
 
 horsConnexion();
+preparerPartage();
 // La carte du pays s'affiche tout de suite ; la 3D se télécharge derrière et n'est construite que pour la ville choisie.
 const moteur = import('./core/game');
 moteur.catch(() => { /* signalé au moment d'ouvrir une ville */ });
