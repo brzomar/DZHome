@@ -140,7 +140,7 @@ test('on choisit sa ville sur la carte du pays, puis on en change', async ({ pag
 for (const [w, h] of [[360, 640], [390, 844], [740, 340], [1280, 720]]) test(`l’accueil tient dans ${w} × ${h}`, async ({ page }) => {
   await page.setViewportSize({ width: w, height: h });
   await page.goto('/');
-  const b = await page.evaluate(() => ['h1', '.accroche', '.choix', '.ville[data-ville=oran]', '.ville[data-ville=tlemcen]', '.mosaique'].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { s, g: r.left, d: r.right, h: r.top, b: r.bottom }; }));
+  const b = await page.evaluate(() => ['h1', '.accroche', '.choix', '.ville[data-ville=oran]', '.ville[data-ville=tlemcen]', '.relief'].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { s, g: r.left, d: r.right, h: r.top, b: r.bottom }; }));
   for (const a of b) { expect(a.g, a.s).toBeGreaterThanOrEqual(0); expect(a.d, a.s).toBeLessThanOrEqual(w); expect(a.h, a.s).toBeGreaterThanOrEqual(0); expect(a.b, a.s).toBeLessThanOrEqual(h); }
   for (const i of b.slice(0, 5)) for (const j of b.slice(0, 5)) if (i.s < j.s) expect(i.d <= j.g || j.d <= i.g || i.b <= j.h || j.b <= i.h, `${i.s} / ${j.s}`).toBe(true);
 });

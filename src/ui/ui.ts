@@ -71,6 +71,7 @@ export class UI {
         <label>Qualité graphique<select id="qualite"><option value="auto">Automatique</option><option value="basse">Basse</option><option value="moyenne">Moyenne</option><option value="haute">Haute</option></select></label>
         <dl class="touches"><div><dt>Marcher</dt><dd>ZQSD ou flèches</dd></div><div><dt>Courir</dt><dd>Maj</dd></div>${city.depart.voiture ? '<div><dt>Frein à main</dt><dd>Espace</dd></div><div><dt>Voiture</dt><dd>F</dd></div>' : ''}<div><dt>Lire l’affiche, entrer</dt><dd>E</dd></div><div><dt>Changer de lieu</dt><dd>M</dd></div></dl>
         <button id="retour" class="discret">Retour à l’accueil</button>
+        <p class="credit">Carte de l’Algérie : contour Natural Earth, relief Terrain Tiles (SRTM, GMTED2010, ETOPO1).</p>
       </div>
     </section>`;
 

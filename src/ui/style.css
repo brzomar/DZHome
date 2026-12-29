@@ -155,6 +155,7 @@ body:not(.au-volant) #boutons { display: none; }
 .touches dt { color: #c5d8d3; }
 .touches dd { font-weight: 600; }
 .tactile .touches { display: none; }
+.credit { font-size: .8rem; color: #c5d8d3; }
 .discret { text-decoration: underline; text-underline-offset: 4px; color: #d3e2dd; padding: .4rem; }
 
 @media (max-height: 480px) {
