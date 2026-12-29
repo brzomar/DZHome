@@ -67,6 +67,29 @@ test('on se promène dans chaque lieu d’Oran sans pouvoir en sortir', async ({
   for (const b of bilan) { expect(b.loin, b.id).toBeGreaterThan(15); expect(b.dehors, b.id).toBeLessThan(0.01); expect(b.chute, b.id).toBeLessThan(0.5); }
 });
 
+test('à Santa Cruz, on ressort de chaque coin de la terrasse', async ({ page }) => {
+  const errors = await start(page, 'santa-cruz');
+  const l = (pts: [number, number][]) => pts.map(([x, z]): [number, number] => [x - 215, z - 20]);
+  /** Pousse le visiteur dans un coin quelques secondes, puis le fait revenir sur l'esplanade. */
+  const coin = async (depart: [number, number], vers: [number, number][], retour: [number, number][]) => {
+    const fond = await suivre(page, l([depart])[0], l(vers), 4), p = await page.evaluate(([pts]) => {
+      const g = __dz; for (const [bx, bz] of pts) for (let i = 0; i < 900; i++) { const c = g.character.position, dx = bx - c.x, dz = bz - c.z; if (Math.hypot(dx, dz) < 0.5) break; g.follow.yaw = Math.atan2(dx, dz); g.input.moveX = 0; g.input.moveY = 1; g.input.run = true; g.tick(); }
+      return { x: g.character.position.x, z: g.character.position.z };
+    }, [l([...retour, [2, 18]])] as [[number, number][]]);
+    expect(Math.hypot(p.x + 213, p.z + 2), `retour depuis ${vers.at(-1)}`).toBeLessThan(1);
+    return { x: fond.x + 215, z: fond.z + 20 };
+  };
+  const cour: [number, number][] = [[11, -23], [11, -13], [2, 0]];
+  expect((await coin([34, -28], [[43, -37]], cour)).x).toBeLessThan(37.6); // la pente reste derrière la barrière
+  await coin([34, -28], [[36.8, -18.2]], [[34, -25], ...cour]);
+  await coin([20, -24], [[17.9, -10]], cour);
+  await coin([-28, -28], [[-40, -40]], [[-11, -23], [-11, -13], [-2, 0]]);
+  await coin([38, 8], [[44, -5]], [[36, 9]]);
+  // Le belvédère : on en fait le tour, des deux côtés de la tour.
+  for (const k of [-1, 1]) await coin([0, -8], [[0, -12], [0, -34], [k * 8, -38]], [[k * 4.8, -33], [k * 4.8, -24.2], [0, -24.2], [0, -11]]);
+  expect(errors).toEqual([]);
+});
+
 test('les lieux d’Oran s’explorent à pied', async ({ page }) => {
   const errors = await start(page, 'santa-cruz');
   // De la chapelle au fort par le sentier, jusque dans la cour.

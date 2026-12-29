@@ -13,7 +13,7 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
   type M4 = THREE.Matrix4;
   const M = (m: M4, x: number, y: number, z: number, cap = 0) => m.clone().multiply(at(x, y, z, cap)), I = at(0, 0, 0);
   const box = (o: Builder, m: M4, mat: MatKey, w: number, h: number, d: number, x: number, y: number, z: number, solide = o === b) => o.add(mat, new THREE.BoxGeometry(w, h, d).translate(x, y, z), m, solide);
-  s.pave('dalle', [-34, -33, 41, 9], 0.08); s.pave('zinc', [-34, 9, 41, 12], 0.08); s.pave('zinc', [-34, 12, 27, 30], 0.08); s.pave('tomette', [-13, -16, 13, 9], 0.12);
+  s.pave('dalle', [-34, -33, 37.6, 9], 0.08); s.pave('dalle', [37.6, 2.4, 41, 9], 0.08); s.pave('zinc', [-34, 9, 41, 12], 0.08); s.pave('zinc', [-34, 12, 27, 30], 0.08); s.pave('tomette', [-13, -16, 13, 9], 0.12);
 
   /** Garde-corps blanc à poteaux et deux lisses, posé sur le terrain ou à hauteur fixe. */
   const garde = (x0: number, z0: number, x1: number, z1: number, y?: number) => {
@@ -23,7 +23,8 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
       if (i < n) { const u = x + (x1 - x0) / n, w = z + (z1 - z0) / n, h1 = y ?? s.sol(u, w), l = L / n; for (const k of [0.45, 0.88]) det.add('blanc', new THREE.BoxGeometry(Math.hypot(l, h1 - h), 0.11, 0.1).rotateZ(Math.atan2(h1 - h, l)).translate(l / 2, k + (h1 - h) / 2, 0), at(x, h, z, cap), false); b.solide(new THREE.BoxGeometry(l, 1.2, 0.14).translate(l / 2, 0.6 + (h1 - h) / 2, 0), at(x, h, z, cap)); }
     }
   };
-  garde(-34, -33, 41, -33); garde(-34, 10, -34, -33); garde(41, -33, 41, 12); garde(28, 12, 41, 12);
+  // La terrasse s'arrête avant la pente : à l'est, la barrière rejoint les murs de la basilique, sans recoin derrière.
+  garde(-34, -33, 37.4, -33); garde(-34, 10, -34, -33); garde(37.4, -33, 37.4, -17.4); garde(40.6, 2.4, 41, 2.4); garde(41, 2.4, 41, 12); garde(28, 12, 45, 12); garde(-47, 10, -34, 10);
 
   // --- Cloître : trois galeries sous un toit-terrasse ---------------------------------
   /** Mur percé d'arcs : [centre, largeur, naissance]. */
@@ -31,10 +32,12 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
   const grandes: [number, number, number][] = [[-11.05, 3, 2.1], [-7.3, 3.4, 2.1]], miroir = grandes.map(([x, w, n]): [number, number, number] => [-x, w, n]).reverse();
   mur(I, -13.25, 13.25, [...grandes, [-4.15, 1.3, 2], [0, 3.8, 2.5], [4.15, 1.3, 2], ...miroir], -16);
   mur(I, -17, -5, grandes, -20); mur(I, 5, 17, miroir, -20);
-  for (const [x, w] of [...grandes, ...miroir]) garde(x - w / 2, -20, x + w / 2, -20, 0);
+  // Les deux arches du bout ouvrent sur la terrasse nord ; les autres gardent leur barrière.
+  for (const [x, w] of [grandes[1], miroir[0]]) garde(x - w / 2, -20, x + w / 2, -20, 0);
   for (const k of [-1, 1]) {
     const m = at(k * 13, 0, 9, Math.PI / 2), arcs = [2.7, 7.3, 11.9, 16.5, 21.1].map((x): [number, number, number] => [x, 3.3, 2.1]); mur(m, 0, 25, arcs, 0);
     if (k < 0) mur(at(-17, 0, 9, Math.PI / 2), 0, 29, [...arcs, [26.4, 2.6, 2.1]], 0); else box(b, I, M0, 0.5, Y, 29, 17, Y / 2, -5.5);
+    if (k > 0) box(b, I, M0, 1.5, Y + 0.6, 21, 17.9, (Y + 0.6) / 2, -7); // cloître et basilique se touchent
     box(b, I, M0, 4.5, Y, 0.5, k * 15, Y / 2, 9);
     // Toit-terrasse en carreaux de terre cuite, entre deux parapets.
     box(b, I, M0, 4.5, 0.35, 29.5, k * 15, Y - 0.2, -5.5); box(b, I, 'tomette', 3.5, 0.08, 28.6, k * 15, Y, -5.4, false);
@@ -50,11 +53,11 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
   for (let i = 0; i < N; i++) { const h = 0.4 + (i + 1) * hy, z = -14.6 - i * mz, d = -22.8 - z; box(b, I, M0, 3.5, h, -d, 0, h / 2, z + d / 2); box(det, I, 'marbreRouge', 3.5, 0.04, mz + 0.03, 0, h, z - mz / 2 + 0.015); }
   for (const k of [-1, 1]) { box(b, I, M0, 0.3, Y, 6.8, k * 1.9, Y / 2, -19.4); garde(k * 1.9, -16.4, k * 1.9, -22.7, Y); }
   // Soubassement de la tour, au niveau des toits.
-  box(b, I, M0, 13, Y, 6.7, 0, Y / 2 - 0.02, -33); for (const k of [-1, 1]) box(b, I, M0, 3, Y, 13, k * 3.5, Y / 2 - 0.02, -26.2); box(b, I, M0, 4.2, Y, 9.9, 0, Y / 2 - 0.02, -27.7);
-  box(b, I, 'tomette', 9.6, 0.06, 9.7, 0, Y, -27.7, false); for (const k of [-1, 1]) { box(b, I, 'tomette', 2.9, 0.06, 2.8, k * 3.45, Y, -21.5, false); garde(k * 4.8, -20.3, k * 4.8, -29.9, Y); garde(k * 4.8, -29.9, k * 6.3, -29.9, Y); garde(k * 6.3, -29.9, k * 6.3, -36.1, Y); } garde(-6.3, -36.1, 6.3, -36.1, Y); box(b, I, 'tomette', 12.8, 0.05, 6.5, 0, Y, -33, false);
+  box(b, I, M0, 13, Y, 13.5, 0, Y / 2 - 0.02, -29.6); for (const k of [-1, 1]) box(b, I, M0, 3, Y, 13, k * 3.5, Y / 2 - 0.02, -26.2); box(b, I, M0, 4.2, Y, 9.9, 0, Y / 2 - 0.02, -27.7);
+  box(b, I, 'tomette', 9.6, 0.06, 9.7, 0, Y, -27.7, false); for (const k of [-1, 1]) { box(b, I, 'tomette', 2.9, 0.06, 2.8, k * 3.45, Y, -21.5, false); garde(k * 4.8, -20.3, k * 4.8, -23.1, Y); garde(k * 4.8, -23.1, k * 6.3, -23.1, Y); garde(k * 6.3, -23.1, k * 6.3, -36.1, Y); } garde(-6.3, -36.1, 6.3, -36.1, Y); box(b, I, 'tomette', 12.8, 0.05, 13.2, 0, Y, -29.65, false);
 
   // --- Tour de la Vierge ----------------------------------------------------------------
-  const T = at(0, Y, -26.6), G: MatKey = 'gres', A = Math.PI / 2, passage = horseshoe(2.3, 0, 1.75, 1.001);
+  const T = at(0, Y, -28.6), G: MatKey = 'gres', A = Math.PI / 2, passage = horseshoe(2.3, 0, 1.75, 1.001);
   /** Tronc carré à profil courbe : [demi-largeur, hauteur]. */
   const carre = (p: P2[]) => { const g = new THREE.LatheGeometry(p.map(([w, y]) => new THREE.Vector2(w * Math.SQRT2, y)), 4).rotateY(Math.PI / 4).toNonIndexed(); g.computeVertexNormals(); return g; };
   for (let j = 0; j < 4; j++) {
@@ -91,6 +94,7 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
   // --- Basilique : toits plats à parapets, coupole au bord festonné --------------------
   const B = at(28, 0, -7), R = 7.4, NB = 22, sol = 'sable' as MatKey;
   const corps = (w: number, d: number, h: number, x: number, z: number) => { box(b, B, M0, w, h, d, x, h / 2 - 0.3, z); box(b, B, sol, w - 0.6, 0.06, d - 0.6, x, h - 0.28, z, false); for (const k of [-1, 1]) { box(b, B, M0, w, 0.6, 0.4, x, h - 0.1, z + k * (d / 2 - 0.2), false); box(b, B, M0, 0.4, 0.6, d, x + k * (w / 2 - 0.2), h - 0.1, z, false); } };
+  box(b, I, M0, 2.96, 4, 16.96, 38.9, -2.1, -6); box(b, I, M0, 12.96, 2, 13.46, 0, -1, -29.6); // assises dans la pente
   corps(19, 21, 5, 0, 0); corps(3, 17, 4, 10.9, 1); corps(9, 4, 5.7, -4.6, -8.6); box(b, B, M0, 0.4, 0.6, 21, -8.2, 4.9, 0, false); box(b, B, M0, 8, 0.6, 0.4, 5.4, 4.9, 8, false);
   b.add(M0, new THREE.CylinderGeometry(R + 0.75, R + 0.85, 0.8, 12).translate(0, 5.05, 0.4), B, false); b.add(M0, new THREE.CylinderGeometry(R + 0.3, R + 0.4, 0.5, 48).translate(0, 5.65, 0.4), B, false);
   const D = M(B, 0, 0, 0.4); b.add('brun', new THREE.CylinderGeometry(R - 0.5, R - 0.5, 3.2, 40, 1, true).translate(0, 7.2, 0), D, false);
@@ -142,7 +146,7 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
   return { ...s.finish({
     zones: [[-35, -37, 42, 31], [fx - 23, fz - 22, fx + 23, fz + 23]],
     arbres: [[-29, 21, 'pin', 1], [-24, 25, 'pin', 0.85], [-30, 13, 'pin', 1.05], [-24.5, 15, 'pin', 0.9], [-29, 3, 'pin', 0.95], [-24, -3, 'pin', 0.8], [36, 22, 'pin', 1.05], [25.5, 27, 'palmier', 1.1], [38.5, 9.5, 'palmier', 0.9]],
-    focus: [0, 19, -26.6],
+    focus: [0, 19, -28.6],
     plan: [[[-17, -20], [17, -20], [17, 9], [-17, 9]], [[18.5, -17.5], [37.5, -17.5], [37.5, 3.5], [18.5, 3.5]], tour.map(([x, z]) => [x + fx, z + fz])],
   }), proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };
