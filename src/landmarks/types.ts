@@ -14,9 +14,9 @@ export interface Landmark {
   focus: THREE.Vector3;
   /** Tracés au sol pour la mini-carte, en coordonnées monde. */
   plan: [number, number][][];
-  /** Porte vers une scène intérieure : position et point de sortie, en coordonnées monde. */
+  /** Portes vers la scène intérieure, dans le même ordre que ses seuils, en coordonnées monde. */
   /** Pièces mobiles, animées à chaque image. */
   anime?: (t: number) => void;
-  porte?: { position: THREE.Vector3; cap: number };
+  portes: { position: THREE.Vector3; cap: number }[];
 }
 export type LandmarkFactory = (place: Place, hm: Heightmap, mats: Materials) => Landmark;

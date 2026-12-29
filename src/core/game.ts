@@ -75,7 +75,7 @@ export class Game {
   private readonly cible = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fe0bd', transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }));
   private image = 0;
   /** Scène intérieure en cours, et porte par laquelle on est entré. */
-  dedans: { salle: Interior; lieu: Place } | null = null;
+  dedans: { salle: Interior; lieu: Place; porte: number } | null = null;
   private passage = false;
   /** Lieu où l'on se promène ; aucun tant qu'on n'a pas choisi sur la carte. */
   lieu: Place | null = null;
@@ -362,8 +362,8 @@ export class Game {
       else if (s === 'jeu' && !this.passage) this.ouvrirCarte();
     } else if (s !== 'jeu') return;
     else if (this.passage) return;
-    else if (a === 'interagir' && !this.driving && this.dedans && this.surSeuil()) void this.sortir();
-    else if (a === 'interagir' && !this.driving && !this.dedans && this.lieu && this.surSeuil()) void this.entrer(this.lieu);
+    else if (a === 'interagir' && !this.driving && this.dedans && this.surSeuil() >= 0) void this.sortir(this.surSeuil());
+    else if (a === 'interagir' && !this.driving && !this.dedans && this.lieu && this.surSeuil() >= 0) void this.entrer(this.lieu, this.surSeuil());
     else if (a === 'interagir' && this.affiche && !this.driving) {
       this.input.enabled = false; this.input.release();
       this.ui.fiche(this.affiche);
@@ -386,12 +386,11 @@ export class Game {
     }
   }
 
-  /** Le personnage est-il devant une porte de scène intérieure ? */
+  /** Rang de la porte de scène intérieure devant laquelle se tient le personnage, ou -1. */
   private surSeuil() {
     const p = this.character.position;
-    if (this.dedans) return p.distanceTo(this.dedans.salle.sortie) < 2.6;
-    const o = this.lieu && this.lieu.id in this.interieurs ? this.landmarks.get(this.lieu)?.porte : undefined;
-    return !!o && p.distanceTo(o.position) < 3.4;
+    if (this.dedans) return this.dedans.salle.seuils.findIndex((s) => p.distanceTo(s.sortie) < 2.6);
+    return this.lieu && this.lieu.id in this.interieurs ? this.landmarks.get(this.lieu)!.portes.findIndex((o) => p.distanceTo(o.position) < 3.4) : -1;
   }
 
   private async fondu(change: () => void) {
@@ -405,21 +404,21 @@ export class Game {
     if (this.ui.screen === 'jeu') this.input.enabled = true;
   }
 
-  entrer(lieu: Place) {
+  entrer(lieu: Place, porte = 0) {
     return this.fondu(() => {
-      const salle = this.salle(lieu.id);
-      this.dedans = { salle, lieu };
+      const salle = this.salle(lieu.id), s = salle.seuils[porte];
+      this.dedans = { salle, lieu, porte };
       this.limiter();
       this.dehors.visible = false; salle.group.visible = true;
       this.sky.setIndoor(salle.air);
-      this.character.teleport(salle.arrivee.x, salle.arrivee.y, salle.arrivee.z, salle.cap);
-      this.follow.reset(salle.cap);
+      this.character.teleport(s.arrivee.x, s.arrivee.y, s.arrivee.z, s.cap);
+      this.follow.reset(s.cap);
       this.ui.banner(salle.titre, salle.note);
     });
   }
 
-  sortir() {
-    const { salle, lieu } = this.dedans!, o = this.landmarks.get(lieu)!.porte!;
+  sortir(porte = this.dedans!.porte) {
+    const { salle, lieu } = this.dedans!, o = this.landmarks.get(lieu)!.portes[porte];
     return this.fondu(() => {
       this.dedans = null;
       this.limiter();
@@ -431,7 +430,7 @@ export class Game {
   }
 
   /** Position à montrer sur la carte : la porte du lieu quand on est à l'intérieur. */
-  private lieuCarte() { return this.dedans ? this.landmarks.get(this.dedans.lieu)!.porte!.position : this.focus(); }
+  private lieuCarte() { return this.dedans ? this.landmarks.get(this.dedans.lieu)!.portes[this.dedans.porte].position : this.focus(); }
 
   focus() { return this.driving && this.car ? this.car.position : this.character.position; }
 
@@ -511,7 +510,7 @@ export class Game {
     this.car?.afterStep(STEP);
     // Filet de sécurité si un acteur passe sous le terrain.
     const c = this.character.position, k = this.car?.position;
-    if (this.dedans) { if (c.y < this.dedans.salle.arrivee.y - 25) { const s = this.dedans.salle; this.character.teleport(s.arrivee.x, s.arrivee.y, s.arrivee.z, s.cap); } }
+    if (this.dedans) { if (c.y < this.dedans.salle.seuils[0].arrivee.y - 25) { const s = this.dedans.salle.seuils[this.dedans.porte]; this.character.teleport(s.arrivee.x, s.arrivee.y, s.arrivee.z, s.cap); } }
     else if (!this.driving && c.y < this.hm.height(c.x, c.z) - 3) this.character.teleport(c.x, this.hm.height(c.x, c.z) + 0.5, c.z);
     if (this.car && k && k.y < this.hm.height(k.x, k.z) - 3) this.car.teleport(k.x, this.hm.height(k.x, k.z) + 0.3, k.z, this.car.yaw);
     if (this.distance > 25) this.ui.hideHelp();
@@ -523,7 +522,7 @@ export class Game {
     if (this.driving && this.car) { if (Math.abs(this.car.speed) < 4) list.push({ a: 'voiture', touche: 'F', texte: 'Descendre' }); }
     else {
       if (this.passage) { /* rien pendant le fondu */ }
-      else if (this.surSeuil()) list.push({ a: 'interagir', touche: 'E', texte: this.dedans ? 'Sortir' : this.interieurs[this.lieu!.id].invite });
+      else if (this.surSeuil() >= 0) list.push({ a: 'interagir', touche: 'E', texte: this.dedans ? 'Sortir' : this.interieurs[this.lieu!.id].invite });
       else if (this.affiche) list.push({ a: 'interagir', touche: 'E', texte: 'Lire l’affiche' });
       else if (this.character.butee < 1.5) list.push({ a: 'carte', touche: 'M', texte: 'Aller dans un autre lieu' });
       if (this.car && !this.dedans && p.distanceTo(this.car.position) < 4.2) list.push({ a: 'voiture', touche: 'F', texte: 'Monter en voiture' });

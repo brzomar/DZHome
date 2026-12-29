@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash2, noise2 } from '../core/math';
-import { brickTex, carpetTex, fallTex, foamTex, carvedTex, pavingTex, piseTex, plasterTex, rippleTex, rockTex, stoneTex, stuccoTex, rosaceTex, tileTex, woodTex, zelligeTex } from '../world/textures';
+import { brickTex, bronzeTex, carpetTex, fallTex, foamTex, carvedTex, pavingTex, piseTex, plasterTex, rippleTex, rockTex, stoneTex, stuccoTex, rosaceTex, tileTex, woodTex, zelligeTex } from '../world/textures';
 
 export type P2 = [number, number];
 
 /** Matières partagées ; `tile` = taille du motif en mètres. */
 export function createMaterials() { // teintes relevées sur des photos du site
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.95, ...o });
-  const plaster = plasterTex();
+  const plaster = plasterTex(), stuc = stuccoTex(), sculpte = carvedTex();
   return {
     pierre: std({ ...stoneTex(), bumpScale: 5 }),
     pise: std({ ...piseTex(), bumpScale: 5 }),
     brique: std({ ...brickTex(), bumpScale: 3 }),
-    sculpte: std({ ...carvedTex(), bumpScale: 6 }),
+    sculpte: std({ ...sculpte, bumpScale: 6 }),
     marbre: std({ color: '#e6ddca', roughness: 0.5 }),
     turquoise: std({ color: '#63c2a0', roughness: 0.3 }),
     cobalt: std({ color: '#22376f', roughness: 0.25 }),
@@ -25,7 +25,9 @@ export function createMaterials() { // teintes relevées sur des photos du site
     vernis: std({ ...tileTex(true), bumpScale: 6, roughness: 0.45 }),
     zellige: std({ ...zelligeTex(), bumpScale: 1, roughness: 0.3 }),
     rosace: std({ ...rosaceTex(), bumpScale: 1, roughness: 0.28 }),
-    stuc: std({ ...stuccoTex(), bumpScale: 5 }),
+    stuc: std({ ...stuc, bumpScale: 5 }),
+    stucOcre: std({ ...sculpte, bumpScale: 8, color: new THREE.Color(1.25, 1.5, 1.95) }),
+    bronze: std({ ...bronzeTex(), bumpScale: 6, roughness: 0.55, metalness: 0.25 }),
     bois: std({ ...woodTex(), bumpScale: 3, roughness: 0.7 }),
     tapis: std({ ...carpetTex(), bumpScale: 1 }),
     dalle: std({ ...pavingTex(false), bumpScale: 1, roughness: 0.8 }),
@@ -53,7 +55,7 @@ export function createMaterials() { // teintes relevées sur des photos du site
 }
 export type Materials = ReturnType<typeof createMaterials>;
 export type MatKey = keyof Materials;
-export const TILE: Partial<Record<MatKey, number>> = { pierre: 5, pise: 5.1, brique: 1.6, sculpte: 2.6, chaux: 4, creme: 4, ocre: 4, tuile: 2.6, vernis: 2.6, zellige: 1.8, rosace: 1.56, stuc: 1.5, bois: 1.6, tapis: 3, dalle: 4, damier: 8, roche: 7, travertin: 5, humide: 6, falaise: 6, bassin: 9, eau: 5, chute: 5, grotte: 5 };
+export const TILE: Partial<Record<MatKey, number>> = { pierre: 5, pise: 5.1, brique: 1.6, sculpte: 2.6, chaux: 4, creme: 4, ocre: 4, tuile: 2.6, vernis: 2.6, zellige: 1.8, rosace: 1.56, stuc: 1.5, stucOcre: 1.4, bronze: 1.5, bois: 1.6, dalle: 4, damier: 8, roche: 7, travertin: 5, humide: 6, falaise: 6, bassin: 9, eau: 5, chute: 5, grotte: 5 };
 
 /** Coordonnées de texture projetées selon la face dominante, à l'échelle du monde. Géométrie non indexée. */
 export function boxUV(g: THREE.BufferGeometry, tile: number) {

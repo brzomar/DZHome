@@ -84,7 +84,7 @@ export function grotte(mats: Materials): Interior {
   feu('#dfe9f2', 16, 0, 2, 2, 14); feu('#ffb066', 62, -2, 2.6, 18, 22); feu('#ff9d4f', 167, 7, 1.6, 34, 46); feu('#7db0ff', 173, -9, 2, 43, 46); feu('#ffb978', 205, 8, 2, 54, 50); feu('#7fd0d8', 113, -6, 2, 66, 40);
   return {
     titre: 'Grottes de Beni Add', note: '13 °C toute l’année, marches humides', group, vertices,
-    arrivee: new THREE.Vector3(axe(3), Y + 0.2, 3), cap: 0, sortie: new THREE.Vector3(0, Y, 1),
+    seuils: [{ arrivee: new THREE.Vector3(axe(3), Y + 0.2, 3), cap: 0, sortie: new THREE.Vector3(0, Y, 1) }],
     air: { brume: '#120d0c', pres: 10, loin: 95, ciel: '#56607a', sol: '#4a2f1e', force: 0.42, reflets: 0.06 },
   };
 }

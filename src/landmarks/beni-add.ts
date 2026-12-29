@@ -26,6 +26,6 @@ export const beniAdd: LandmarkFactory = (place, hm, mats) => {
     zones: [[-22, zf - 5, 22, zf + 8], [-16, 2, -8, 10]], libres: [[-13, -31, 13, zf]],
     arbres: [[-16, -4, 'cypres', 1], [-16, -12, 'cypres', 1.1], [14, -10, 'cypres', 1], [15, 4, 'pin', 1.1], [-20, 12, 'pin', 1]],
     focus: [0, 5, zf], plan: [[[-20, zf], [20, zf], [16, zf + 5], [-16, zf + 5]]],
-    porte: { x: 0, y: 0.05, z: zf - 0.6, cap: Math.PI },
+    portes: [{ x: 0, y: 0.05, z: zf - 0.6, cap: Math.PI }],
   });
 };

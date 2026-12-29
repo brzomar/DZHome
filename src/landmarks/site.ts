@@ -16,7 +16,7 @@ export interface SiteOptions {
   arbres?: [number, number, Kind, number?, number?][];
   plan: P2[][];
   focus?: [number, number, number];
-  porte?: { x: number; y: number; z: number; cap: number };
+  portes?: { x: number; y: number; z: number; cap: number }[];
 }
 
 /** Repère local d'un lieu : pose le monument sur son terrain et prépare collisions, arbres et tracés. */
@@ -70,10 +70,9 @@ export class Site {
     const [px, pz] = this.place.position, all = [...o.zones, ...(o.libres ?? [])];
     const reach = Math.max(...all.flat().map(Math.abs)) * 1.5 + 6;
     const f = o.focus ?? [0, 8, 0], [fx, fz] = this.toWorld(f[0], f[2]);
-    let porte: Landmark['porte'];
-    if (o.porte) { const [x, z] = this.toWorld(o.porte.x, o.porte.z); porte = { position: new THREE.Vector3(x, this.ground + o.porte.y, z), cap: o.porte.cap + this.place.cap }; }
+    const portes = (o.portes ?? []).map((p) => { const [x, z] = this.toWorld(p.x, p.z); return { position: new THREE.Vector3(x, this.ground + p.y, z), cap: p.cap + this.place.cap }; });
     return {
-      group, vertices, porte,
+      group, vertices, portes,
       blocked: (x, z, margin) => {
         if (Math.abs(x - px) > reach || Math.abs(z - pz) > reach) return false;
         v.set(x, 0, z).applyMatrix4(this.inv);

@@ -326,13 +326,43 @@ export const woodTex = () => pair(512, 97, (c, b, s, r) => {
   for (let j = 0; j < 8; j++) for (let i = 0; i < 12; i++) { const x = (i + 0.5) * s / 12, y = (j + 0.5) * s / 8; c.fillStyle = hsl(30, 22, 38); c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); b.fillStyle = '#fff'; b.beginPath(); b.arc(x, y, 6, 0, 7); b.fill(); }
 });
 
-/** Tapis de prière rouge à frises. */
+/** Bronze ajouré d'étoiles à seize branches, patiné de vert. Une étoile au centre, une autre aux coins. */
+export const bronzeTex = () => pair(1024, 131, (c, b, s, r) => {
+  c.fillStyle = '#5b5f4f'; c.fillRect(0, 0, s, s); b.fillStyle = '#3c3c3c'; b.fillRect(0, 0, s, s);
+  blotches(c, s, r, 30, () => 'rgb(112 150 134 / .5)', 50, 190); blotches(c, s, r, 14, () => 'rgb(120 84 48 / .4)', 40, 140);
+  speckle(c, s, r, 16000, 0.3, 3); speckle(b, s, r, 16000, 0.4, 3);
+  const trace = (l: number, dessin: (x: CanvasRenderingContext2D) => void) => { for (const [x, t, w] of [[c, '#24271f', l + 4], [c, '#8f9a82', l], [c, '#c3c8a6', l * 0.3], [b, '#000', l + 6], [b, '#fff', l]] as const) { x.strokeStyle = t; x.lineWidth = w; x.beginPath(); dessin(x); x.stroke(); } };
+  const n = 16, R = s * 0.354;
+  for (const [cx, cy] of [[0, 0], [s, 0], [0, s], [s, s], [s / 2, s / 2]]) {
+    const P = (k: number, q: number): [number, number] => { const a = (k / n) * Math.PI * 2; return [cx + Math.cos(a) * q, cy + Math.sin(a) * q]; };
+    // Pétales allongés autour d'un cœur étoilé, puis entrelacs jusqu'à la rosace voisine.
+    trace(9, (x) => { for (let k = 0; k < n; k++) { x.moveTo(...P(k, R * 0.28)); x.lineTo(...P(k + 0.42, R * 0.44)); x.lineTo(...P(k + 0.42, R * 0.74)); x.lineTo(...P(k, R * 0.93)); x.lineTo(...P(k - 0.42, R * 0.74)); x.lineTo(...P(k - 0.42, R * 0.44)); x.closePath(); } });
+    trace(7, (x) => { for (let k = 0; k < n; k++) { x.moveTo(...P(k, R * 0.26)); x.lineTo(...P(k + 0.5, R * 0.13)); x.lineTo(...P(k + 1, R * 0.26)); } });
+    trace(8, (x) => { for (let k = 0; k < n; k++) { x.moveTo(...P(k, R * 0.93)); x.lineTo(...P(k + 0.5, R * 0.8)); x.lineTo(...P(k + 1, R * 0.93)); x.lineTo(...P(k + 0.5, R * 1.08)); x.closePath(); } });
+  }
+  // Petites étoiles dans les vides, au milieu des côtés.
+  for (const [cx, cy] of [[s / 2, 0], [s / 2, s], [0, s / 2], [s, s / 2]]) for (const q of [60, 118]) trace(7, (x) => { for (let k = 0; k <= 16; k++) { const a = (k / 16) * Math.PI * 2, l = k % 2 ? q * 0.62 : q; x[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * l, cy + Math.sin(a) * l); } });
+});
+
+/** Grand tapis rouge à bordure claire et médaillon, d'après ceux de la Grande Mosquée. */
 export const carpetTex = () => pair(512, 101, (c, b, s, r) => {
-  c.fillStyle = '#7d1420'; c.fillRect(0, 0, s, s); b.fillStyle = '#808080'; b.fillRect(0, 0, s, s);
-  for (let j = 0; j < 4; j++) {
-    const y = j * s / 4;
-    c.fillStyle = '#4e0b14'; c.fillRect(0, y, s, 14); c.fillStyle = '#c79a4e'; c.fillRect(0, y + 18, s, 3);
-    for (let i = 0; i < 8; i++) { const x = (i + 0.5) * s / 8; c.strokeStyle = '#c79a4e'; c.lineWidth = 3; c.beginPath(); c.arc(x, y + 76, 17, 0, 7); c.stroke(); c.fillStyle = '#26324f'; c.beginPath(); c.arc(x, y + 76, 9, 0, 7); c.fill(); }
+  // L'image couvre un tapis de 4 m sur 6,75 m : e compense l'étirement en longueur.
+  const e = 4 / 6.75;
+  c.fillStyle = '#a89a83'; c.fillRect(0, 0, s, s); b.fillStyle = '#808080'; b.fillRect(0, 0, s, s);
+  const cadre = (d: number, t: string) => { c.fillStyle = t; c.fillRect(d, d * e, s - 2 * d, s - 2 * d * e); };
+  const teintes = ['#8f2030', '#31485e', '#b98a4a', '#5d6a55'];
+  const los = (x: number, y: number, a: number, t: string) => { c.fillStyle = t; c.beginPath(); c.moveTo(x, y - a * e); c.lineTo(x + a, y); c.lineTo(x, y + a * e); c.lineTo(x - a, y); c.fill(); };
+  cadre(8, '#6e1523'); cadre(14, '#c4b69b');
+  for (let k = 0; k < 4; k++) for (let i = 0; i < (k < 2 ? 15 : 25); i++) {
+    const n = k < 2 ? 15 : 25, q = ((i + 0.5) / n) * (s - 80) + 40, [x, y] = k === 0 ? [q, 38 * e] : k === 1 ? [q, s - 38 * e] : k === 2 ? [38, q] : [s - 38, q];
+    los(x, y, 15, teintes[i % 4]); los(x, y, 8, '#d8cbb0'); los(x, y, 4, teintes[(i + 1) % 4]);
+  }
+  cadre(62, '#31485e'); cadre(67, '#c4b69b'); cadre(76, '#8f2030'); cadre(80, '#9c1027');
+  // Médaillon gris perle à contour dentelé.
+  for (const [a, t] of [[92, '#c0b196'], [82, '#8b8f86'], [58, '#a89a83'], [34, '#9c1027'], [18, '#c0b196']] as const) {
+    c.fillStyle = t; c.beginPath();
+    for (let i = 0; i < 48; i++) { const w = (i / 48) * Math.PI * 2, q = a * (1 + 0.13 * Math.cos(w * 12)) * (0.82 + 0.18 * Math.cos(w * 4)); c.lineTo(s / 2 + Math.cos(w) * q * 0.72, s / 2 + Math.sin(w) * q * e * 1.25); }
+    c.fill();
   }
   speckle(c, s, r, 24000, 0.22, 2); speckle(b, s, r, 24000, 0.7, 2);
 });

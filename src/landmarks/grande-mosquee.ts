@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { arcade, at, banc, fontaine, gable, hip, lampadaire, minaretCarre, porteArc } from './kit';
+import { arcade, archBand, at, banc, fontaine, gable, hip, horseshoe, lampadaire, minaretCarre, plate, porteArc, rect } from './kit';
 import { Site } from './site';
 import type { LandmarkFactory } from './types';
 
@@ -22,13 +22,30 @@ export const grandeMosquee: LandmarkFactory = (place, hm, mats) => {
     b.add('tuile', new THREE.BoxGeometry(x1 - x0, 0.1, 0.62).rotateX(0.5).translate((x0 + x1) / 2, 3.08, 0.26), m, false);
   };
   const N = at(0, 0, -28, Math.PI), S = at(0, 0, 28), Ea = at(E, 0, 0, Math.PI / 2), We = at(-E, 0, 0, -Math.PI / 2);
-  socle(-E, 5.7, N); socle(9.9, E, N); socle(-E, -3, S); socle(3, E, S);
+  socle(-E, 5.7, N); socle(9.9, E, N); for (const k of [-1, 1]) { const t = (a: number, c: number) => socle(Math.min(k * a, k * c), Math.max(k * a, k * c), S); t(2.6, 5.6); t(10.4, E); }
   socle(-28, 8.2, Ea); socle(12.4, 28, Ea); socle(-28, -12.4, We); socle(-8.2, 28, We);
+  // Portails de la façade sud, de part et d'autre du mihrab : ils ouvrent sur la salle de prière.
+  const portail = (x: number) => {
+    const m = at(x, 0, 28), o = horseshoe(2.7, 0, 2.7, 1.12), o1 = horseshoe(3.3, 0, 2.75, 1.12);
+    b.add('chaux', plate(rect(-2.4, -1.2, 2.4, 5.9), [horseshoe(2.7, -0.01, 2.7, 1.12)], 0.02, 1.3), m);
+    b.add('stuc', plate(rect(-1.95, 0, 1.95, 5.25), [o1], 1.3, 1.36), m, false);
+    b.add('creme', archBand(o1, o, 1.3, 1.44), m, false);
+    b.add('zellige', plate(rect(-1.95, 5.3, 1.95, 5.7), [], 1.3, 1.37), m, false);
+    hip(b, m, -2.4, 2.4, 0.05, 1.35, 6, 0.9, 'vernis', 0.45);
+    b.add('bois', plate(o, [], 0.03, 0.2), m, false); b.solide(new THREE.BoxGeometry(3.2, 5, 0.3).translate(0, 2.5, 0.1), m);
+    b.add('fer', new THREE.BoxGeometry(0.05, 4.2, 0.03).translate(0, 2.1, 0.21), m, false);
+    for (const k of [-1, 1]) {
+      b.add('laiton', new THREE.TorusGeometry(0.13, 0.025, 6, 18).translate(k * 0.3, 1.5, 0.24), m, false);
+      b.add('fer', new THREE.BoxGeometry(0.05, 0.05, 0.4).translate(k * 2.15, 3.6, 1.5), m, false);
+      b.add('lampe', new THREE.CylinderGeometry(0.11, 0.08, 0.34, 6).translate(k * 2.15, 3.36, 1.68), m, false);
+    }
+    b.add('marbre', new THREE.BoxGeometry(3.4, 0.14, 1.9).translate(0, 0.07, 1.1), m);
+  };
   // Portes sur rue et arcs des passages.
   const arc = (m: THREE.Matrix4) => arcade(b, m, 'creme', -2.1, 2.1, 1, { y0: 0, spring: 2.5, top: 5.6, z: 0.2, t: 0.7, pile: 1.3 });
   arc(at(-7.8, 0, -28, Math.PI)); arc(at(E, 0, -10.3, Math.PI / 2)); arc(at(-E, 0, -10.3, -Math.PI / 2));
-  porteArc(b, S, 0, 0, 2.4, 2.4, 0.02);
-  for (const [m, x] of [[Ea, -14], [We, 14], [S, -14], [S, 14]] as const) porteArc(b, m, x, 0, 1.8, 2, 0.36, { cadre: 'creme' });
+  for (const k of [-1, 1]) portail(k * 8);
+  for (const [m, x] of [[Ea, -14], [We, 14], [S, -18], [S, 18]] as const) porteArc(b, m, x, 0, 1.8, 2, 0.36, { cadre: 'creme' });
   // Mihrab en saillie sur la rue.
   b.add('chaux', new THREE.CylinderGeometry(1.9, 1.9, 5, 8).translate(0, 2.5, 28.4)); hip(b, undefined, -1.6, 1.6, 27, 29.8, 5, 1, 'tuile', 0.3);
   // Petites fenêtres hautes.
@@ -66,13 +83,13 @@ export const grandeMosquee: LandmarkFactory = (place, hm, mats) => {
   for (const k of [-1, 1]) {
     for (let i = 0; i < 3; i++) arbres.push([k * 17, 38 + i * 9.5, 'palmier', 0.95 + (i % 3) * 0.12]);
     for (const x of [26, 37]) for (const z of [41, 54]) arbres.push([k * x, z, 'feuillu', 0.85]);
-    for (const z of [38, 60]) lampadaire(b, undefined, k * 9, z, y(k * 9, z));
+    for (const z of [38, 60]) lampadaire(b, undefined, k * 12.5, z, y(k * 12.5, z));
     banc(b, undefined, k * 8, 48, 1.57, y(k * 8, 48));
   }
   return s.finish({
     zones: [[-E - 1, -29, E + 1, 30.5]], libres: [[-45, -41, 45, 30], [-45, 28, 45, 69]],
     arbres, focus: [0, 12, 0],
     plan: [[[-E, -28], [E, -28], [E, 28], [-E, 28]], [[-10, -20], [10, -20], [10, 0], [-10, 0]], [[1.8, -27.2], [8.2, -27.2], [8.2, -20.8], [1.8, -20.8]]],
-    porte: { x: 0, y: 0.1, z: -0.4, cap: Math.PI },
+    portes: [{ x: 8, y: 0.15, z: 29.6, cap: 0 }, { x: -8, y: 0.15, z: 29.6, cap: 0 }, { x: 0, y: 0.1, z: -0.4, cap: Math.PI }],
   });
 };

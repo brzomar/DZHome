@@ -17,7 +17,7 @@ const start = async (page: Page, lieu = 'mansourah') => {
 const poser = (page: Page, id: string) => page.evaluate((k) => __dz.poser(__dz.city.lieux.find((l: any) => l.id === k)), id);
 /** Fait marcher le personnage en simulant la physique, sans attendre le temps réel. */
 const marche = (page: Page, depart: [number, number, number], cap: number, secondes: number) => page.evaluate(([[x, z, dy], c, s]) => {
-  const g = __dz, y = g.dedans ? g.dedans.salle.arrivee.y : g.hm.height(x, z);
+  const g = __dz, y = g.dedans ? g.dedans.salle.seuils[0].arrivee.y : g.hm.height(x, z);
   g.character.teleport(x, y + dy, z, c); g.follow.reset(c);
   for (let i = 0; i < s * 60; i++) { g.input.moveX = 0; g.input.moveY = 1; g.input.run = false; g.tick(); }
   const p = g.character.position; return { x: p.x, y: p.y, z: p.z };
@@ -107,24 +107,28 @@ test('à El Ourit, les cascades se regardent de loin', async ({ page }) => {
 
 test('on entre dans les deux scènes intérieures et on en ressort', async ({ page }) => {
   const errors = await start(page);
-  for (const [id, entrer, longueur] of [['grande-mosquee', 'Entrer dans la salle de prière', 20], ['beni-add', 'Entrer dans la grotte', 52]] as const) {
+  for (const [id, entrer, longueur, rang] of [['grande-mosquee', 'Entrer dans la salle de prière', 20, 0], ['grande-mosquee', 'Entrer dans la salle de prière', 20, 1], ['grande-mosquee', 'Entrer dans la salle de prière', 20, 2], ['beni-add', 'Entrer dans la grotte', 52, 0]] as const) {
     await poser(page, id);
-    await page.evaluate((k) => { const g = __dz, o = [...g.landmarks].find(([l]: any) => l.id === k)[1].porte; g.character.teleport(o.position.x + Math.sin(o.cap), o.position.y + 0.3, o.position.z + Math.cos(o.cap)); }, id);
+    await page.evaluate(([k, i]) => { const g = __dz, o = [...g.landmarks].find(([l]: any) => l.id === k)[1].portes[i]; g.character.teleport(o.position.x + Math.sin(o.cap), o.position.y + 0.3, o.position.z + Math.cos(o.cap)); }, [id, rang] as const);
     await page.getByRole('button', { name: entrer }).waitFor();
     await page.keyboard.press('e');
-    await expect.poll(() => page.evaluate(() => __dz.dedans?.lieu.id)).toBe(id);
-    await expect.poll(() => page.evaluate(() => __dz.passage)).toBe(false);
+    await expect.poll(() => page.evaluate(() => __dz.dedans?.lieu.id), { timeout: 20_000 }).toBe(id); // la scène se construit à la première entrée
+    await expect.poll(() => page.evaluate(() => __dz.passage), { timeout: 20_000 }).toBe(false);
+    expect(await page.evaluate(() => { const { salle, porte } = __dz.dedans, p = __dz.character.position, a = salle.seuils[porte].arrivee; return Math.hypot(p.x - a.x, p.z - a.z); })).toBeLessThan(0.5);
     if (id === 'grande-mosquee') { const p = await marche(page, [0, 3, 0.2], 0, 8); expect(p.z).toBeGreaterThan(longueur); expect(p.y).toBeGreaterThan(-600.5); }
     else { // on suit les courbes du parcours
       const z = await page.evaluate(() => { const g = __dz, pas = (a: number) => Math.sin(a / 13) * 5 * Math.min(1, Math.max(0, (a - 4) / 16)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, (a - 4) / 16)));
         for (let i = 0; i < 60 * 24; i++) { const p = g.character.position, t = p.z + 2; g.follow.yaw = Math.atan2(pas(t) - p.x, 2); g.input.moveX = 0; g.input.moveY = 1; g.input.run = false; g.tick(); } return g.character.position.z; });
       expect(z).toBeGreaterThan(longueur);
     }
-    await page.evaluate(() => { const s = __dz.dedans.salle; __dz.character.teleport(s.sortie.x, s.arrivee.y + 0.1, s.sortie.z + 1.2); });
+    await page.evaluate(() => { const s = __dz.dedans.salle.seuils[__dz.dedans.porte]; __dz.character.teleport(s.sortie.x, s.arrivee.y + 0.1, s.sortie.z + 1.2 * Math.cos(s.cap)); });
     await page.getByRole('button', { name: 'Sortir' }).waitFor();
     await page.keyboard.press('e');
     await expect.poll(() => page.evaluate(() => !__dz.dedans)).toBe(true);
     await expect.poll(() => page.evaluate(() => { const p = __dz.character.position; return Math.abs(p.y - __dz.hm.height(p.x, p.z)); })).toBeLessThan(1.5);
+    // On ressort par la porte empruntée.
+    expect(await page.evaluate(([k, i]) => { const g = __dz, o = [...g.landmarks].find(([l]: any) => l.id === k)[1].portes[i], p = g.character.position; return Math.hypot(p.x - o.position.x, p.z - o.position.z); }, [id, rang] as const)).toBeLessThan(3);
+    await expect.poll(() => page.evaluate(() => __dz.passage)).toBe(false);
   }
   expect(errors).toEqual([]);
 });

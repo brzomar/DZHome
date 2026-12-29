@@ -29,10 +29,29 @@ export const sidiBoumediene: LandmarkFactory = (place, hm, mats) => {
   for (let i = 0; i < 7; i++) b.box('zellige', 7.6, 0.2 * (i + 1), 0.42, 0, 0.1 * (i + 1), -10.6 + i * 0.4);
   b.box('zellige', 7.6, 1.4, 1.4, 0, 0.7, -7.2);
   const p = at(0, 1.4, -6.6, Math.PI);
-  b.add('stuc', plate(rect(-3.9, -0.3, 3.9, 7.6), [horseshoe(2.6, -0.01, 2.5, 1.12)], -0.4, 0), p);
-  b.add('laiton', plate(horseshoe(2.6, 0, 2.5, 1.12), [], -0.3, -0.2), p);
-  for (let i = -2; i <= 2; i++) for (let j = 0; j < 7; j++) b.add('laiton', new THREE.SphereGeometry(0.11, 8, 6).translate(i * 0.46 + 0.1, 0.45 + j * 0.46, -0.18), p, false);
-  b.add('fer', new THREE.BoxGeometry(0.04, 3.6, 0.03).translate(0, 1.8, -0.19), p, false);
+  // Vantaux de bronze étoilés dans un arc blanchi, au milieu d'un panneau de stuc sculpté.
+  const baie = horseshoe(3, 0, 2.8, 1.12), jambe = horseshoe(3.36, 0, 2.8, 1.12), Z = -0.6;
+  b.add('chaux', plate(rect(-3.9, -0.3, 3.9, 7.6), [horseshoe(3, -0.01, 2.8, 1.12)], Z - 0.2, 0), p);
+  b.add('stucOcre', plate([[-3.75, 1.9], ...horseshoe(3.5, 1.9, 2.8, 1.12), [3.75, 1.9], [3.75, 7.6], [-3.75, 7.6]], [], 0, 0.07), p, false);
+  for (const k of [-1, 1]) for (const x of [2.35, 3.2]) b.add('ocre', new THREE.BoxGeometry(0.07, 5.7, 0.06).translate(k * x, 4.75, 0.08), p, false);
+  for (const k of [-1, 1]) b.add('ocre', new THREE.BoxGeometry(2, 0.08, 0.07).translate(k * 2.75, 1.92, 0.08), p, false);
+  b.add('ocre', archBand(horseshoe(3.62, 1.9, 2.8, 1.12), horseshoe(3.36, 1.9, 2.8, 1.12), 0.02, 0.13), p, false);
+  b.add('chaux', archBand(jambe, baie, 0, 0.1), p, false);
+  for (const k of [-1, 1]) b.add('chaux', new THREE.BoxGeometry(0.42, 0.2, 0.76).translate(k * 1.6, 2.78, -0.24), p, false);
+  b.add('bronze', plate(baie, [], Z - 0.05, Z + 0.06), p);
+  b.add('laiton', new THREE.BoxGeometry(0.17, 5.1, 0.05).translate(0, 2.55, Z + 0.07), p, false);
+  b.add('fer', new THREE.BoxGeometry(0.025, 5.1, 0.02).translate(0, 2.55, Z + 0.105), p, false);
+  const clou = (x: number, y: number) => b.add('laiton', new THREE.SphereGeometry(0.03, 6, 4).translate(x, y, Z + 0.09), p, false);
+  for (let j = 0; j < 38; j++) for (const k of [-1, 1]) { clou(k * 0.055, 0.12 + j * 0.13); if (j < 20) clou(k * 1.42, 0.12 + j * 0.13); }
+  for (const k of [-1, 1]) { // heurtoirs ajourés
+    b.add('fer', new THREE.TorusGeometry(0.17, 0.028, 6, 24).translate(k * 0.34, 2.45, Z + 0.12), p, false);
+    b.add('fer', new THREE.TorusGeometry(0.08, 0.02, 6, 16).translate(k * 0.34, 2.45, Z + 0.12), p, false);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; b.add('fer', new THREE.BoxGeometry(0.1, 0.018, 0.03).rotateZ(a).translate(k * 0.34 + Math.cos(a) * 0.12, 2.45 + Math.sin(a) * 0.12, Z + 0.12), p, false); }
+    b.add('fer', new THREE.SphereGeometry(0.045, 8, 6).translate(k * 0.34, 2.24, Z + 0.13), p, false); b.add('fer', new THREE.SphereGeometry(0.05, 8, 6).translate(k * 0.34, 2.66, Z + 0.12), p, false);
+  }
+  // Petite lanterne pendue sous l'arc.
+  b.add('laiton', new THREE.CylinderGeometry(0.1, 0.08, 0.34, 8).translate(0.3, 4.82, -0.25), p, false);
+  b.add('laiton', new THREE.ConeGeometry(0.12, 0.16, 8).translate(0.3, 5.05, -0.25), p, false); b.add('lampe', new THREE.CylinderGeometry(0.103, 0.09, 0.14, 8).translate(0.3, 4.82, -0.25), p, false);
   // Voûte à stalactites au-dessus du palier.
   for (let j = 0; j < 5; j++) for (let i = -4; i <= 4; i++) b.add('chaux', new THREE.BoxGeometry(0.62, 0.5, 0.5).translate(i * 0.84 + (j % 2) * 0.4, 5.4 + j * 0.42, 0.2 + j * 0.42), p, false);
 

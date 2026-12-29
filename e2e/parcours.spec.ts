@@ -9,8 +9,8 @@ const start = async (page: Page) => {
   await page.goto('/');
   await page.locator('#commencer').click({ timeout: 60_000 });
   await page.locator('#lieux [data-id=mansourah]').click();
-  await expect(page.locator('#carte')).toBeHidden();
-  await page.waitForTimeout(500);
+  // Le fondu d'arrivée ignore les touches : on attend que le visiteur ait la main.
+  await expect.poll(() => page.evaluate(() => { const g = __dz as any; return !g.passage && g.input.enabled; }), { timeout: 30_000 }).toBe(true);
   return errors;
 };
 
