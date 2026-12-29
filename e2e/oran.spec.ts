@@ -96,7 +96,7 @@ test('les lieux d’Oran s’explorent à pied', async ({ page }) => {
 
 test('la cathédrale s’ouvre sur la bibliothèque', async ({ page }) => {
   const errors = await start(page, 'sacre-coeur');
-  await suivre(page, [112, 20], [[112, 2.4]]);
+  await suivre(page, [112, 20], [[112, -2]]);
   await page.getByRole('button', { name: 'Entrer dans la bibliothèque' }).waitFor();
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => !!__dz.dedans && !__dz.passage), { timeout: 20_000 }).toBe(true);
