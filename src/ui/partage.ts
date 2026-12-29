@@ -4,7 +4,7 @@ const ADRESSE = 'https://brzomar.github.io/DZHome/'; // la même que public/qr.s
 export function preparerPartage() {
   const boite = document.querySelector<HTMLDialogElement>('#partage')!, envoyer = boite.querySelector<HTMLElement>('.envoyer')!, copier = boite.querySelector<HTMLElement>('.copier')!;
   let minuterie = 0;
-  document.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-partager]') && !boite.open) { copier.textContent = 'Copier le lien'; boite.showModal(); } });
+  document.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-partager]') && !boite.open) { copier.textContent = 'Copier le lien'; boite.querySelector<HTMLElement>('.aide-iphone')!.hidden = true; boite.showModal(); } });
   boite.addEventListener('click', (e) => { if (e.target === boite || (e.target as Element).closest('.fermer-partage')) boite.close(); });
   // Le jeu écoute aussi le clavier : Échap ne doit fermer que cette fenêtre.
   boite.addEventListener('keydown', (e) => e.stopPropagation());

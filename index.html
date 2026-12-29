@@ -27,7 +27,7 @@
           <label><input type="radio" name="look" value="homme"><span>Homme</span></label>
         </fieldset>
         <button class="installer discret" hidden>Installer l’application</button>
-        <p id="aide-iphone" hidden>Dans Safari, touchez « Partager », puis « Sur l’écran d’accueil ».</p>
+        <p class="aide-iphone" hidden>Dans Safari, touchez « Partager », puis « Sur l’écran d’accueil ».</p>
       </div>
     </div>
     <div id="carte-pays" role="group" aria-label="Carte de l’Algérie"></div>
@@ -37,10 +37,12 @@
   <div id="ui"></div>
   <dialog id="partage" aria-labelledby="partage-titre">
     <img src="/qr.svg" width="240" height="240" alt="QR code qui ouvre DZHome">
-    <h2 id="partage-titre">Partager DZHome</h2>
+    <h2 id="partage-titre">Partager l’appli</h2>
     <p>Scannez ce code avec un téléphone.</p>
-    <button class="principal envoyer" hidden>Envoyer le lien</button>
-    <button class="principal copier" aria-live="polite">Copier le lien</button>
+    <button class="envoyer" hidden>Envoyer le lien</button>
+    <button class="copier" aria-live="polite">Copier le lien</button>
+    <button class="installer" hidden>Installer l’appli</button>
+    <p class="aide-iphone" role="status" hidden>Dans Safari, touchez le bouton Partager, puis « Sur l’écran d’accueil ».</p>
     <button class="fermer-partage">Fermer</button>
   </dialog>
   <script type="module" src="/src/main.ts"></script>

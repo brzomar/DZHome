@@ -3,7 +3,7 @@
 .accroche { font-size: clamp(1.05rem, 1.6vw, 1.3rem); max-width: 24rem; margin-top: 1rem; color: #e4eeea; text-wrap: pretty; }
 .accueil-texte { display: grid; justify-items: start; position: relative; z-index: 1; transition: opacity .3s; }
 .accueil-options { display: grid; gap: .8rem; justify-items: start; margin-top: 2.4rem; }
-#aide-iphone { max-width: 22rem; color: #e4eeea; }
+.aide-iphone { max-width: 22rem; color: #e4eeea; }
 
 #carte-pays { --taille: min(82vh, 52vw); position: relative; width: var(--taille); aspect-ratio: 912 / 907; margin-top: 3rem; }
 .relief { position: absolute; inset: 0; transition: transform 1.5s cubic-bezier(.3, 0, .1, 1); }
@@ -32,14 +32,14 @@
 .partager { position: absolute; z-index: 1; top: calc(1.2rem + var(--st)); right: calc(1.2rem + var(--sr)); width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: rgb(255 255 255 / .14); transition: background .2s, opacity .3s; }
 .partager:hover { background: rgb(255 255 255 / .24); }
 #accueil.en-route .partager { opacity: 0; visibility: hidden; }
-#partage { width: min(300px, 100vw - 24px); max-height: calc(100dvh - 24px); margin: auto; overflow: auto; border: 0; border-radius: 14px; padding: 18px 24px 10px; background: var(--papier); color: var(--encre); text-align: center; box-shadow: 0 24px 60px -12px rgb(4 18 20 / .8); }
+#partage { width: min(300px, 100vw - 24px); max-height: calc(100dvh - 24px); margin: auto; overflow: auto; border: 1px solid rgb(255 255 255 / .16); border-radius: 14px; padding: 18px 24px 10px; background: var(--nuit); color: #fff; text-align: center; box-shadow: 0 24px 60px -12px rgb(4 18 20 / .8); }
 #partage::backdrop { background: rgb(4 18 20 / .72); }
 #partage img { display: block; width: min(240px, 100%, 42dvh); height: auto; margin: 0 auto 12px; border-radius: 8px; }
 #partage h2 { font-size: 1.55rem; }
-#partage p { margin: .3rem 0 1rem; color: #3f5a5c; }
-#partage button { display: block; width: 100%; min-height: 48px; }
-#partage .principal { padding: .6rem 1rem; margin-bottom: .6rem; }
-#partage .fermer-partage { font-weight: 600; border-radius: 6px; }
+#partage p { margin: .3rem 0 1rem; color: #c3d6d0; }
+#partage button { display: block; width: 100%; min-height: 48px; margin-bottom: .6rem; border-radius: 6px; font-weight: 650; background: rgb(255 255 255 / .16); transition: background .15s; }
+#partage button:hover { background: rgb(255 255 255 / .26); }
+#partage .fermer-partage { margin: 0; background: none; }
 
 @media (orientation: portrait) {
   #accueil { grid-template-columns: 100%; grid-template-rows: auto 1fr auto; justify-items: center; align-items: start; gap: 0; padding: calc(1.6rem + var(--st)) 1.2rem calc(1.3rem + var(--sb)); }
@@ -54,7 +54,7 @@
 @media (max-width: 480px) and (orientation: portrait) { .ville strong { font-size: 1.35rem; } .ville { padding: .35rem .75rem .45rem; } .fil .point { transform: scale(.85); } .ville em { font-size: .8rem; } }
 @media (max-height: 480px) and (orientation: landscape) {
   #partage { width: min(560px, 100vw - 24px); padding: 16px; } #partage[open] { display: grid; grid-template-columns: auto 1fr; column-gap: 20px; align-content: center; }
-  #partage img { grid-row: 1 / 6; width: min(240px, 100dvh - 64px); margin: 0; align-self: center; } #partage p { margin-bottom: .6rem; } #partage button { min-height: 44px; }
+  #partage img { grid-row: 1 / 8; width: min(240px, 100dvh - 64px); margin: 0; align-self: center; } #partage p { margin: 0 0 .5rem; } #partage button { min-height: 44px; margin-bottom: .4rem; }
   #accueil h1 { font-size: 2.8rem; } .accroche { font-size: 1rem; margin-top: .5rem; } .accueil-options { margin-top: 1rem; gap: .4rem; }
   #accueil { padding-top: calc(.8rem + var(--st)); padding-bottom: calc(.8rem + var(--sb)); }
   #carte-pays { --taille: min(100vh - 6.2rem, 50vw); margin-top: 4rem; }

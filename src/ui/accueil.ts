@@ -26,7 +26,7 @@ export class Accueil {
     el('#carte-pays').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ville]'); if (b && !el('#accueil').classList.contains('en-route')) ev.ville(b.dataset.ville!); });
     el<HTMLInputElement>(`input[value=${lire().look}]`).checked = true;
     document.querySelectorAll<HTMLInputElement>('input[name=look]').forEach((i) => i.addEventListener('change', () => ev.look(i.value as Look)));
-    preparerInstallation([el('.installer')], el('#aide-iphone'));
+    preparerInstallation([...document.querySelectorAll<HTMLElement>('.installer')]);
     this.revenir();
   }
 

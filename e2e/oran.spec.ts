@@ -187,9 +187,15 @@ test('on partage l’application depuis l’accueil', async ({ page, context }) 
   await boite.getByRole('button', { name: 'Copier le lien' }).click();
   await expect(boite.locator('.copier')).toHaveText('Lien copié');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://brzomar.github.io/DZHome/');
+  // Le navigateur propose l'installation : le bouton apparaît et la déclenche.
+  const installer = boite.getByRole('button', { name: 'Installer l’appli' });
+  await page.evaluate(() => { dispatchEvent(Object.assign(new Event('beforeinstallprompt'), { prompt: async () => { (window as any).__installe = true; }, userChoice: new Promise(() => {}) })); document.querySelector<HTMLElement>('#partage .envoyer')!.hidden = false; });
+  await expect(installer).toBeVisible();
   // Téléphone couché : tout tient sans défiler.
   await page.setViewportSize({ width: 740, height: 340 });
   expect(await boite.evaluate((d) => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(0);
+  await installer.click();
+  expect(await page.evaluate(() => (window as any).__installe)).toBe(true);
   await page.keyboard.press('Escape');
   await expect(boite).toBeHidden();
 });
