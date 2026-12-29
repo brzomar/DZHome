@@ -32,6 +32,8 @@ export interface Place {
   raccord?: number;
   /** Bord nord (z) d'un belvédère : le relief est abaissé au-delà pour dégager la vue. */
   belvedere?: number;
+  /** Plus bas que cette hauteur (relative au lieu), le visiteur est tombé : on le ramène à l'arrivée. */
+  plancher?: number;
   /** Rayon où les routes ne modifient pas le relief. */
   plat?: number;
   /** Visible de loin : dessiné quelle que soit la distance. */

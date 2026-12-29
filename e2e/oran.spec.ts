@@ -90,6 +90,22 @@ test('à Santa Cruz, on ressort de chaque coin de la terrasse', async ({ page })
   expect(errors).toEqual([]);
 });
 
+test('on ne peut pas tomber de Santa Cruz, et une chute ramène à l’arrivée', async ({ page }) => {
+  await start(page, 'santa-cruz');
+  const r = await page.evaluate(() => {
+    const g = __dz, H = g.hm.height(-215, -20); let bas = 99, ou = '';
+    // Depuis le bord sud de l'esplanade, le sentier, le point de vue et la terrasse nord, on court dans toutes les directions.
+    for (const [x, z, n] of [[33, 16, 16], [34, 32, 16], [22, 48, 12], [17, 58, 16], [-6, 40, 12], [-26, 32, 12], [25, -27, 8], [-26, -27, 8]]) for (let d = 0; d < n; d++) {
+      const cap = (d / n) * Math.PI * 2; g.character.teleport(x - 215, g.hm.height(x - 215, z - 20) + 0.3, z - 20, cap);
+      for (let i = 0; i < 150; i++) { g.follow.yaw = cap; g.input.moveX = 0; g.input.moveY = 1; g.input.run = true; g.tick(); const p = g.character.position; if (p.y - H < bas) { bas = p.y - H; ou = `${(p.x + 215).toFixed(1)}, ${(p.z + 20).toFixed(1)}`; } }
+    }
+    g.input.moveY = 0; g.character.teleport(-165, g.hm.height(-165, 20) + 0.5, 20, 0); for (let i = 0; i < 30; i++) g.tick();
+    return { bas, ou, retour: g.character.position.y - H };
+  });
+  expect(r.bas, r.ou).toBeGreaterThan(-2.5);
+  expect(r.retour).toBeGreaterThan(-1);
+});
+
 test('les lieux d’Oran s’explorent à pied', async ({ page }) => {
   const errors = await start(page, 'santa-cruz');
   // De la chapelle au point de vue par le sentier.

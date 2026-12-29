@@ -34,9 +34,9 @@ export const oran: City = {
       id: 'santa-cruz',
       nom: 'Santa Cruz',
       sousTitre: 'La chapelle et la Vierge au-dessus de la baie',
-      position: [-215, -20], cap: 0, rayon: 60, plateforme: 52, raccord: 20, plat: 44, belvedere: -56, repere: true,
+      position: [-215, -20], cap: 0, rayon: 60, plateforme: 52, raccord: 20, plat: 44, belvedere: -56, plancher: -3.5, repere: true,
       borne: { position: [-209, 3], cap: 0 },
-      zone: [-46, -35.2, 44, 65],
+      zone: [-34.5, -35.2, 41.5, 66.5],
       resume: 'Une chapelle née d’une épidémie, un cloître ouvert sur la mer, et la plus belle vue sur Oran et son port.',
       histoire: [
         'En 1849, le choléra fait plus d’un millier de morts à Oran. Le 4 novembre, une procession monte implorer la Vierge. La pluie se met à tomber, puis l’épidémie recule. Une petite chapelle est construite dès 1850 en souvenir.',

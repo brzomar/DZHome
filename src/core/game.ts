@@ -500,6 +500,7 @@ export class Game {
     this.car?.afterStep(STEP);
     // Filet de sécurité si un acteur passe sous le terrain.
     const c = this.character.position, k = this.car?.position;
+    if (!this.dedans && this.lieu?.plancher !== undefined && !this.passage && this.character.position.y < this.hm.height(...this.lieu.position) + this.lieu.plancher) this.poser(this.lieu);
     if (this.dedans) { if (c.y < this.dedans.salle.seuils[0].arrivee.y - 25) { const s = this.dedans.salle.seuils[this.dedans.porte]; this.character.teleport(s.arrivee.x, s.arrivee.y, s.arrivee.z, s.cap); } }
     else if (!this.driving && c.y < this.hm.height(c.x, c.z) - 3) this.character.teleport(c.x, this.hm.height(c.x, c.z) + 0.5, c.z);
     if (this.car && k && k.y < this.hm.height(k.x, k.z) - 3) this.car.teleport(k.x, this.hm.height(k.x, k.z) + 0.3, k.z, this.car.yaw);
