@@ -7,8 +7,8 @@ export const oran: City = {
   carte: { lon: -0.64, lat: 35.7, etiquette: [-14, -30] },
   relief: reliefOran,
   taille: [1200, 1200],
-  // Le fort domine la chapelle.
-  terrasses: [{ position: [-232, 80], rayon: 24, raccord: 14, altitude: 132 }],
+  // Point de vue au bout du sentier, au-dessus de la chapelle.
+  terrasses: [{ position: [-198, 40], rayon: 5, raccord: 12, altitude: 113 }],
   routes: [
     { id: 'boulevard-front-de-mer', largeur: 9, sol: 'asphalte', points: [[-140, -50], [-128, -68], [-104, -72], [0, -72], [150, -72], [250, -74], [330, -92]] },
     { id: 'rue-de-la-place', largeur: 7, sol: 'asphalte', points: [[-30, -72], [-30, 0], [-30, 80], [-30, 190]] },
@@ -25,7 +25,7 @@ export const oran: City = {
     { id: 'rue-sud', largeur: 8, sol: 'asphalte', points: [[-139, 196], [-80, 196], [20, 196], [152, 196]] },
     { id: 'rue-centrale', largeur: 6, sol: 'asphalte', points: [[-30, 136], [40, 136], [152, 136]] },
     { id: 'route-santa-cruz', largeur: 6, sol: 'asphalte', lissage: 10, points: [[-252, 2], [-268, 20], [-284, 60], [-280, 110], [-250, 150], [-205, 172], [-166, 188], [-139, 192]] },
-    { id: 'sentier-du-fort', largeur: 3.4, sol: 'pave', lissage: 8, points: [[-203, 8], [-192, 24], [-198, 42], [-216, 48], [-229, 54], [-232, 66]] },
+    { id: 'sentier-du-point-de-vue', largeur: 3.4, sol: 'pave', lissage: 8, points: [[-203, 8], [-192, 24], [-198, 38]] },
   ],
   panneaux: [{ position: [318, -78], cap: -Math.PI / 2, lignes: ['Tlemcen'], note: 'À visiter depuis la carte' }],
   quartiers: [{ centre: [14, 56], rayon: [178, 172], etages: [3, 5], tuiles: 0.05 }],
@@ -33,32 +33,28 @@ export const oran: City = {
     {
       id: 'santa-cruz',
       nom: 'Santa Cruz',
-      sousTitre: 'Le fort et la chapelle au-dessus de la baie',
+      sousTitre: 'La chapelle et la Vierge au-dessus de la baie',
       position: [-215, -20], cap: 0, rayon: 60, plateforme: 52, raccord: 20, plat: 44, belvedere: -56, repere: true,
       borne: { position: [-209, 3], cap: 0 },
-      zone: [-46, -35.2, 44, 118],
-      resume: 'Un fort espagnol, une chapelle née d’une épidémie, et la plus belle vue sur Oran et son port.',
+      zone: [-46, -35.2, 44, 65],
+      resume: 'Une chapelle née d’une épidémie, un cloître ouvert sur la mer, et la plus belle vue sur Oran et son port.',
       histoire: [
-        'Le fort a été bâti par les Espagnols entre 1577 et 1604, à près de 400 mètres d’altitude, sur le pic d’Aïdour. De là-haut, on surveille à la fois la ville et la rade de Mers el-Kébir.',
         'En 1849, le choléra fait plus d’un millier de morts à Oran. Le 4 novembre, une procession monte implorer la Vierge. La pluie se met à tomber, puis l’épidémie recule. Une petite chapelle est construite dès 1850 en souvenir.',
         'La tour date de 1873 et porte une statue de la Vierge, réplique de celle de Fourvière, à Lyon. Le cloître et la basilique à coupole ont été ajoutés dans les années 1950.',
       ],
       reperes: [
-        { date: '1577', texte: 'Début de la construction du fort' },
         { date: '1850', texte: 'Première chapelle' },
         { date: '1873', texte: 'Tour et statue de la Vierge' },
         { date: '1959', texte: 'Ouverture de la basilique' },
       ],
       chiffres: [
-        { valeur: '≈ 400 m', libelle: 'd’altitude pour le fort' },
+        { valeur: '1873', libelle: 'l’année de la tour' },
         { valeur: '1 178 kg', libelle: 'pour la cloche de la tour' },
       ],
-      observer: 'Au fond du cloître, montez l’escalier sous la grande arcade : du pied de la tour, la baie et le port s’ouvrent devant vous. Retournez-vous ensuite vers le fort, un sentier y grimpe.',
+      observer: 'Au fond du cloître, montez l’escalier sous la grande arcade : du pied de la tour, la baie et le port s’ouvrent devant vous. De l’autre côté, un court sentier monte à un banc d’où l’on voit tout le sanctuaire.',
       pratique: 'On y va en voiture ou en taxi depuis le centre. Le sanctuaire est un lieu de recueillement : vérifiez les horaires et habillez-vous avec respect.',
       sources: [
         { titre: 'Wikipédia, « Sanctuaire de Santa Cruz »', url: 'https://fr.wikipedia.org/wiki/Sanctuaire_de_Santa_Cruz' },
-        { titre: 'Archnet, « Fort Santa-Cruz »', url: 'https://www.archnet.org/sites/9406' },
-        { titre: 'Wikipedia, « Fort of Santa Cruz (Oran) »', url: 'https://en.wikipedia.org/wiki/Fort_of_Santa_Cruz_(Oran)' },
       ],
     },
     {
@@ -82,7 +78,7 @@ export const oran: City = {
         { valeur: '≈ 2 km', libelle: 'de promenade' },
         { valeur: '18 m', libelle: 'pour les pieux les plus profonds' },
       ],
-      observer: 'Marchez vers l’ouest en gardant la balustrade à droite. Au bout du regard, le Murdjadjo porte la chapelle et le fort de Santa Cruz.',
+      observer: 'Marchez vers l’ouest en gardant la balustrade à droite. Au bout du regard, le Murdjadjo porte la chapelle de Santa Cruz.',
       pratique: 'Venez en fin d’après-midi : le soleil descend derrière la montagne et la promenade s’anime.',
       sources: [{ titre: 'Ouest Tribune, « Boulevard Front de mer d’Oran »', url: 'https://ouest-tribune.dz/boulevard-front-de-mer-doran-embleme-de-la-ville-et-prestigieux-lieu-de-promenade/' }],
     },

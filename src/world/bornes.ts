@@ -52,7 +52,6 @@ const DESSINS: Record<string, Dessin> = {
   },
   'santa-cruz': (c) => {
     c.fillStyle = '#2f7f9e'; c.fillRect(0, 300, W, 120); c.fillStyle = '#4c6f45'; forme(c, [[0, 330], [120, 210], [250, 150], [420, 300], [W, 350], [W, IMG], [0, IMG]]);
-    c.fillStyle = '#a4552f'; forme(c, [[96, 214], [110, 116], [270, 116], [284, 214]]); creneaux(c, 110, 270, 118, 26);
     c.fillStyle = '#f3e6cc'; c.fillRect(478, 170, 84, 250); c.fillRect(462, 160, 116, 14); forme(c, [[498, 162], [520, 116], [542, 162]]); c.beginPath(); c.arc(520, 78, 11, 0, 7); c.fill(); forme(c, [[502, 122], [512, 86], [528, 86], [538, 122]]); c.beginPath(); c.arc(660, 330, 66, Math.PI, 0); c.fill(); c.fillRect(594, 328, 132, 92);
     c.fillStyle = '#1b5a5c'; arc(c, 520, IMG, 24, 70); for (const x of [505, 535]) arc(c, x, 270, 9, 50); for (let i = 0; i < 5; i++) arc(c, 612 + i * 24, 380, 7, 22);
   },

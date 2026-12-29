@@ -112,10 +112,12 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
   porteArc(b, M(B, 0, 0, 10.5), 0, 0, 2.4, 2.4, 0.02, { cadre: M0, h: 4.2 }); for (const x of [-6.2, -4.2, 4.2, 6.2]) { b.add('fer', plate(shift(horseshoe(1, 1.5, 2.9, 1.001), x), [], 10.5, 10.54), B, false); b.add(M0, archBand(shift(horseshoe(1.5, 1.5, 2.9, 1.001), x), shift(horseshoe(1, 1.5, 2.9, 1.001), x), 10.5, 10.68), B, false); }
 
   // --- Sentier de pierres bleutées, agaves et broussailles -----------------------------
-  const trace = new THREE.CatmullRomCurve3([[12, 28], [23, 44], [17, 62], [-1, 68], [-14, 74], [-17, 85]].map(([x, z]) => v3(x, 0, z))), pts = trace.getSpacedPoints(70), pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  const bord = (i: number, l: number) => { const d = trace.getTangentAt(i / 70), p = pts[i]; return [p.x - d.z * l, p.z + d.x * l]; };
-  for (let i = 0; i <= 70; i++) for (let j = 0; j <= 4; j++) { const [x, z] = bord(i, (j / 4 - 0.5) * 3.6); pos.push(x, s.sol(x, z) + 0.13, z); uv.push(x / 7, z / 7); if (i < 70 && j < 4) { const a = i * 5 + j; idx.push(a, a + 1, a + 5, a + 1, a + 6, a + 5); } }
+  const NS = 24, trace = new THREE.CatmullRomCurve3([[12, 28], [23, 44], [17, 58]].map(([x, z]) => v3(x, 0, z))), pts = trace.getSpacedPoints(NS), pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const bord = (i: number, l: number) => { const d = trace.getTangentAt(i / NS), p = pts[i]; return [p.x - d.z * l, p.z + d.x * l]; };
+  for (let i = 0; i <= NS; i++) for (let j = 0; j <= 4; j++) { const [x, z] = bord(i, (j / 4 - 0.5) * 3.6); pos.push(x, s.sol(x, z) + 0.13, z); uv.push(x / 7, z / 7); if (i < NS && j < 4) { const a = i * 5 + j; idx.push(a, a + 1, a + 5, a + 1, a + 6, a + 5); } }
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); if (g.getAttribute('normal').getY(12) < 0) { g.setIndex(idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])); g.computeVertexNormals(); } const m = new THREE.Mesh(g, mats.opus); m.receiveShadow = true; s.extra.add(m); }
+  // Au bout, un petit rond de pierre et son banc, face au sanctuaire et à la baie.
+  s.pave('opus', [11.4, 54.4, 22.6, 65.6], 0.14, (x, z) => Math.hypot(x - 17, z - 60) < 4.9); banc(b, undefined, 17, 62.6, Math.PI, s.sol(17, 62.6) + 0.1);
   const agave = (x: number, z: number, t: number) => {
     const p: number[] = []; for (let i = 0; i < 20; i++) {
       const a = i * 2.4, e = 0.35 + (i / 20) * 0.95, l = t * (1.25 - (i / 20) * 0.35), w = t * 0.13, c = Math.cos(a), d = Math.sin(a), q = (u: number, k: number, creux: number) => { const h = u * l * Math.sin(e) - u * u * l * 0.16, o = u * l * Math.cos(e); p.push(c * o - d * k, h + creux, d * o + c * k); };
@@ -124,29 +126,15 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); det.add('agave', g, at(x, s.sol(x, z) + 0.05, z, r() * 6), false);
   };
   const buisson = (x: number, z: number, t: number) => { for (let i = 0; i < 4; i++) { const a = i * 1.7 + r(); det.add('broussaille', rocher(t * (0.5 + r() * 0.4), t * (0.45 + r() * 0.4), t * (0.5 + r() * 0.4), Math.floor(r() * 900), 1), at(x + Math.cos(a) * t * 0.5, s.sol(x, z) + t * 0.2, z + Math.sin(a) * t * 0.5), false); } };
-  for (let i = 5; i < 66; i += 3) for (const k of [-1, 1]) { const [x, z] = bord(i, k * (2.9 + r() * 1.6)); if (z < 31 && x < 28) continue; if (r() < 0.55) agave(x, z, 0.9 + r() * 0.7); else buisson(x, z, 0.8 + r() * 0.7); if (r() < 0.4) b.add('roche', rocher(0.5, 0.35, 0.45, i + 600, 1), at(x + k, s.sol(x + k, z + 1) + 0.05, z + 1, i), false); }
+  for (let i = 3; i < 20; i += 2) for (const k of [-1, 1]) { const [x, z] = bord(i, k * (2.9 + r() * 1.6)); if (z < 31 && x < 28) continue; if (r() < 0.55) agave(x, z, 0.9 + r() * 0.7); else buisson(x, z, 0.8 + r() * 0.7); if (r() < 0.4) b.add('roche', rocher(0.5, 0.35, 0.45, i + 600, 1), at(x + k, s.sol(x + k, z + 1) + 0.05, z + 1, i), false); }
   for (const x of [-31, -26, -21.5, -17, -12.5, -8, 15, 19.5, 24]) { agave(x + r() * 2, 32 + r() * 2.5, 1 + r() * 0.8); buisson(x + 2 + r(), 32.5 + r() * 2, 1 + r() * 0.5); }
   for (const [x, z, t] of [[-15, 11.5, 1.5], [-17.6, 12, 1.2], [15, 11.6, 1.6], [17.5, 11.4, 1.1], [30, 13.5, 1.3], [-20, -4, 1.1]]) agave(x, z, t);
-  { const g = (i: number) => bord(i, -2.3); for (let i = 3; i < 27; i += 4) { const [x, z] = g(i), [u, w] = g(i + 4); garde(x, z, u, w); } }
-  // --- Fort espagnol, sur le pic --------------------------------------------
-  const fx = -17, fz = 100, fy = s.sol(fx, fz), F = at(fx, fy, fz), H = 8;
-  const tour: P2[] = [[-2, -15], [-13, -15], [-21, -20], [-16, -8], [-16, 9], [-21, 20], [-9, 15], [9, 15], [21, 20], [16, 9], [16, -8], [21, -20], [13, -15], [2, -15]];
-  for (let i = 0; i < tour.length - 1; i++) {
-    const [ax, az] = tour[i], [bx, bz] = tour[i + 1], L = Math.hypot(bx - ax, bz - az), f = F.clone().multiply(at(ax, 0, az, -Math.atan2(bz - az, bx - ax)));
-    b.add('pierre', plate([[-0.8, -14], [L + 0.8, -14], [L + 0.8, H], [-0.8, H]], [], -1, 1), f);
-    b.add('pierre', plate([[-0.8, -14], [L + 0.8, -14], [L + 0.8, -1], [-0.8, -1]], [], -2, 0), f, false);
-    b.add('pierre', new THREE.BoxGeometry(L + 1.6, 0.4, 2.4).translate(L / 2, H - 1.6, 0), f, false);
-  }
-  b.add('pierre', plate([[-2.4, 0], ...horseshoe(3.2, 0, 2.8, 1.001), [2.4, 0], [2.4, H], [-2.4, H]], [], -1.2, 1.2), F.clone().multiply(at(0, 0, -15)));
-  for (const [w, h, d, x, z] of [[11, 11, 9, 8, 7], [8, 9, 12, -10, 3], [6, 13.5, 6, 11, -3]]) { b.add('pierre', new THREE.BoxGeometry(w, h, d).translate(x, h / 2 - 0.3, z), F); b.add('pierre', new THREE.BoxGeometry(w + 0.5, 0.4, d + 0.5).translate(x, h - 1.2, z), F, false); for (let i = -1; i <= 1; i++) b.add('fer', new THREE.BoxGeometry(0.5, 0.9, 0.06).translate(x + i * w * 0.28, h * 0.6, z - d / 2 - 0.02), F, false); }
-  s.pave('dalle', [fx - 13, fz - 14, fx + 13, fz + 13], 0.12);
-  for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 25 + (i % 5) * 4, x = fx + Math.sin(a) * r, z = fz + Math.cos(a) * r; if (z < fz - 8 && Math.abs(x - fx) < 22) continue; const k = 1 + (i % 4) * 0.6; b.add('roche', rocher(k * 1.4, k, k * 1.2, i + 400, 2), at(x, s.sol(x, z), z, i)); }
-
+  { const g = (i: number) => bord(i, -2.3); for (let i = 3; i < 19; i += 4) { const [x, z] = g(i), [u, w] = g(i + 4); garde(x, z, u, w); } }
   const objets = det.build().group; objets.traverse((o) => { o.castShadow = false; }); s.extra.add(objets);
   return { ...s.finish({
-    zones: [[-35, -37, 42, 31], [fx - 23, fz - 22, fx + 23, fz + 23]],
+    zones: [[-35, -37, 42, 31], [11, 54, 23, 66]],
     arbres: [[-29, 21, 'pin', 1], [-24, 25, 'pin', 0.85], [-30, 13, 'pin', 1.05], [-24.5, 15, 'pin', 0.9], [-29, 3, 'pin', 0.95], [-24, -3, 'pin', 0.8], [36, 22, 'pin', 1.05], [25.5, 27, 'palmier', 1.1], [38.5, 9.5, 'palmier', 0.9]],
     focus: [0, 19, -28.6],
-    plan: [[[-17, -20], [17, -20], [17, 9], [-17, 9]], [[18.5, -17.5], [37.5, -17.5], [37.5, 3.5], [18.5, 3.5]], tour.map(([x, z]) => [x + fx, z + fz])],
+    plan: [[[-17, -20], [17, -20], [17, 9], [-17, 9]], [[18.5, -17.5], [37.5, -17.5], [37.5, 3.5], [18.5, 3.5]]],
   }), proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };

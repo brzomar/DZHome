@@ -92,9 +92,9 @@ test('à Santa Cruz, on ressort de chaque coin de la terrasse', async ({ page })
 
 test('les lieux d’Oran s’explorent à pied', async ({ page }) => {
   const errors = await start(page, 'santa-cruz');
-  // De la chapelle au fort par le sentier, jusque dans la cour.
-  let p = await suivre(page, [-203, 8], [[-192, 24], [-198, 42], [-216, 48], [-229, 54], [-232, 66], [-232, 75]]);
-  expect(Math.hypot(p.x + 232, p.z - 75)).toBeLessThan(1);
+  // De la chapelle au point de vue par le sentier.
+  let p = await suivre(page, [-203, 8], [[-192, 24], [-198, 39]]);
+  expect(Math.hypot(p.x + 198, p.z - 39)).toBeLessThan(1);
   // Le cloître, l'escalier sous la grande arcade, puis le passage sous la tour.
   p = await suivre(page, [-222, -8], [[-219.5, -26], [-215, -31], [-215, -46]]);
   expect(p.z).toBeLessThan(-45);
