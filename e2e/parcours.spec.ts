@@ -7,7 +7,7 @@ const start = async (page: Page) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
-  await page.locator('#commencer').click({ timeout: 60_000 });
+  await page.locator('#accueil [data-ville=tlemcen]').click();
   await page.locator('#lieux [data-id=mansourah]').click();
   // Le fondu d'arrivée ignore les touches : on attend que le visiteur ait la main.
   await expect.poll(() => page.evaluate(() => { const g = __dz as any; return !g.passage && g.input.enabled; }), { timeout: 30_000 }).toBe(true);
@@ -33,7 +33,7 @@ test('marcher, lire la fiche et retrouver sa progression', async ({ page }) => {
   await expect(page.locator('#fiche')).toBeHidden();
 
   await page.reload();
-  await expect(page.locator('#commencer')).toHaveText('Continuer', { timeout: 60_000 });
+  await expect(page.locator('[data-ville=tlemcen]')).toContainText('1 sur 7 visités');
   expect(await page.evaluate(() => JSON.parse(localStorage.dzhome).visites)).toContain('mansourah');
   expect(errors).toEqual([]);
 });

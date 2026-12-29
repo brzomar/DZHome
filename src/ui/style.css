@@ -16,23 +16,11 @@ button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-col
 .principal { background: var(--turquoise); color: #08211d; font-weight: 650; font-size: 1.1rem; padding: .85rem 2rem; border-radius: 6px; transition: background .15s; }
 .principal:hover { background: #7ccbad; }
 
-#accueil { display: flex; align-items: flex-end; padding: calc(clamp(1.2rem, 5vw, 4.5rem) + var(--sb)) clamp(1.2rem, 5vw, 5rem); background: linear-gradient(75deg, rgb(8 28 32 / .82), rgb(8 28 32 / .3) 42%, transparent 62%); }
-/* Pendant la construction du monde, une image du lieu tient la place de la 3D. */
-body { background: var(--nuit) url(/accueil-large.jpg) center / cover no-repeat; }
-@media (orientation: portrait) { body { background-image: url(/accueil.jpg); } }
-[data-ville=oran] body { background-image: url(/accueil-oran-large.jpg); }
-@media (orientation: portrait) { [data-ville=oran] body { background-image: url(/accueil-oran.jpg); } }
 body:not([data-ecran]) #vue, body[data-ecran=chargement] #vue { visibility: hidden; }
-.accueil-corps { max-width: 34rem; }
-#accueil h1 { font-size: clamp(3.6rem, 11vw, 7.5rem); line-height: .95; letter-spacing: -.02em; }
-.accroche { font-size: clamp(1.05rem, 2vw, 1.3rem); max-width: 26rem; margin: .9rem 0 2rem; color: #e4eeea; }
-#chargement { display: grid; gap: .5rem; color: #e4eeea; font-size: .95rem; }
-#aide-iphone { max-width: 22rem; color: #e4eeea; }
 .ecran:focus { outline: none; }
 .barre { display: block; width: min(20rem, 80vw); height: 5px; border-radius: 3px; background: rgb(255 255 255 / .16); overflow: hidden; }
 .barre i { display: block; height: 100%; background: var(--turquoise); transform: scaleX(0); transform-origin: left; transition: transform .3s; }
 .erreur { color: #ffd9c2; max-width: 30rem; }
-#depart { display: grid; gap: 1.4rem; justify-items: start; }
 .choix { border: 0; padding: 0; display: flex; gap: .5rem; flex-wrap: wrap; }
 .choix legend { margin-bottom: .5rem; color: #d3e2dd; }
 .choix input { position: absolute; opacity: 0; }
@@ -130,9 +118,8 @@ body:not(.au-volant) #boutons { display: none; }
 .carte-panneau { position: absolute; z-index: 1; left: calc(1.2rem + var(--sl)); top: calc(1.2rem + var(--st)); bottom: calc(1.2rem + var(--sb)); width: min(21rem, 38vw); background: rgb(14 47 51 / .9); border-radius: 10px; padding: 1.1rem .9rem .9rem; display: grid; grid-template-rows: auto 1fr; gap: .8rem; }
 #carte h2 { font-size: clamp(1.25rem, 2.4vw, 1.7rem); padding: 0 .3rem; }
 #carte > .fermer { position: absolute; top: calc(1.2rem + var(--st)); right: calc(1.4rem + var(--sr)); background: rgb(14 47 51 / .9); padding: .65rem 1.3rem; border-radius: 6px; }
-.villes { flex: none; display: flex; gap: .5rem; padding: .6rem .3rem 0; }
-.villes button { flex: 1; padding: .7rem 1rem; border-radius: 6px; background: var(--turquoise); color: #08211d; font-weight: 650; }
-.villes button:hover { background: #7ccbad; }
+#autre-ville { flex: none; margin: .6rem .3rem 0; padding: .7rem 1rem; border-radius: 6px; background: var(--turquoise); color: #08211d; font-weight: 650; }
+#autre-ville:hover { background: #7ccbad; }
 .carte-outils { position: absolute; right: calc(1.4rem + var(--sr)); bottom: calc(1.4rem + var(--sb)); display: flex; gap: .5rem; }
 .carte-outils button { min-width: 46px; height: 46px; padding: 0 1rem; border-radius: 6px; background: rgb(14 47 51 / .9); font-weight: 600; }
 .carte-outils [data-zoom] { padding: 0; font-size: 1.5rem; line-height: 1; }
@@ -172,7 +159,6 @@ body:not(.au-volant) #boutons { display: none; }
 
 @media (max-height: 480px) {
   .carte-panneau { left: calc(.6rem + var(--sl)); top: calc(.6rem + var(--st)); bottom: calc(.6rem + var(--sb)); padding: .7rem .5rem .5rem; } #etiquettes strong { font-size: .92rem; padding: .12rem .4rem; }
-  #accueil h1 { font-size: 3.4rem; } .accroche { margin: .4rem 0 1rem; } #depart { gap: .8rem; }
   #banniere { bottom: auto; top: 4.6rem; } #aide { display: none; }
 }
 @media (orientation: portrait) and (max-width: 800px) {
@@ -181,9 +167,6 @@ body:not(.au-volant) #boutons { display: none; }
   #etiquettes strong { font-size: .92rem; padding: .12rem .4rem; }
 }
 @media (orientation: portrait) and (max-width: 600px) {
-  #accueil { background: linear-gradient(0deg, rgb(8 28 32 / .94), rgb(8 28 32 / .8) 22%, transparent 42%), linear-gradient(90deg, rgb(8 28 32 / .72), rgb(8 28 32 / .45) 45%, transparent 72%); }
-  .accroche { margin: .6rem 0 1.2rem; max-width: 14.5rem; } #depart { gap: 1rem; } #commencer { width: min(100%, 22rem); }
-  .accueil-corps { width: 100%; }
   #pad span { left: auto; bottom: calc(100% + 1.6rem); text-align: center; } .tactile #aide { top: calc(8.6rem + var(--st)); }
   .tactile #mini { left: calc(1rem + var(--sl)); width: 92px; height: 92px; } .rond { right: calc(1rem + var(--sr)); } #btn-son { right: calc(1rem + 56px + var(--sr)); }
   #menu select, #menu input, #lieux button { min-height: 44px; }
@@ -192,11 +175,3 @@ body:not(.au-volant) #boutons { display: none; }
   #aide { width: calc(100% - 2rem); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
-
-/* Téléphone couché : ville et personnage côte à côte pour que le titre reste visible. */
-@media (max-height: 480px) and (orientation: landscape) {
-  #accueil h1 { font-size: 3rem; }
-  .accroche { font-size: 1rem; margin: .4rem 0 .8rem; }
-  #depart { grid-template-columns: auto auto; gap: .8rem 1.6rem; }
-  #depart > :not(fieldset) { grid-column: 1 / -1; }
-}

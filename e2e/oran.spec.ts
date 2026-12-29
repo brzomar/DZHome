@@ -9,7 +9,7 @@ const start = async (page: Page, lieu: string) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript(() => { localStorage.dzhome ??= JSON.stringify({ version: 1, ville: 'oran' }); });
   await page.goto('/');
-  await page.locator('#commencer').click({ timeout: 60_000 });
+  await page.locator('#accueil [data-ville=oran]').click();
   await page.locator(`#lieux [data-id=${lieu}]`).click();
   await expect.poll(() => page.evaluate(() => !__dz.passage && __dz.lieu?.id), { timeout: 20_000 }).toBe(lieu);
   return errors;
@@ -110,21 +110,37 @@ test('la cathédrale s’ouvre sur la bibliothèque', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('on change de ville à l’accueil puis depuis la carte', async ({ page }) => {
+test('on choisit sa ville sur la carte du pays, puis on en change', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
-  await expect(page.locator('h1')).toHaveText('Tlemcen', { timeout: 60_000 });
-  await page.locator('#commencer').waitFor();
-  await page.locator('#accueil label', { hasText: 'Oran' }).click();
-  await expect(page.locator('h1')).toHaveText('Oran', { timeout: 60_000 });
+  await page.locator('#accueil label', { hasText: 'Homme' }).click();
+  await page.getByRole('button', { name: /^Oran/ }).click();
+  await expect(page.locator('#chargement')).toContainText('En route vers Oran');
+  await expect(page.locator('#carte')).toBeVisible({ timeout: 60_000 });
   await expect(page).toHaveTitle(/Oran/);
-  await page.locator('#commencer').click({ timeout: 60_000 });
-  await expect(page.locator('#lieux button')).toHaveCount(7);
+  expect(await page.evaluate(() => __dz.save.look)).toBe('homme');
   await page.locator('#lieux [data-id=disco-maghreb]').click();
   await expect.poll(() => page.evaluate(() => !__dz.passage && __dz.lieu?.id), { timeout: 20_000 }).toBe('disco-maghreb');
-  // Depuis la carte, la nouvelle ville s'ouvre directement sur la sienne ; les visites sont gardées.
+  // Retour à la carte du pays : la même ville reprend là où on l'a laissée.
   await page.locator('#mini').click();
-  await page.getByRole('button', { name: 'Visiter Tlemcen' }).click();
+  await page.getByRole('button', { name: 'Changer de ville' }).click();
+  await expect(page.locator('[data-ville=oran]')).toContainText('1 sur 7 visités');
+  await page.getByRole('button', { name: /^Oran/ }).click();
+  await expect.poll(() => page.evaluate(() => [__dz.ui.screen, __dz.lieu?.id])).toEqual(['jeu', 'disco-maghreb']);
+  // Une autre ville ouvre directement sa propre carte ; les visites sont gardées.
+  await page.locator('#mini').click();
+  await page.getByRole('button', { name: 'Changer de ville' }).click();
+  await page.getByRole('button', { name: /^Tlemcen/ }).click();
   await expect(page.locator('#lieux [data-id=mansourah]')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('#carte')).toBeVisible({ timeout: 60_000 });
-  expect(await page.evaluate(() => { const s = JSON.parse(localStorage.dzhome); return [s.ville, s.visites]; })).toEqual(['tlemcen', ['disco-maghreb']]);
+  expect(await page.evaluate(() => { const s = JSON.parse(localStorage.dzhome); return [s.ville, s.look, s.visites]; })).toEqual(['tlemcen', 'homme', ['disco-maghreb']]);
+  expect(errors).toEqual([]);
+});
+
+for (const [w, h] of [[360, 640], [390, 844], [740, 340], [1280, 720]]) test(`l’accueil tient dans ${w} × ${h}`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: h });
+  await page.goto('/');
+  const b = await page.evaluate(() => ['h1', '.accroche', '.choix', '.ville[data-ville=oran]', '.ville[data-ville=tlemcen]', '.mosaique'].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { s, g: r.left, d: r.right, h: r.top, b: r.bottom }; }));
+  for (const a of b) { expect(a.g, a.s).toBeGreaterThanOrEqual(0); expect(a.d, a.s).toBeLessThanOrEqual(w); expect(a.h, a.s).toBeGreaterThanOrEqual(0); expect(a.b, a.s).toBeLessThanOrEqual(h); }
+  for (const i of b.slice(0, 5)) for (const j of b.slice(0, 5)) if (i.s < j.s) expect(i.d <= j.g || j.d <= i.g || i.b <= j.h || j.b <= i.h, `${i.s} / ${j.s}`).toBe(true);
 });

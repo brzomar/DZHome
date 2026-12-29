@@ -12,11 +12,28 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23122a3f'/><path d='M16 3l6 7 4 6-4 6-6 7-6-7-4-6 4-6z' fill='%235fb596'/></svg>">
   <title>DZHome, l’Algérie en 3D</title>
-  <script>try { document.documentElement.dataset.ville = JSON.parse(localStorage.dzhome).ville } catch {}</script>
 </head>
 <body>
   <canvas id="vue" aria-label="Vue 3D"></canvas>
-  <div id="ui"><section id="accueil" class="ecran"><div class="accueil-corps"><h1>DZHome</h1><p class="accroche">L’Algérie se visite à pied, en 3D.</p><p>Chargement…</p></div></section></div>
+  <section id="accueil" class="ecran" aria-labelledby="titre">
+    <div class="accueil-texte">
+      <div class="accueil-titre">
+        <h1 id="titre">DZHome</h1>
+        <p class="accroche">Choisissez une ville sur la carte, puis visitez-la à pied, en 3D.</p>
+      </div>
+      <div class="accueil-options">
+        <fieldset class="choix"><legend>Votre personnage</legend>
+          <label><input type="radio" name="look" value="femme"><span>Femme</span></label>
+          <label><input type="radio" name="look" value="homme"><span>Homme</span></label>
+        </fieldset>
+        <button class="installer discret" hidden>Installer l’application</button>
+        <p id="aide-iphone" hidden>Dans Safari, touchez « Partager », puis « Sur l’écran d’accueil ».</p>
+      </div>
+    </div>
+    <div id="carte-pays" role="group" aria-label="Carte de l’Algérie"></div>
+    <div id="chargement" role="status" hidden><strong id="direction"></strong><span class="barre"><i></i></span><span id="etape">Préparation du monde</span></div>
+  </section>
+  <div id="ui"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

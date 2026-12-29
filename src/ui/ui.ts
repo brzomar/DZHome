@@ -1,23 +1,18 @@
-import { preparerInstallation } from './installer';
 import type { City, Place, Vec2 } from '../data/types';
 import type { QualityChoice, Save } from '../core/save';
 import type { Heightmap } from '../world/heightmap';
-import type { Look } from '../player/character';
 
 const el = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 export type Screen = 'chargement' | 'accueil' | 'jeu' | 'fiche' | 'carte' | 'menu';
 
 export interface UIEvents {
   start(): void;
-  look(l: Look): void;
   close(): void;
   action(a: 'interagir' | 'voiture' | 'carte' | 'menu'): void;
   quality(q: QualityChoice): void;
   sensitivity(v: number): void;
   hour(h: number): void;
   son(on: boolean): void;
-  /** Ville choisie à l'accueil ou sur la carte. */
-  ville(id: string): void;
   /** Lieu choisi sur la carte. */
   voyager(id: string): void;
   /** Déplacement en pixels, facteur de zoom ou recadrage de la vue aérienne. */
@@ -33,36 +28,12 @@ export class UI {
   private mapImage!: HTMLCanvasElement;
   private mini: CanvasRenderingContext2D;
   private bannerTimer = 0;
-  private pret = false; private attendu = false;
-  private readonly debut: string;
   private lastFocus: HTMLElement | null = null;
 
-  constructor(private city: City, villes: City[], private ev: UIEvents, save: Save, private touch: boolean, suite: boolean) {
-    this.attendu = suite;
-    document.title = `DZHome, ${city.nom} en 3D`; el('#vue').setAttribute('aria-label', `Vue 3D de ${city.nom}`); document.documentElement.dataset.ville = city.id;
-    this.debut = save.commence ? 'Continuer' : 'Commencer';
+  constructor(private city: City, private ev: UIEvents, save: Save, private touch: boolean) {
+    document.title = `DZHome, ${city.nom} en 3D`; el('#vue').setAttribute('aria-label', `Vue 3D de ${city.nom}`);
     document.body.classList.toggle('tactile', touch);
     el('#ui').innerHTML = `
-    <section id="accueil" class="ecran" aria-labelledby="titre">
-      <div class="accueil-corps">
-        <h1 id="titre">${city.nom}</h1>
-        <p class="accroche">${city.accroche}</p>
-        <div id="depart">
-          <fieldset class="choix"><legend>Votre ville</legend>
-            ${villes.map((v) => `<label><input type="radio" name="ville" value="${v.id}"${v === city ? ' checked' : ''}><span>${v.nom}</span></label>`).join('')}
-          </fieldset>
-          <fieldset class="choix"><legend>Votre personnage</legend>
-            <label><input type="radio" name="look" value="femme"><span>Femme</span></label>
-            <label><input type="radio" name="look" value="homme"><span>Homme</span></label>
-          </fieldset>
-          <button id="commencer" class="principal">${this.debut}</button>
-          <button class="installer discret" hidden>Installer l’application</button>
-          <p id="aide-iphone" hidden>Dans Safari, touchez « Partager », puis « Sur l’écran d’accueil ».</p>
-          <div id="chargement" role="status"><span class="barre"><i></i></span><span id="etape">Préparation du monde</span></div>
-        </div>
-      </div>
-    </section>
-
     <div id="hud" hidden>
       <div id="banniere" aria-live="polite"><strong></strong><span></span></div>
       <button id="mini" aria-label="Changer de lieu"><canvas width="360" height="360"></canvas><b>N</b><span><kbd>M</kbd>Changer de lieu</span></button>
@@ -84,7 +55,7 @@ export class UI {
     <section id="carte" class="ecran" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="carte-titre" hidden>
       <div class="carte-zone" aria-hidden="true"></div>
       <div id="etiquettes" aria-hidden="true">${city.lieux.map((l) => `<button tabindex="-1" data-id="${l.id}">${LOZENGE}<strong>${l.nom}</strong></button>`).join('')}</div>
-      <div class="carte-panneau"><h2 id="carte-titre">Où voulez-vous aller ?</h2><ol id="lieux" aria-label="Lieux à visiter"></ol><div class="villes">${villes.filter((v) => v !== city).map((v) => `<button data-ville="${v.id}">Visiter ${v.nom}</button>`).join('')}</div></div>
+      <div class="carte-panneau"><h2 id="carte-titre">Où voulez-vous aller ?</h2><ol id="lieux" aria-label="Lieux à visiter"></ol><button id="autre-ville">Changer de ville</button></div>
       <button class="fermer">Fermer</button>
       <div class="carte-outils"><button data-zoom="0.75" aria-label="Zoomer">+</button><button data-zoom="1.33" aria-label="Dézoomer">−</button><button data-cadrer>Tout voir</button></div>
     </section>
@@ -104,14 +75,8 @@ export class UI {
     </section>`;
 
     this.mini = el<HTMLCanvasElement>('#mini canvas').getContext('2d')!;
-    el<HTMLInputElement>(`input[value=${save.look}]`).checked = true;
-    document.querySelectorAll<HTMLInputElement>('input[name=look]').forEach((i) => i.addEventListener('change', () => ev.look(i.value as Look)));
-    document.querySelectorAll<HTMLInputElement>('input[name=ville]').forEach((i) => i.addEventListener('change', () => ev.ville(i.value)));
-    document.querySelectorAll<HTMLElement>('button[data-ville]').forEach((b) => b.addEventListener('click', () => ev.ville(b.dataset.ville!)));
-    // Un appui avant la fin du chargement est retenu : la visite commence dès que tout est prêt.
-    el('#commencer').addEventListener('click', () => { if (this.pret) ev.start(); else { this.attendu = true; el('#commencer').setAttribute('aria-busy', 'true'); el('#commencer').textContent = 'Encore un instant…'; } });
+    el('#autre-ville').addEventListener('click', () => ev.home());
     el('#btn-son').addEventListener('click', () => { const on = el('#btn-son').getAttribute('aria-pressed') !== 'true'; el('#btn-son').setAttribute('aria-pressed', String(on)); ev.son(on); });
-    preparerInstallation([el('.installer')], el('#aide-iphone'));
     document.querySelectorAll('.fermer').forEach((b) => b.addEventListener('click', () => ev.close()));
     el('#mini').addEventListener('click', () => ev.action('carte'));
     el('#btn-menu').addEventListener('click', () => ev.action('menu'));
@@ -126,7 +91,6 @@ export class UI {
       const f = [...el(`#${this.screen}`).querySelectorAll<HTMLElement>('button, a[href], input, select')].filter((x) => x.tabIndex >= 0 && x.offsetParent), a = f[0], z = f[f.length - 1];
       if (e.shiftKey && document.activeElement === a) { z.focus(); e.preventDefault(); } else if (!e.shiftKey && document.activeElement === z) { a.focus(); e.preventDefault(); }
     });
-    if (suite) { el('#commencer').setAttribute('aria-busy', 'true'); el('#commencer').textContent = 'Encore un instant…'; }
     this.brancherVue();
     const b = (n: string) => el(`[data-b=${n}]`);
     this.touchParts = { pad: el('#pad'), knob: el('#pad i'), buttons: { frein: b('frein'), gaz: b('gaz') } };
@@ -198,13 +162,6 @@ export class UI {
   }
 
   progress(p: number, label: string) { el('.barre i').style.transform = `scaleX(${p})`; el('#etape').textContent = label; }
-  ready() {
-    this.pret = true;
-    el('#chargement').hidden = true; this.show('accueil');
-    const b = el('#commencer'); b.removeAttribute('aria-busy'); b.textContent = this.debut;
-    if (!this.touch) b.focus({ preventScroll: true });
-    if (this.attendu) this.ev.start();
-  }
   /** Le visiteur a compris comment marcher. */
   finDemo() {
     if (!el('#pad').classList.contains('demo')) return;
@@ -212,7 +169,6 @@ export class UI {
     // Sur téléphone, une aide à la fois : regarder ne s'explique qu'une fois la marche comprise.
     if (this.touch) { el('#banniere').classList.remove('visible'); el('#aide').classList.remove('parti'); setTimeout(() => this.hideHelp(), 6000); }
   }
-  fail(msg: string) { el('#commencer').hidden = true; el('#chargement').innerHTML = `<p class="erreur">${msg}</p>`; }
 
   show(s: Screen) {
     const was = this.screen;
@@ -227,7 +183,6 @@ export class UI {
   }
 
   setHour(h: number) { el<HTMLInputElement>('#heure').value = String(h); const m = Math.floor((h % 1) * 60); el('#heure-val').textContent = `${Math.floor(h)} h ${String(m).padStart(2, '0')}`; }
-  setStartLabel(t: string) { el('#commencer').textContent = t; }
 
   banner(title: string, sub: string) {
     const b = el('#banniere');

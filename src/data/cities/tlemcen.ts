@@ -4,7 +4,7 @@ import type { City } from '../types';
 export const tlemcen: City = {
   id: 'tlemcen',
   nom: 'Tlemcen',
-  accroche: 'Flânez dans ses ruelles, montez à Lalla Setti, descendez dans les grottes.',
+  carte: { lon: -1.32, lat: 34.88, etiquette: [-22, 24] },
   relief: reliefTlemcen,
   taille: [1200, 1200],
   // Une seule promenade : chaque lieu s'ouvre dessus, à quelques pas du suivant.

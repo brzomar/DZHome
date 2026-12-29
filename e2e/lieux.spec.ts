@@ -8,7 +8,7 @@ const start = async (page: Page, lieu = 'mansourah') => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('/');
-  await page.locator('#commencer').click({ timeout: 60_000 });
+  await page.locator('#accueil [data-ville=tlemcen]').click();
   await page.locator(`#lieux [data-id=${lieu}]`).click();
   await expect.poll(() => page.evaluate(() => !__dz.passage && __dz.lieu?.id)).toBe(lieu);
   return errors;
@@ -157,7 +157,8 @@ test('la carte sert à passer d’un lieu à l’autre', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
-  await page.locator('#commencer').click({ timeout: 60_000 });
+  await page.locator('#accueil [data-ville=tlemcen]').click();
+  await expect(page.locator('#carte')).toBeVisible({ timeout: 60_000 });
   // Premier choix obligatoire : la carte ne se ferme pas sans lieu.
   // La caméra met un moment à s'élever, davantage sur une machine chargée.
   await expect.poll(() => page.evaluate(() => (__dz as any).aerien?.vol), { timeout: 60_000 }).toBe(1);

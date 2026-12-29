@@ -4,12 +4,11 @@ import type { City } from '../types';
 export const oran: City = {
   id: 'oran',
   nom: 'Oran',
-  accroche: 'Montez à Santa Cruz, longez le Front de mer, saluez les deux lions.',
+  carte: { lon: -0.64, lat: 35.7, etiquette: [-14, -30] },
   relief: reliefOran,
   taille: [1200, 1200],
   // Le fort domine la chapelle.
   terrasses: [{ position: [-232, 80], rayon: 24, raccord: 14, altitude: 132 }],
-  accueil: { angle: -0.3, distance: 47 },
   routes: [
     { id: 'boulevard-front-de-mer', largeur: 9, sol: 'asphalte', points: [[-140, -50], [-128, -68], [-104, -72], [0, -72], [150, -72], [250, -74], [330, -92]] },
     { id: 'rue-de-la-place', largeur: 7, sol: 'asphalte', points: [[-30, -72], [-30, 0], [-30, 80], [-30, 190]] },

@@ -57,13 +57,11 @@ export interface Quartier { centre: Vec2; rayon: Vec2; etages: [number, number];
 export interface City {
   id: string;
   nom: string;
-  /** Phrase d'accueil. */
-  accroche: string;
+  /** Position sur la carte du pays, et écart en pixels de son étiquette. */
+  carte: { lon: number; lat: number; etiquette: [number, number] };
   relief: Relief;
   /** Aplats supplémentaires, hors des lieux. */
   terrasses?: { position: Vec2; rayon: number; raccord: number; altitude: number }[];
-  /** Angle et distance de la vue d'accueil autour du premier lieu. */
-  accueil?: { angle: number; distance: number };
   /** Dimensions du monde (est-ouest, nord-sud) en mètres, multiples de 200 pour se raccorder au relief lointain. */
   taille: Vec2;
   routes: Road[];

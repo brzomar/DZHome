@@ -4,7 +4,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { VILLES } from '../data/cities';
 import type { City, Place, Vec2 } from '../data/types';
 import { Bornes } from '../world/bornes';
 import { LANDMARKS } from '../landmarks';
@@ -92,16 +91,13 @@ export class Game {
   private distance = 0;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  constructor(readonly city: City, canvas: HTMLCanvasElement) {
+  constructor(readonly city: City, canvas: HTMLCanvasElement, auRetour: () => void) {
     this.input = new Input(canvas);
     this.input.sensitivity = this.save.sensibilite;
     this.level = this.save.qualite === 'auto' ? detect(this.input.touch) : this.save.qualite;
     finesse.textures = this.input.touch ? 0.5 : 1;
-    // Une ville choisie sur la carte s'ouvre directement sur la sienne.
-    const suite = sessionStorage.getItem('dzhome-suite') === '1'; sessionStorage.removeItem('dzhome-suite');
-    this.ui = new UI(city, VILLES, {
+    this.ui = new UI(city, {
       start: () => this.start(),
-      look: (l) => { this.save.look = l; store(this.save); this.character?.setLook(l); },
       close: () => this.resume(),
       action: (a) => this.action(a),
       quality: (q) => { this.save.qualite = q; store(this.save); this.setLevel(q === 'auto' ? detect(this.input.touch) : q); },
@@ -109,10 +105,9 @@ export class Game {
       hour: (h) => { this.hour = h; },
       son: (on) => { this.save.son = on; store(this.save); this.ambiance.activer(on); },
       voyager: (id) => { void this.voyager(this.city.lieux.find((l) => l.id === id)!); },
-      ville: (id) => this.changerVille(id),
       vue: (v) => { if (v.zoom) this.aerien.zoomer(v.zoom); if (v.dx || v.dy) this.aerien.glisser(v.dx ?? 0, v.dy ?? 0, innerHeight); if (v.cadrer) this.aerien.cadrer(innerWidth, innerHeight, this.ui.marges()); },
-      home: () => { this.input.enabled = false; this.ui.setStartLabel('Continuer'); this.ui.show('accueil'); },
-    }, this.save, this.input.touch, suite);
+      home: () => { this.input.enabled = false; this.input.release(); this.ui.show('accueil'); auRetour(); },
+    }, this.save, this.input.touch);
     this.input.bindTouch(this.ui.touchParts.pad, this.ui.touchParts.knob, this.ui.touchParts.buttons);
     this.input.onAction = (a) => this.action(a);
     this.input.onPad = () => this.ui.finDemo();
@@ -155,8 +150,8 @@ export class Game {
     this.dehors.add(this.town.group);
     addTrimesh(this.world, this.town.vertices);
     await step(0.75, 'Plantation des oliviers');
-    const d = this.city.depart, vue = this.angleAccueil(0), { x: ax, z: az } = all[0].focus;
-    // Rien ne pousse entre la caméra d'accueil et le premier monument.
+    const d = this.city.depart, vue = this.city.lieux[0].cap + Math.PI + 0.56, { x: ax, z: az } = all[0].focus;
+    // La vue reste dégagée devant le premier monument.
     const allee = (x: number, z: number) => { const u = (x - ax) * Math.sin(vue) + (z - az) * Math.cos(vue), v = (x - ax) * Math.cos(vue) - (z - az) * Math.sin(vue); return u > 0 && u < 68 && Math.abs(v) < 13; };
     const clear = (x: number, z: number) => allee(x, z) || Math.hypot(x - d.position[0], z - d.position[1]) < 7 || (!!d.voiture && Math.hypot(x - d.voiture.position[0], z - d.voiture.position[1]) < 7);
     this.veg = new Vegetation(this.hm, (x, z, m) => (m > 1 && clear(x, z)) || this.town.blocked(x, z, Math.min(m, 1.5)) || this.bornes.blocked(x, z, Math.min(m, 1)) || all.some((l) => l.blocked(x, z, m)), all.flatMap((l) => l.trees));
@@ -183,13 +178,12 @@ export class Game {
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.ui.screen === 'jeu' && document.hasFocus()) this.action('menu'); });
     document.addEventListener('visibilitychange', () => { this.last = performance.now(); if (document.hidden) this.input.release(); this.ambiance.pause(document.hidden); });
     await step(0.95, 'Derniers détails');
-    this.placeCamera(0);
     this.sky.update(this.hour, this.character.position, 0);
     // Compilation en parallèle quand le téléphone le permet : la page ne se fige pas.
     await this.renderer.compileAsync(this.scene, this.cam);
-    this.ui.ready();
     this.last = performance.now();
     this.renderer.setAnimationLoop((t) => this.frame(t));
+    this.start();
   }
 
   setLevel(l: Level) {
@@ -223,19 +217,16 @@ export class Game {
     if (this.ui.screen === 'carte') this.aerien.cadrer(w, h, this.ui.marges());
   }
 
-  private start() {
+  /** Ouvre la carte de la ville, ou reprend la visite en cours. */
+  start() {
     this.save.commence = true; store(this.save);
     if (this.save.son) this.ambiance.activer(true);
     if (this.lieu) this.resume(); else this.ouvrirCarte();
   }
 
-  /** Chaque ville a son monde : on enregistre le choix, puis la page se rouvre sur la nouvelle ville. */
-  private changerVille(id: string) {
-    if (id === this.city.id) return;
-    this.save.ville = id; store(this.save);
-    if (this.ui.screen === 'carte') sessionStorage.setItem('dzhome-suite', '1');
-    void this.ui.fade(true).then(() => location.reload());
-  }
+  changerLook(l: Game['save']['look']) { this.save.look = l; store(this.save); this.character?.setLook(l); }
+  /** Avant d'ouvrir une autre ville : la progression est déjà enregistrée, le monde s'arrête. */
+  quitter() { this.renderer.setAnimationLoop(null); this.ambiance.pause(true); }
 
   /** Change de lieu depuis la carte. */
   voyager(l: Place) {
@@ -452,59 +443,38 @@ export class Game {
 
   focus() { return this.driving && this.car ? this.car.position : this.character.position; }
 
-  private angleAccueil(t: number) { return (this.city.accueil?.angle ?? this.city.lieux[0].cap + Math.PI + 0.56) + Math.sin(this.calm ? 0 : t * 0.06) * 0.09; }
-
-  /** Vue d'accueil : lent mouvement autour du premier monument. */
-  private placeCamera(t: number) {
-    const l = [...this.landmarks.values()][0], a = this.angleAccueil(t);
-    const off = this.cam.aspect > 1 ? 13 : 0;
-    const recul = this.city.accueil?.distance ?? 56, x = l.focus.x + Math.sin(a) * recul, z = l.focus.z + Math.cos(a) * recul;
-    this.cam.position.set(x, this.hm.height(x, z) + 1.75, z);
-    this.cam.lookAt(l.focus.x + Math.cos(a) * -off, l.focus.y - 6, l.focus.z + Math.sin(a) * off);
-    // Debout, l'écran montre toute la tour et garde le personnage visible à droite du texte.
-    const debout = this.cam.aspect < 0.8, fov = debout ? 72 : 58;
-    if (debout) this.cam.lookAt(l.focus.x, this.cam.position.y + 1, l.focus.z);
-    if (this.cam.fov !== fov) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
-    // Le personnage choisi pose au premier plan, tourné vers la caméra.
-    const f = new THREE.Vector3(); this.cam.getWorldDirection(f); f.y = 0; f.normalize();
-    const o = this.character.object, side = this.cam.aspect > 1 ? Math.min(2.1, this.cam.aspect * 1.05) : this.cam.aspect * 2.3, dist = 5;
-    o.position.set(x + f.x * dist - f.z * side, 0, z + f.z * dist + f.x * side);
-    o.position.y = this.hm.height(o.position.x, o.position.z);
-    o.rotation.y = Math.atan2(-f.x, -f.z) - 0.25;
-  }
-
   private frame(now: number) {
     // 60 images par seconde suffisent, et la 3D se repose derrière l'accueil, la fiche ou le menu.
-    const pose = this.input.touch && this.ui.screen !== 'jeu' && this.ui.screen !== 'carte';
-    if (now - this.last < (pose ? (this.ui.screen === 'accueil' ? 30 : 200) : 13)) return;
+    const accueil = this.ui.screen === 'accueil', pose = accueil || (this.input.touch && this.ui.screen !== 'jeu' && this.ui.screen !== 'carte');
+    if (now - this.last < (pose ? 200 : 13)) return;
     const raw = Math.max(0, (now - this.last) / 1000), dt = Math.min(0.1, raw), q = LEVELS[this.level];
     this.last = now;
-    const playing = this.ui.screen === 'jeu', home = this.ui.screen === 'accueil', ciel = this.ui.screen === 'carte';
+    const playing = this.ui.screen === 'jeu', ciel = this.ui.screen === 'carte';
+    // La carte du pays couvre tout l'écran : seuls les sons finissent de s'éteindre.
+    if (accueil) { this.ecouter(dt); return; }
     if (raw < 1) this.adapt(raw, playing);
     this.elapsed += dt;
     wind.value = this.elapsed;
-    if (playing || home) {
-      if (playing) this.hour = (this.hour + dt / 60) % 24; // une heure par minute
+    if (playing) {
+      this.hour = (this.hour + dt / 60) % 24; // une heure par minute
       this.input.poll();
       this.guider(dt);
       this.acc += dt;
       while (this.acc >= STEP) { this.tick(); this.acc -= STEP; }
     }
     const alpha = this.acc / STEP, p = this.focus();
-    this.character.render(alpha, playing || home ? dt : 0);
+    this.character.render(alpha, playing ? dt : 0);
     this.car?.render(alpha, this.sky.night, this.driving);
-    this.character.object.visible = home || !this.driving;
-    if (home) this.placeCamera(this.elapsed);
-    else if (playing || ciel) {
+    this.character.object.visible = !this.driving;
+    if (playing || ciel) {
       const car = this.driving ? this.car : undefined;
       if (playing || !this.dedans) this.follow.update(dt, this.input, (car ?? this.character).object.position, car ? { yaw: car.yaw, speed: car.speed } : null, (x, z) => (this.dedans ? -1e9 : this.hm.height(x, z)));
       this.aerien.appliquer(this.cam, dt, ciel, this.calm);
       if (ciel) this.etiquettes(); else this.hud(this.lieuCarte());
     }
-    const eye = home ? this.cam.position : p;
-    this.veg.update(new THREE.Vector3(eye.x, 0, eye.z), q.detail, q.view, ciel || this.aerien.vol > 0.35);
+    this.veg.update(new THREE.Vector3(p.x, 0, p.z), q.detail, q.view, ciel || this.aerien.vol > 0.35);
     // Vue du ciel toujours en plein jour, pour rester lisible.
-    this.sky.update(ciel ? clamp(this.hour, 9.5, 15.5) : this.hour, home ? [...this.landmarks.values()][0].focus : ciel ? this.aerien.regard : p, this.elapsed);
+    this.sky.update(ciel ? clamp(this.hour, 9.5, 15.5) : this.hour, ciel ? this.aerien.regard : p, this.elapsed);
     this.town.setNight(this.sky.night);
     this.mats.lampe.emissiveIntensity = this.dedans ? 2.2 : 0.25 + this.sky.night * 2.6;
     this.mats.chute.map!.offset.y = this.elapsed * 0.55;
@@ -514,7 +484,7 @@ export class Game {
     if (!this.dedans) for (const l of this.landmarks.values()) l.anime?.(this.elapsed);
     this.ecouter(dt);
     const haut = ciel || this.aerien.vol > 0.35;
-    for (const [l, m] of this.landmarks) m.group.visible = haut || l.repere || l === this.lieu || Math.hypot(l.position[0] - eye.x, l.position[1] - eye.z) < q.monuments;
+    for (const [l, m] of this.landmarks) m.group.visible = haut || l.repere || l === this.lieu || Math.hypot(l.position[0] - p.x, l.position[1] - p.z) < q.monuments;
     if (this.image++ % q.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true;
     if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.cam);
   }
