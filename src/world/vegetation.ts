@@ -5,7 +5,7 @@ import { inOurit, type Heightmap } from './heightmap';
 import { leafTex } from './textures';
 
 export type Blocked = (x: number, z: number, margin: number) => boolean;
-export type Kind = 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier' | 'oranger';
+export type Kind = 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier' | 'oranger' | 'buisson';
 export const wind = { value: 0 };
 
 function sway(mat: THREE.Material, amp: string, nearFade = false) {
@@ -82,6 +82,7 @@ const KINDS: Record<Kind, (loin: boolean) => { leaf: THREE.BufferGeometry; wood:
     wood: trunk(2.5, 0.3, 0.2, 4, 6), radius: 0.34,
   }),
   oranger: () => ({ leaf: foliage([[0, 1.75, 0, 0.85, 0.75]], 60, 0.62, 13), wood: trunk(1.2, 0.09, 0.07, 3, 4), radius: 0.12 }),
+  buisson: (k) => ({ leaf: foliage([[0, 0.7, 0, 1.3, 0.95], [1.1, 0.5, 0.5, 0.95, 0.7], [-0.9, 0.55, -0.6, 1, 0.8]], k ? 6 : 20, k ? 1.7 : 0.95, 17), wood: trunk(0.7, 0.08, 0.05, 3, 9), radius: 0.12 }),
   palmier: () => ({ leaf: palm(), wood: trunk(7, 0.34, 0.24, 0, 8), radius: 0.34 }),
 };
 
@@ -114,9 +115,9 @@ export class Vegetation {
   private grassAt = new THREE.Vector2(1e9, 1e9);
   private grassRadius = 0;
 
-  constructor(private hm: Heightmap, private blocked: Blocked, planted: { x: number; z: number; kind: Kind; s?: number }[]) {
-    const spots: Record<Kind, { x: number; z: number; s: number; a: number }[]> = { olive: [], cypres: [], pin: [], feuillu: [], palmier: [], oranger: [] };
-    for (const p of planted) spots[p.kind].push({ x: p.x, z: p.z, s: p.s ?? 1, a: hash2(p.x, p.z) * 6.28 });
+  constructor(private hm: Heightmap, private blocked: Blocked, planted: { x: number; z: number; kind: Kind; s?: number; y?: number }[]) {
+    const spots: Record<Kind, { x: number; z: number; s: number; a: number; y?: number }[]> = { buisson: [], olive: [], cypres: [], pin: [], feuillu: [], palmier: [], oranger: [] };
+    for (const p of planted) spots[p.kind].push({ x: p.x, z: p.z, s: p.s ?? 1, a: hash2(p.x, p.z) * 6.28, y: p.y });
 
     const step = 13;
     for (let gx = -hm.halfX + 20; gx < hm.halfX - 20; gx += step) for (let gz = -hm.halfZ + 20; gz < hm.halfZ - 20; gz += step) {
@@ -150,7 +151,7 @@ export class Vegetation {
         const [cx, cz] = key.split(',').map((v) => (Number(v) + 0.5) * size);
         const leaves = new THREE.InstancedMesh(leaf, mat, list.length), woods = new THREE.InstancedMesh(wood, bark, list.length), leaves2 = new THREE.InstancedMesh(loin, mat, list.length), woods2 = new THREE.InstancedMesh(futLoin, bark, list.length);
         list.forEach((s, i) => {
-          const y = hm.height(s.x, s.z) - 0.12;
+          const y = s.y ?? hm.height(s.x, s.z) - 0.12;
           m.compose(new THREE.Vector3(s.x, y, s.z), q.setFromAxisAngle(Y, s.a), new THREE.Vector3(s.s, s.s * (0.9 + hash2(s.x, s.z, 8) * 0.25), s.s));
           leaves.setMatrixAt(i, m); woods.setMatrixAt(i, m);
           const l = 0.82 + hash2(s.x, s.z, 9) * 0.36;

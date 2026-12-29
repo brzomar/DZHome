@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash2, noise2 } from '../core/math';
-import { brickTex, carpetTex, fallTex, carvedTex, pavingTex, piseTex, plasterTex, rippleTex, rockTex, stoneTex, stuccoTex, rosaceTex, tileTex, woodTex, zelligeTex } from '../world/textures';
+import { brickTex, carpetTex, fallTex, foamTex, carvedTex, pavingTex, piseTex, plasterTex, rippleTex, rockTex, stoneTex, stuccoTex, rosaceTex, tileTex, woodTex, zelligeTex } from '../world/textures';
 
 export type P2 = [number, number];
 
@@ -39,7 +39,11 @@ export function createMaterials() { // teintes relevées sur des photos du site
     vitre: std({ color: '#2f6f96', roughness: 0.12, metalness: 0.3 }),
     buis: std({ color: '#4c6b32' }),
     gazon: std({ color: '#6f8f42' }),
-    chute: std({ map: fallTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.4, emissive: '#5f7c80', emissiveIntensity: 0.25 }),
+    chute: std({ map: fallTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.4, emissive: '#b9cfd2', emissiveIntensity: 0.3 }),
+    ecume: std({ map: foamTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide, emissive: '#c4d2d0', emissiveIntensity: 0.3 }),
+    humide: std({ ...rockTex(), bumpScale: 9, color: '#748489', roughness: 0.6 }),
+    falaise: std({ ...rockTex(), bumpScale: 9, color: '#ffd6a6' }),
+    bassin: std({ color: '#74a02c', roughness: 0.3, bumpMap: rippleTex(), bumpScale: 0.25, envMapIntensity: 0.25 }),
     grotte: std({ ...rockTex(), bumpScale: 8, color: '#e6d3bd', roughness: 0.62, side: THREE.DoubleSide }),
     claustra: std({ color: '#c9b48c', emissive: '#ffe2ae', emissiveIntensity: 0.32 }),
     jour: std({ color: '#fff', emissive: '#fff3dc', emissiveIntensity: 0.75 }),
@@ -49,7 +53,7 @@ export function createMaterials() { // teintes relevées sur des photos du site
 }
 export type Materials = ReturnType<typeof createMaterials>;
 export type MatKey = keyof Materials;
-export const TILE: Partial<Record<MatKey, number>> = { pierre: 5, pise: 5.1, brique: 1.6, sculpte: 2.6, chaux: 4, creme: 4, ocre: 4, tuile: 2.6, vernis: 2.6, zellige: 1.8, rosace: 1.56, stuc: 1.5, bois: 1.6, tapis: 3, dalle: 4, damier: 8, roche: 7, travertin: 5, eau: 5, chute: 5, grotte: 5 };
+export const TILE: Partial<Record<MatKey, number>> = { pierre: 5, pise: 5.1, brique: 1.6, sculpte: 2.6, chaux: 4, creme: 4, ocre: 4, tuile: 2.6, vernis: 2.6, zellige: 1.8, rosace: 1.56, stuc: 1.5, bois: 1.6, tapis: 3, dalle: 4, damier: 8, roche: 7, travertin: 5, humide: 6, falaise: 6, bassin: 9, eau: 5, chute: 5, grotte: 5 };
 
 /** Coordonnées de texture projetées selon la face dominante, à l'échelle du monde. Géométrie non indexée. */
 export function boxUV(g: THREE.BufferGeometry, tile: number) {
@@ -101,7 +105,7 @@ export class Builder {
     const group = new THREE.Group();
     for (const [k, list] of this.parts) {
       const mesh = new THREE.Mesh(mergeGeometries(list), this.mats[k]);
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.castShadow = k !== 'chute' && k !== 'ecume'; mesh.receiveShadow = true;
       group.add(mesh);
     }
     const n = this.solids.reduce((s, a) => s + a.length, 0), vertices = new Float32Array(n);
@@ -368,6 +372,28 @@ export const banc = (b: Builder, m: THREE.Matrix4 | undefined, x: number, z: num
     .add('chaux', new THREE.BoxGeometry(1.5, 0.42, 0.34).translate(0, 0.21, 0), (m ?? new THREE.Matrix4()).clone().multiply(at(x, y, z, yaw)), true);
 
 /** Rocher : icosaèdre déformé par un bruit, facettes marquées. */
+/**
+ * Paroi rocheuse stratifiée, de x = 0 à L, tournée vers -z, dont le sommet recule sur `fond` mètres.
+ * Des facettes franches et des bancs en surplomb évitent l'aspect « boule ».
+ */
+export function paroi(L: number, haut: (x: number) => number, fond: number | ((x: number) => number), seed: number, relief = 1, pas = 1.1) {
+  const recul = typeof fond === 'number' ? () => fond : fond;
+  const nx = Math.ceil(L / pas), H = Math.max(...Array.from({ length: nx + 1 }, (_, i) => haut((i / nx) * L))), ny = Math.ceil(H / pas), nt = Math.ceil(recul(L) / (pas * 2)), pos: number[] = [], idx: number[] = [];
+  const f = (x: number, y: number) => {
+    const banc = Math.floor(y / 2.3 + noise2(x / 9, seed, 4) * 0.7);
+    return (noise2(x / 6.5, y / 12, seed) * 2 + noise2(x / 2.1, y / 3.2, seed + 1) * 0.75 + (hash2(banc, seed, 2) - 0.5) * 1.1 - Math.max(0, noise2(x / 3.4, y / 30, seed + 2) - 0.25) * 3) * relief;
+  };
+  for (let j = 0; j <= ny + nt; j++) for (let i = 0; i <= nx; i++) {
+    const x = (i / nx) * L, h = haut(x), y = Math.min(1, j / ny) * h, r = Math.max(0, j - ny) / nt;
+    pos.push(x + noise2(x, y, seed + 3) * 0.3, y + (r ? noise2(x / 4, r * 5, seed) * 0.5 * relief : 0), f(x, y) + (y / Math.max(1, H)) * relief + r * recul(x));
+    if (i < nx && j < ny + nt) { const a = j * (nx + 1) + i, c = a + nx + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const plat = g.toNonIndexed(); plat.computeVertexNormals();
+  return plat;
+}
+
 export function rocher(rx: number, ry: number, rz: number, seed: number, detail = 3) {
   const g = new THREE.IcosahedronGeometry(1, detail), p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {

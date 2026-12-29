@@ -26,11 +26,11 @@ export function naturalHeight(px: number, pz: number) {
 }
 
 /** Gorge d'El Ourit : axe sinueux, fond en sept gradins, versants raides. */
-export const OURIT = { z0: 470 - SUD, z1: 720 - SUD, marches: [506, 532, 558, 584, 612, 640, 668].map((m) => m - SUD), saut: 8, fond: 44 };
+export const OURIT = { z0: 470 - SUD, z1: 720 - SUD, marches: [506, 532, 558, 584, 612, 640, 668].map((m) => m - SUD), sauts: [11, 7.5, 7.5, 7.5, 7.5, 7.5, 7.5], fond: 44, bassin: { x: 227, z: 95.5, rx: 19, rz: 15, eau: 44.35 } };
 export const ouritAxis = (z: number) => 1150 - EST + Math.sin((z + SUD) / 62) * 13 + Math.sin((z + SUD) / 23) * 3;
 export function ouritFloor(z: number) {
   let h = OURIT.fond + Math.max(0, z - OURIT.z0) * 0.035;
-  for (const m of OURIT.marches) h += smoothstep(m - 4, m + 4, z) * OURIT.saut;
+  OURIT.marches.forEach((m, i) => { h += smoothstep(m - 4, m + 4, z) * OURIT.sauts[i]; });
   return h;
 }
 /** Emprise verdoyante autour des cascades. */
@@ -42,7 +42,8 @@ function gorge(x: number, z: number, h: number) {
   const half = 12 + (1 - smoothstep(500, 610, z)) * 26 + noise2(z / 17, 3, 91) * 4;
   const wall = smoothstep(half, half + 30 + noise2(x / 14, z / 14, 92) * 7, Math.abs(x - EST - ouritAxis(z - SUD)));
   const ends = smoothstep(385, 425, z) * (1 - smoothstep(720, 890, z));
-  const floor = ouritFloor(z - SUD) + noise2(x / 6, z / 6, 93) * 0.5;
+  const { bassin: q } = OURIT, creux = 1 - smoothstep(0.75, 1.12, Math.hypot((x - EST - q.x) / q.rx, (z - SUD - q.z) / q.rz));
+  const floor = lerp(ouritFloor(z - SUD) + noise2(x / 6, z / 6, 93) * 0.5, q.eau - 1.5, creux);
   return floor < h ? lerp(h, lerp(floor, h, wall), ends) : h;
 }
 

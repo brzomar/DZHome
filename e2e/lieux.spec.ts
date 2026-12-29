@@ -99,6 +99,10 @@ test('à El Ourit, les cascades se regardent de loin', async ({ page }) => {
   await start(page, 'el-ourit');
   // De la terrasse puis de la berge, on marche droit vers les chutes : la première est à z = 118.
   for (const depart of [[197, 62, 0.8], [222, 40, 0.3]] as [number, number, number][]) expect((await marche(page, depart, 0, 15)).z).toBeLessThan(73.1);
+  // Le belvédère face au bassin se rejoint par ses marches depuis la pelouse.
+  const haut = await marche(page, [220, 53, 0], 0, 6);
+  expect(haut.z).toBeGreaterThan(70);
+  expect(haut.y).toBeGreaterThan(46);
 });
 
 test('on entre dans les deux scènes intérieures et on en ressort', async ({ page }) => {

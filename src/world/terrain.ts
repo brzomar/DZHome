@@ -4,7 +4,7 @@ import { CELL, Heightmap, inOurit, naturalHeight } from './heightmap';
 import { asphaltTex, cobbleTex, groundTex, pavingTex } from './textures';
 
 const C = (h: string) => new THREE.Color(h);
-const DRY = C('#b9a263'), GREEN = C('#7f8a48'), EARTH = C('#a88760'), ROCK = C('#a08b74'), PINE = C('#56683c'), DIRT = C('#b3966c'), TOWN = C('#b8a68a'), LUSH = C('#5f7a37'), RED = C('#c08a66');
+const DRY = C('#b9a263'), GREEN = C('#7f8a48'), EARTH = C('#a88760'), ROCK = C('#a08b74'), PINE = C('#56683c'), DIRT = C('#b3966c'), TOWN = C('#b8a68a'), LUSH = C('#7d9c46'), RED = C('#c08a66');
 
 /** Couleur du sol selon l'altitude, la pente et l'humidité. */
 function groundColor(x: number, z: number, slope: number, road: number, out: THREE.Color) {
@@ -14,7 +14,7 @@ function groundColor(x: number, z: number, slope: number, road: number, out: THR
   out.lerp(PINE, smoothstep(170, 420, z) * smoothstep(-0.25, 0.2, m) * 0.75);
   out.lerp(ROCK, smoothstep(0.42, 0.8, slope + n * 0.2));
   out.lerp(DIRT, (1 - smoothstep(-1, 5, road + n * 4)) * 0.85);
-  if (inOurit(x, z)) out.lerp(slope > 0.95 + n * 0.5 ? RED : LUSH, 0.75);
+  if (inOurit(x, z)) out.lerp(slope > 1.9 + n * 0.8 ? RED : LUSH, 0.8);
   out.offsetHSL(0, 0, n * 0.035);
   return out;
 }

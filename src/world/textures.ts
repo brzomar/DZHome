@@ -174,11 +174,12 @@ export const asphaltTex = () => pair(512, 67, (c, b, s, r) => {
 });
 
 /** Grappe de feuilles sur fond transparent. */
-export function leafTex(kind: 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier' | 'oranger') {
+export function leafTex(kind: 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier' | 'oranger' | 'buisson') {
   if (kind === 'palmier') return frondTex();
   const s = 256, cv = document.createElement('canvas');
   cv.width = cv.height = s;
   const c = cv.getContext('2d')!, r = rng(kind.length * 97);
+  if (kind === 'buisson') kind = 'feuillu';
   const broad = kind === 'olive' || kind === 'feuillu' || kind === 'oranger', n = broad ? 210 : 420;
   for (let i = 0; i < n; i++) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * s * 0.43;
@@ -363,6 +364,19 @@ export function fallTex() {
   c.fillStyle = 'rgb(205 226 230 / .3)'; c.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 420; i++) { const x = r() * 512, y = r() * 512, l = 60 + r() * 260, a = r() * 0.5; for (const o of [0, -512]) { const g = c.createLinearGradient(0, y + o, 0, y + o + l); g.addColorStop(0, 'transparent'); g.addColorStop(0.5, `rgb(255 255 255 / ${a})`); g.addColorStop(1, 'transparent'); c.fillStyle = g; c.fillRect(x, y + o, 2 + r() * 7, l); } }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/** Bouillon d'écume : tache blanche aux bords effilochés. */
+export function foamTex() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const c = cv.getContext('2d')!, r = rng(127);
+  for (let i = 0; i < 90; i++) {
+    const a = r() * 6.28, d = Math.sqrt(r()) * 78, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, q = 12 + r() * 32, g = c.createRadialGradient(x, y, 0, x, y, q);
+    g.addColorStop(0, `rgb(250 253 252 / ${0.32 * (1 - d / 110)})`); g.addColorStop(1, 'rgb(250 253 252 / 0)');
+    c.fillStyle = g; c.fillRect(0, 0, 256, 256);
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 

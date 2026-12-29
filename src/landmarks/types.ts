@@ -9,7 +9,7 @@ export interface Landmark {
   /** Triangles du collisionneur, en coordonnées monde. */
   vertices: Float32Array;
   blocked: (x: number, z: number, margin: number) => boolean;
-  trees: { x: number; z: number; kind: Kind; s?: number }[];
+  trees: { x: number; z: number; kind: Kind; s?: number; y?: number }[];
   /** Point visé par la caméra d'accueil. */
   focus: THREE.Vector3;
   /** Tracés au sol pour la mini-carte, en coordonnées monde. */

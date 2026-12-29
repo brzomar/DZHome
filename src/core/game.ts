@@ -408,6 +408,7 @@ export class Game {
     this.mats.lampe.emissiveIntensity = this.dedans ? 2.2 : 0.25 + this.sky.night * 2.6;
     this.mats.chute.map!.offset.y = this.elapsed * 0.55;
     this.mats.eau.bumpMap!.offset.set(this.elapsed * 0.012, this.elapsed * 0.03);
+    this.mats.bassin.bumpMap!.offset.set(this.elapsed * 0.01, -this.elapsed * 0.02);
     if (!this.dedans) for (const l of this.landmarks.values()) l.anime?.(this.elapsed);
     if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.cam);
   }

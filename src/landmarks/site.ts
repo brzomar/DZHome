@@ -12,7 +12,8 @@ export interface SiteOptions {
   zones: Zone[];
   /** Emprises interdites aux maisons seulement (places, jardins). */
   libres?: Zone[];
-  arbres?: [number, number, Kind, number?][];
+  /** x, z, espèce, taille, puis hauteur imposée (sinon celle du terrain). */
+  arbres?: [number, number, Kind, number?, number?][];
   plan: P2[][];
   focus?: [number, number, number];
   porte?: { x: number; y: number; z: number; cap: number };
@@ -79,7 +80,7 @@ export class Site {
         const hit = (l: Zone[], m: number) => l.some(([x0, z0, x1, z1]) => v.x > x0 - m && v.x < x1 + m && v.z > z0 - m && v.z < z1 + m);
         return hit(o.zones, margin) || (!!o.libres && hit(o.libres, Math.min(margin, 0)));
       },
-      trees: (o.arbres ?? []).map(([x, z, kind, s]) => { const [wx, wz] = this.toWorld(x, z); return { x: wx, z: wz, kind, s }; }),
+      trees: (o.arbres ?? []).map(([x, z, kind, s, y]) => { const [wx, wz] = this.toWorld(x, z); return { x: wx, z: wz, kind, s, y: y === undefined ? undefined : this.ground + y }; }),
       focus: new THREE.Vector3(fx, this.ground + f[1], fz),
       plan: o.plan.map((p) => p.map(([x, z]) => this.toWorld(x, z))),
     };
