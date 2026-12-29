@@ -39,10 +39,9 @@ export const arenes: LandmarkFactory = (place, hm, mats) => {
 
   // --- Barrière blanche, refuges et gradins d'origine -------------------------------
   anneau('blanc', PISTE, 1.4, PISTE, 0, 2); anneau('blanc', PISTE + 0.16, 0, PISTE + 0.16, 1.4, 2); anneau('enduitGris', PISTE + 0.2, 1.41, PISTE - 0.04, 1.41, 2);
-  for (let i = 0; i < 32; i++) { // panneaux, croix peintes et portillons
+  for (let i = 0; i < 32; i++) { // panneaux et portillons
     const a = ((i + 0.5) / 32) * TOUR, m = at(0, 0, 0, a); if (Math.cos(a) > 0.98) continue;
     bloc('enduitGris', 0.09, 1.36, 0.04, 1.5, 0.7, PISTE - 0.02, m);
-    if (i % 4 === 1) { bloc('toileNoire', 0.07, 0.72, 0.03, 0, 0.75, PISTE - 0.02, m); bloc('toileNoire', 0.46, 0.07, 0.03, 0, 0.88, PISTE - 0.02, m); }
     if (i % 8 === 4) { bloc('toileNoire', 0.95, 1.3, 0.04, 0, 0.65, PISTE - 0.02, m); for (const k of [-1, 1]) bloc('blanc', 0.14, 1.75, 0.2, k * 0.55, 0.87, PISTE - 0.06, m); }
   }
   let haut = 1.5;
