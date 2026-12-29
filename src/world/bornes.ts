@@ -68,8 +68,14 @@ const DESSINS: Record<string, Dessin> = {
     c.fillStyle = '#26474a'; for (const k of [-1, 1]) { const x = 385 + k * 170; c.fillRect(x - 46, 378, 92, 42); c.beginPath(); c.ellipse(x, 340, 30, 42, 0, 0, 7); c.fill(); c.beginPath(); c.arc(x, 288, 32, 0, 7); c.fill(); c.fillRect(x - 24, 340, 16, 40); c.fillRect(x + 8, 340, 16, 40); }
   },
   arenes: (c) => {
-    c.fillStyle = '#b0623a'; forme(c, [[30, 220], [W - 30, 220], [W - 50, IMG], [50, IMG]]); c.fillStyle = '#8c8a82'; c.fillRect(16, 176, W - 32, 48); c.fillStyle = '#6d3b20'; for (let i = 0; i < 9; i++) if (i < 3 || i > 5) { c.beginPath(); c.arc(98 + i * 72, 300, 17, 0, 7); c.fill(); }
-    c.fillStyle = '#f3e6cc'; c.fillRect(270, 150, 228, 270); c.fillStyle = '#1b5a5c'; arc(c, 384, IMG, 48, 84); for (const x of [300, 350, 402, 452]) c.fillRect(x, 186, 20, 48);
+    // Mur de moellons, tribune de béton en surplomb et façade jaune et rose.
+    c.fillStyle = '#b88a5e'; forme(c, [[62, 170], [W - 62, 170], [W - 50, IMG], [50, IMG]]); c.fillStyle = '#6f6a61'; forme(c, [[12, 96], [W - 12, 96], [W - 62, 172], [62, 172]]); c.fillStyle = '#b3ada0'; forme(c, [[8, 62], [384, 44], [W - 8, 62], [W - 12, 100], [384, 82], [12, 100]]);
+    c.strokeStyle = '#a39d90'; c.lineWidth = 9; for (let i = 0; i < 9; i++) { const x = i / 4 - 1; c.beginPath(); c.moveTo(384 + x * 366, 94); c.lineTo(384 + x * 314, 172); c.stroke(); }
+    c.fillStyle = '#2f3133'; for (const x of [92, 150, 618, 676]) { c.beginPath(); c.arc(x, 232, 14, 0, 7); c.fill(); }
+    c.fillStyle = '#f0b84a'; c.fillRect(276, 172, 216, 60); c.fillRect(190, 222, 388, 100); c.fillStyle = '#ecd24a'; c.fillRect(190, 322, 388, 98);
+    c.fillStyle = '#b4777d'; c.fillRect(270, 166, 228, 9); c.fillRect(182, 218, 404, 10); c.fillRect(182, 316, 404, 9); for (const x of [190, 268, 334, 424, 490, 566]) c.fillRect(x, 222, 11, 198); c.fillStyle = '#d6aaa8'; c.fillRect(184, 402, 400, 18);
+    for (const x of [234, 306, 462, 534]) for (const y of [244, 342]) { c.fillStyle = '#d6aaa8'; c.fillRect(x - 19, y - 6, 38, 58); c.fillStyle = '#33363b'; c.fillRect(x - 13, y, 26, 46); }
+    c.fillStyle = '#33363b'; c.beginPath(); c.arc(384, 314, 34, Math.PI, 0); c.fill(); c.fillStyle = '#16332d'; c.fillRect(352, 328, 64, 92); c.fillStyle = '#e4dcc6'; c.fillRect(338, 182, 92, 30); c.fillStyle = '#59626d'; c.textAlign = 'center'; c.font = '800 12px "Figtree Variable", sans-serif'; c.fillText('NOUVELLES ARÈNES', 384, 201, 84); c.textAlign = 'left';
   },
   'disco-maghreb': (c) => {
     // Immeuble en pointe : pan coupé au centre, façades fuyantes de part et d'autre.

@@ -224,6 +224,24 @@ export const cobbleTex = () => pair(512, 71, (c, b, s, r) => {
   speckle(c, s, r, 12000, 0.25);
 });
 
+/** Moellons bruts noyés dans un mortier de sable. */
+export const rubbleTex = () => pair(1024, 137, (c, b, s, r) => {
+  c.fillStyle = hsl(29, 36, 55); c.fillRect(0, 0, s, s); b.fillStyle = '#555'; b.fillRect(0, 0, s, s);
+  const rang = 32;
+  for (let j = 0; j < rang; j++) for (let x = r() * 20; x < s - 6;) {
+    const w = 20 + r() * 42, h = 17 + r() * 13, y = (j + 0.5) * (s / rang) + (r() - 0.5) * 20, cote = 7, pts: [number, number][] = [];
+    for (let k = 0; k < cote; k++) { const a = (k / cote) * 6.283, q = 0.8 + r() * 0.24; pts.push([Math.cos(a) * w * 0.52 * q, Math.sin(a) * h * 0.6 * q]); }
+    const teinte = hsl(22 + r() * 11, 32 + r() * 16, 45 + r() * 15), g = 140 + r() * 100;
+    for (const ox of [0, s, -s]) for (const oy of [0, s, -s]) {
+      if (x + w / 2 + ox < -40 || x + ox > s + 40 || y + oy < -30 || y + oy > s + 30) continue;
+      for (const [q, t] of [[c, teinte], [b, `rgb(${g} ${g} ${g})`]] as const) { q.fillStyle = t; q.beginPath(); pts.forEach(([px, py]) => q.lineTo(x + w / 2 + ox + px, y + oy + py)); q.fill(); }
+    }
+    x += w + 2;
+  }
+  blotches(c, s, r, 50, (q) => hsl(q() > 0.5 ? 22 : 36, 38, q() > 0.5 ? 32 : 70, 0.2), 50, 190);
+  speckle(c, s, r, 26000, 0.3); speckle(b, s, r, 18000, 0.5, 4);
+});
+
 /** Enduit à la chaux, légèrement taché. */
 export const plasterTex = () => pair(512, 73, (c, b, s, r) => {
   c.fillStyle = '#efe9de'; c.fillRect(0, 0, s, s); b.fillStyle = '#808080'; b.fillRect(0, 0, s, s);

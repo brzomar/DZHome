@@ -83,8 +83,8 @@ test('les lieux d’Oran s’explorent à pied', async ({ page }) => {
   p = await suivre(page, [-84, 172], [[-84, 124]]);
   expect(Math.hypot(p.x + 84, p.z - 124)).toBeLessThan(1);
   const a = Math.PI / 8, s = Math.sin(a), c = Math.cos(a);
-  p = await suivre(page, [-84, 139.2], [[-84 + s * 15.1, 124 + c * 15.1], [-84 + s * 31, 124 + c * 31]]);
-  expect(p.y).toBeGreaterThan(7);
+  p = await suivre(page, [-84, 140.6], [[-84 + s * 16.5, 124 + c * 16.5], [-84 + s * 35.7, 124 + c * 35.7]]);
+  expect(p.y).toBeGreaterThan(11.5); // jusqu'en haut des gradins de béton
   await poser(page, 'place-1er-novembre');
   p = await suivre(page, [-77, -12], [[-77, -30]], 5);
   expect(p.y).toBeGreaterThan(0.4); // sur les marches de l'hôtel de ville

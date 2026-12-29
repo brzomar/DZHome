@@ -123,7 +123,7 @@ export const oran: City = {
       nom: 'Les arènes d’Oran',
       sousTitre: 'Les seules arènes d’Algérie',
       position: [-84, 124], cap: 0, rayon: 50, plateforme: 5, raccord: 5,
-      borne: { position: [-73, 169], cap: 0 },
+      borne: { position: [-81.2, 166.1], cap: 0 },
       zone: [-38, -36, 38, 58],
       resume: 'Un grand anneau de pierre, héritage de la présence espagnole, où l’on peut descendre jusqu’au sable.',
       histoire: [
