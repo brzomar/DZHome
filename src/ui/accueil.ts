@@ -1,4 +1,4 @@
-import relief from '../assets/relief.webp';
+import relief from '../assets/relief-symboles.webp';
 import type { Save } from '../core/save';
 import { CONTOUR } from '../data/algerie';
 import type { City } from '../data/types';
@@ -9,7 +9,7 @@ const el = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 /** Projection : 50 unités par degré de latitude, longitudes resserrées comme au centre du pays. */
 const L = 912, H = 907, carte = (lon: number, lat: number): [number, number] => [(lon + 8.68) * 44.15, (37.1 - lat) * 50];
 
-/** Le pays en relief, d'après les altitudes réelles (image produite par scripts/relief.mjs). */
+/** Le pays : l'Atlas en relief réel et, au sud, six symboles d'Algérie sculptés dans le sol (scripts/relief.mjs puis relief-symboles.mjs). */
 function paysage() {
   const pays = `M${CONTOUR.map(([a, b]) => carte(a, b).map((v) => v.toFixed(1)).join(' ')).join('L')}Z`;
   return `<svg viewBox="0 0 ${L} ${H}" aria-hidden="true"><path d="${pays}" fill="#d9a65a"/><image href="${relief}" width="${L}" height="${H}"/><path d="${pays}" fill="none" stroke="#fbf3df" stroke-width="7" stroke-linejoin="round"/></svg>`;
