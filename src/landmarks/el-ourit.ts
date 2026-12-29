@@ -145,6 +145,11 @@ export const elOurit: LandmarkFactory = (place, hm, mats) => {
   for (let k = 1; k <= 9; k++) b.box('dalle', 8, 1.4, 0.42, 26, 0.2 - k * 0.2 - 0.7, 3 - k * 0.4 + 0.2);
   banc(b, undefined, 16, 5, 0, 0.2); banc(b, undefined, 33, 5, 0, 0.2);
   s.pave('dalle', [-24, -38, -6, -11]);
+  // Rideau d'arbres vers la route et la ville : le site est en pleine nature.
+  for (let i = 0; i < 60; i++) {
+    const h = hash2(i, 1, 33), v = hash2(i, 2, 33), t = 0.8 + hash2(i, 3, 33) * 0.6, kind: Kind = i % 5 === 0 ? 'cypres' : i % 3 ? 'olive' : 'feuillu';
+    if (i < 18) arbres.push([-37 + h * 9, -48 + v * 56, kind, t]); else arbres.push([-34 + ((i - 18 + h) / 42) * 110, -100 + v * 30, kind, t]);
+  }
   return s.finish({
     zones: [...zones, [-15, -13, 12, 18], [11, -2, 38, 14], [vx - 72, vz - 5, vx + 72, vz + 5]], libres: [[-25, -39, -5, -11], [12, -34, 42, 64]],
     arbres: [...arbres, [-20, 16, 'feuillu', 1.1], [-19, 2, 'feuillu', 1], [16, -14, 'feuillu', 1], [-3, -18, 'feuillu', 0.9]],

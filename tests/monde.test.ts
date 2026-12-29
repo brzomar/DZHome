@@ -32,6 +32,9 @@ describe('terrain', () => {
       expect(Math.min(u - x0, x1 - u, v - z0, z1 - v), l.id).toBeGreaterThan(3);
     }
   });
+  it('laisse El Ourit et les grottes hors de la ville', () => {
+    for (const id of ['el-ourit', 'beni-add']) { const [x, z] = tlemcen.lieux.find((l) => l.id === id)!.position; for (const dz of [0, -60, -90]) expect(hm.urban(x, z + dz), id).toBe(0); }
+  });
   it('garde des routes praticables', () => {
     for (const r of hm.roads) for (let i = 4; i < r.pts.length - 4; i++) {
       const a = r.pts[i - 4], b = r.pts[i + 4];

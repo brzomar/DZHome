@@ -16,7 +16,8 @@ export const tlemcen: City = {
     { position: [366, 13], cap: -Math.PI / 2, lignes: ['Oran', 'Alger'], note: 'Bientôt disponible' },
   ],
   quartiers: [
-    { centre: [60, -45], rayon: [300, 125], etages: [1, 2], tuiles: 0.45 },
+    // S'arrête après Sidi Boumediene : El Ourit et les grottes sont hors de la ville.
+    { centre: [-45, -45], rayon: [195, 125], etages: [1, 2], tuiles: 0.45 },
   ],
   lieux: [
     {
