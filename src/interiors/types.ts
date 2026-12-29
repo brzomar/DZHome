@@ -7,6 +7,6 @@ export interface Interior {
   /** Triangles du collisionneur, en coordonnées monde. */
   vertices: Float32Array;
   /** Un seuil par porte du monument : où l'on arrive, vers où l'on regarde, d'où l'on ressort. */
-  seuils: { arrivee: THREE.Vector3; cap: number; sortie: THREE.Vector3 }[];
+  seuils: { arrivee: THREE.Vector3; cap: number; sortie: THREE.Vector3; texte?: string }[];
   air: { brume: string; pres: number; loin: number; ciel: string; sol: string; force: number; reflets: number };
 }

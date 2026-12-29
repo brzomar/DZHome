@@ -107,7 +107,7 @@ test('à El Ourit, les cascades se regardent de loin', async ({ page }) => {
 
 test('on entre dans les deux scènes intérieures et on en ressort', async ({ page }) => {
   const errors = await start(page);
-  for (const [id, entrer, longueur, rang] of [['grande-mosquee', 'Entrer dans la salle de prière', 20, 0], ['grande-mosquee', 'Entrer dans la salle de prière', 20, 1], ['grande-mosquee', 'Entrer dans la salle de prière', 20, 2], ['beni-add', 'Entrer dans la grotte', 52, 0]] as const) {
+  for (const [id, entrer, longueur, rang] of [['grande-mosquee', 'Entrer dans la salle de prière', 20, 0], ['grande-mosquee', 'Entrer dans la salle de prière', 20, 1], ['grande-mosquee', 'Entrer dans la salle de prière', 20, 3], ['beni-add', 'Entrer dans la grotte', 52, 0]] as const) {
     await poser(page, id);
     await page.evaluate(([k, i]) => { const g = __dz, o = [...g.landmarks].find(([l]: any) => l.id === k)[1].portes[i]; g.character.teleport(o.position.x + Math.sin(o.cap), o.position.y + 0.3, o.position.z + Math.cos(o.cap)); }, [id, rang] as const);
     await page.getByRole('button', { name: entrer }).waitFor();
@@ -122,7 +122,7 @@ test('on entre dans les deux scènes intérieures et on en ressort', async ({ pa
       expect(z).toBeGreaterThan(longueur);
     }
     await page.evaluate(() => { const s = __dz.dedans.salle.seuils[__dz.dedans.porte]; __dz.character.teleport(s.sortie.x, s.arrivee.y + 0.1, s.sortie.z + 1.2 * Math.cos(s.cap)); });
-    await page.getByRole('button', { name: 'Sortir' }).waitFor();
+    await page.getByRole('button', { name: /Sortir|Aller dans la cour/ }).waitFor();
     await page.keyboard.press('e');
     await expect.poll(() => page.evaluate(() => !__dz.dedans)).toBe(true);
     await expect.poll(() => page.evaluate(() => { const p = __dz.character.position; return Math.abs(p.y - __dz.hm.height(p.x, p.z)); })).toBeLessThan(1.5);
@@ -130,6 +130,26 @@ test('on entre dans les deux scènes intérieures et on en ressort', async ({ pa
     expect(await page.evaluate(([k, i]) => { const g = __dz, o = [...g.landmarks].find(([l]: any) => l.id === k)[1].portes[i], p = g.character.position; return Math.hypot(p.x - o.position.x, p.z - o.position.z); }, [id, rang] as const)).toBeLessThan(3);
     await expect.poll(() => page.evaluate(() => __dz.passage)).toBe(false);
   }
+  expect(errors).toEqual([]);
+});
+
+test('on traverse la Grande Mosquée, de la façade à la cour', async ({ page }) => {
+  const errors = await start(page, 'grande-mosquee');
+  // Porte du mur d'enceinte, puis porche.
+  const [bx, bz] = await page.evaluate(() => __dz.lieu.position);
+  expect((await marche(page, [bx - 7, bz + 37, 0.5], Math.PI, 2.5)).z).toBeLessThan(bz + 33);
+  expect((await marche(page, [bx + 12, bz + 37, 0.5], Math.PI, 3)).z).toBeGreaterThan(bz + 33.5);
+  await marche(page, [bx - 4, bz + 32, 0.5], Math.PI, 3);
+  await page.getByRole('button', { name: 'Entrer dans la salle de prière' }).waitFor();
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => !!__dz.dedans && !__dz.passage), { timeout: 20_000 }).toBe(true);
+  // Toute la nef, de la façade jusqu'à la cour.
+  await marche(page, [-4, 23, 0.2], Math.PI, 14);
+  await page.getByRole('button', { name: 'Aller dans la cour' }).waitFor();
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => !__dz.dedans && !__dz.passage), { timeout: 20_000 }).toBe(true);
+  const p = await page.evaluate(() => ({ ...__dz.character.position }));
+  expect(Math.abs(p.x - bx)).toBeLessThan(10); expect(p.z - bz).toBeLessThan(0); expect(p.z - bz).toBeGreaterThan(-20);
   expect(errors).toEqual([]);
 });
 

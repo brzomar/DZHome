@@ -100,10 +100,10 @@ export function sallePriere(mats: Materials): Interior {
   b.add('marbre', new THREE.CylinderGeometry(0.18, 0.18, 0.02, 24).rotateX(Math.PI / 2).translate(0, 2.1, 0.37), hor, false); b.add('laiton', new THREE.TorusGeometry(0.18, 0.02, 6, 24).translate(0, 2.1, 0.38), hor, false);
   for (const [l, a] of [[0.13, 0.5], [0.09, 2.2]]) b.add('fer', new THREE.BoxGeometry(0.014, l, 0.01).translate(0, l / 2, 0).rotateZ(a).translate(0, 2.1, 0.39), hor, false);
   b.add('laiton', new THREE.CylinderGeometry(0.09, 0.09, 0.02, 16).rotateX(Math.PI / 2).translate(0, 1.15, 0.31), hor, false);
-  // Portes de la façade, de part et d'autre du mihrab.
-  for (const k of [-1, 1]) porteArc(b, m, k * 8, 0, 2.5, 2.5, 0.02, { cadre: 'chaux' });
+  // Porte de la façade, à côté du mihrab (le repère du mur est retourné : x y change de signe).
+  porteArc(b, m, 4, 0, 2.3, 2.3, 0.02, { cadre: 'chaux' });
   const n0 = at(0, 0, 0);
-  for (let i = -2; i <= 2; i++) { const p = shift(horseshoe(2.2, 0, 2.3, 1.12), i * 4); b.add(i ? 'bois' : 'jour', plate(p, [], 0.01, 0.06), n0, false); b.add('creme', archBand(shift(horseshoe(2.7, 0, 2.3, 1.12), i * 4), p, 0, 0.14), n0, false); }
+  for (let i = -2; i <= 2; i++) { const p = shift(horseshoe(2.2, 0, 2.3, 1.12), i * 4); b.add('jour', plate(p, [], 0.01, 0.04), n0, false); for (const k of [-1, 1]) b.add('bois', new THREE.BoxGeometry(1.05, 2.9, 0.07).translate(k * 0.52, 1.45, 0).rotateY(k * 1.15).translate(i * 4 + k * 1.1, 0, 0.1).translate(-k * 0, 0, 0.45), n0, false); b.add('creme', archBand(shift(horseshoe(2.7, 0, 2.3, 1.12), i * 4), p, 0, 0.14), n0, false); }
 
   const { group, vertices } = b.build();
   group.position.y = Y;
@@ -114,8 +114,8 @@ export function sallePriere(mats: Materials): Interior {
   for (const k of [-1, 1]) lampe('#ffe2be', 24, k * 10, 3.1, 16, 22);
   return {
     titre: 'Salle de prière', note: 'On y entre déchaussé, en silence', group, vertices,
-    // Les deux portes de la façade, puis celle de la cour.
-    seuils: [...[8, -8].map((x) => ({ arrivee: new THREE.Vector3(x, Y + 0.05, D - 2.6), cap: Math.PI, sortie: new THREE.Vector3(x, Y, D - 0.8) })), { arrivee: new THREE.Vector3(0, Y + 0.05, 3), cap: 0, sortie: new THREE.Vector3(0, Y, 0.8) }],
+    // La porte de la façade, puis les cinq qui donnent sur la cour.
+    seuils: [{ arrivee: new THREE.Vector3(-4, Y + 0.05, D - 2.6), cap: Math.PI, sortie: new THREE.Vector3(-4, Y, D - 0.8), texte: 'Sortir sur la place' }, ...[-2, -1, 0, 1, 2].map((i) => ({ arrivee: new THREE.Vector3(i * 4, Y + 0.05, 3), cap: 0, sortie: new THREE.Vector3(i * 4, Y, 0.8), texte: 'Aller dans la cour' }))],
     air: { brume: '#3a3432', pres: 12, loin: 75, ciel: '#f3f1ee', sol: '#7d4a44', force: 0.42, reflets: 0.16 },
   };
 }

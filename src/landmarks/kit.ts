@@ -35,6 +35,7 @@ export function createMaterials() { // teintes relevées sur des photos du site
     roche: std({ ...rockTex(), bumpScale: 9 }),
     travertin: std({ ...rockTex(), bumpScale: 9, color: '#d9ab7c' }),
     fer: std({ color: '#3b4243', roughness: 0.6, metalness: 0.55 }),
+    fonte: std({ color: '#1d4a3b', roughness: 0.5, metalness: 0.2 }),
     laiton: std({ color: '#c99a48', roughness: 0.35, metalness: 0.75 }),
     jaune: std({ color: '#e3ad2b', roughness: 0.4 }),
     rouge: std({ color: '#a8412d', roughness: 0.6 }),

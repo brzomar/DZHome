@@ -389,8 +389,10 @@ export class Game {
   /** Rang de la porte de scène intérieure devant laquelle se tient le personnage, ou -1. */
   private surSeuil() {
     const p = this.character.position;
-    if (this.dedans) return this.dedans.salle.seuils.findIndex((s) => p.distanceTo(s.sortie) < 2.6);
-    return this.lieu && this.lieu.id in this.interieurs ? this.landmarks.get(this.lieu)!.portes.findIndex((o) => p.distanceTo(o.position) < 3.4) : -1;
+    const points = this.dedans ? this.dedans.salle.seuils.map((s) => s.sortie) : this.lieu && this.lieu.id in this.interieurs ? this.landmarks.get(this.lieu)!.portes.map((o) => o.position) : [];
+    let rang = -1, d = this.dedans ? 2.6 : 3.4;
+    points.forEach((q, i) => { const e = p.distanceTo(q); if (e < d) { d = e; rang = i; } });
+    return rang;
   }
 
   private async fondu(change: () => void) {
@@ -522,7 +524,7 @@ export class Game {
     if (this.driving && this.car) { if (Math.abs(this.car.speed) < 4) list.push({ a: 'voiture', touche: 'F', texte: 'Descendre' }); }
     else {
       if (this.passage) { /* rien pendant le fondu */ }
-      else if (this.surSeuil() >= 0) list.push({ a: 'interagir', touche: 'E', texte: this.dedans ? 'Sortir' : this.interieurs[this.lieu!.id].invite });
+      else if (this.surSeuil() >= 0) list.push({ a: 'interagir', touche: 'E', texte: this.dedans ? this.dedans.salle.seuils[this.surSeuil()].texte ?? 'Sortir' : this.interieurs[this.lieu!.id].invite });
       else if (this.affiche) list.push({ a: 'interagir', touche: 'E', texte: 'Lire l’affiche' });
       else if (this.character.butee < 1.5) list.push({ a: 'carte', touche: 'M', texte: 'Aller dans un autre lieu' });
       if (this.car && !this.dedans && p.distanceTo(this.car.position) < 4.2) list.push({ a: 'voiture', touche: 'F', texte: 'Monter en voiture' });

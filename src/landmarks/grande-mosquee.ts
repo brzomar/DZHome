@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { arcade, archBand, at, banc, fontaine, gable, hip, horseshoe, lampadaire, minaretCarre, plate, porteArc, rect } from './kit';
+import { arcade, archBand, at, banc, fontaine, gable, hip, horseshoe, lampadaire, minaretCarre, plate, porteArc, shift, type P2 } from './kit';
 import { Site } from './site';
 import type { LandmarkFactory } from './types';
 
@@ -22,39 +22,51 @@ export const grandeMosquee: LandmarkFactory = (place, hm, mats) => {
     b.add('tuile', new THREE.BoxGeometry(x1 - x0, 0.1, 0.62).rotateX(0.5).translate((x0 + x1) / 2, 3.08, 0.26), m, false);
   };
   const N = at(0, 0, -28, Math.PI), S = at(0, 0, 28), Ea = at(E, 0, 0, Math.PI / 2), We = at(-E, 0, 0, -Math.PI / 2);
-  socle(-E, 5.7, N); socle(9.9, E, N); for (const k of [-1, 1]) { const t = (a: number, c: number) => socle(Math.min(k * a, k * c), Math.max(k * a, k * c), S); t(2.6, 5.6); t(10.4, E); }
+  socle(-E, 5.7, N); socle(9.9, E, N);
   socle(-28, 8.2, Ea); socle(12.4, 28, Ea); socle(-28, -12.4, We); socle(-8.2, 28, We);
-  // Portails de la façade sud, de part et d'autre du mihrab : ils ouvrent sur la salle de prière.
-  const portail = (x: number) => {
-    const m = at(x, 0, 28), o = horseshoe(2.7, 0, 2.7, 1.12), o1 = horseshoe(3.3, 0, 2.75, 1.12);
-    b.add('chaux', plate(rect(-2.4, -1.2, 2.4, 5.9), [horseshoe(2.7, -0.01, 2.7, 1.12)], 0.02, 1.3), m);
-    b.add('stuc', plate(rect(-1.95, 0, 1.95, 5.25), [o1], 1.3, 1.36), m, false);
-    b.add('creme', archBand(o1, o, 1.3, 1.44), m, false);
-    b.add('zellige', plate(rect(-1.95, 5.3, 1.95, 5.7), [], 1.3, 1.37), m, false);
-    hip(b, m, -2.4, 2.4, 0.05, 1.35, 6, 0.9, 'vernis', 0.45);
-    b.add('bois', plate(o, [], 0.03, 0.2), m, false); b.solide(new THREE.BoxGeometry(3.2, 5, 0.3).translate(0, 2.5, 0.1), m);
-    b.add('fer', new THREE.BoxGeometry(0.05, 4.2, 0.03).translate(0, 2.1, 0.21), m, false);
-    for (const k of [-1, 1]) {
-      b.add('laiton', new THREE.TorusGeometry(0.13, 0.025, 6, 18).translate(k * 0.3, 1.5, 0.24), m, false);
-      b.add('fer', new THREE.BoxGeometry(0.05, 0.05, 0.4).translate(k * 2.15, 3.6, 1.5), m, false);
-      b.add('lampe', new THREE.CylinderGeometry(0.11, 0.08, 0.34, 6).translate(k * 2.15, 3.36, 1.68), m, false);
-    }
-    b.add('marbre', new THREE.BoxGeometry(3.4, 0.14, 1.9).translate(0, 0.07, 1.1), m);
-  };
+  // --- Façade principale, au sud, d'après photo : mur blanc nu, pignons au-dessus de l'acrotère ---
+  b.add('chaux', new THREE.BoxGeometry(2 * E, 0.75, 0.5).translate(0, H + 0.33, -0.2), S, false);
+  b.add('chaux', new THREE.BoxGeometry(2 * E, 0.16, 0.5).translate(0, H + 0.02, 0.12), S, false);
+  b.add('tuile', new THREE.BoxGeometry(2 * E, 0.07, 0.5).rotateX(0.45).translate(0, H + 0.18, 0.2), S, false);
+  b.add('chaux', new THREE.BoxGeometry(4.6, 8.6, 1).translate(23.7, 2.8, 0.45), S);
+  // Pilastres fins sous consoles, et meurtrières.
+  for (const x of [-12.5, -7.6, -0.4, 6.4, 13.2, 20]) { b.add('chaux', new THREE.BoxGeometry(0.24, 5.4, 0.14).translate(x, 2.7, 0.07), S, false); for (let k = 0; k < 3; k++) b.add('chaux', new THREE.BoxGeometry(0.34 + k * 0.2, 0.2, 0.2 + k * 0.12).translate(x, 5.4 + k * 0.2, 0.1 + k * 0.06), S, false); }
+  for (const x of [-15.2, 3, 9.8, 16.6]) b.add('fer', new THREE.BoxGeometry(0.16, 1.05, 0.04).translate(x, 4, 0.02), S, false);
+  // Porche sous auvent de tuiles vertes : il ouvre sur la salle de prière.
+  const PX = -4, P = at(PX, 0, 28);
+  for (const k of [-1, 1]) b.add('chaux', new THREE.BoxGeometry(0.35, 5.6, 2.1).translate(k * 2.05, 1.8, 1.05), P);
+  b.add('chaux', new THREE.BoxGeometry(4.45, 0.5, 0.35).translate(0, 4.35, 1.92), P);
+  b.add('bois', new THREE.BoxGeometry(3.8, 0.12, 1.9).translate(0, 4.5, 0.95), P, false);
+  hip(b, P, -2.25, 2.25, 0.05, 2.15, 4.75, 0.85, 'vernis', 0.45);
+  porteArc(b, P, 0, 0, 2.3, 2.3, 0.02, { cadre: 'chaux', h: 4.2 });
+  b.add('fer', new THREE.BoxGeometry(0.04, 3.4, 0.03).translate(0, 1.7, 0.09), P, false);
+  for (const k of [-1, 1]) b.add('laiton', new THREE.TorusGeometry(0.12, 0.022, 6, 18).translate(k * 0.26, 1.4, 0.12), P, false);
+  b.add('lampe', new THREE.CylinderGeometry(0.11, 0.08, 0.32, 6).translate(0, 4.05, 1.1), P, false);
+  // Mur d'enceinte bas, percé d'une porte en arc et coiffé de tuiles vertes.
+  const MZ = 33.6, GX = -7, haut = 3, porte = horseshoe(2, -1.2, 1.4, 1.08), mur = at(0, 0, MZ);
+  b.add('chaux', plate([[-18, -1.2], ...porte.map(([x, y]): P2 => [x + GX, y]), [E, -1.2], [E, haut], [-18, haut]], [], -0.2, 0.2), mur);
+  b.add('chaux', archBand(horseshoe(2.16, 0, 1.4, 1.08), horseshoe(2, 0, 1.4, 1.08), 0.2, 0.25), at(GX, 0, MZ), false);
+  b.box('chaux', 0.4, haut + 1.2, MZ - 28, E - 0.2, haut / 2 - 0.6, (MZ + 28) / 2);
+  gable(b, undefined, -18, E, MZ - 0.25, MZ + 0.25, haut, 0.34, 'x', 'vernis'); gable(b, undefined, E - 0.45, E + 0.05, 28.9, MZ, haut, 0.34, 'z', 'vernis');
+  // Bâtiment d'angle : dépendance basse, puis étage à toit vert en pavillon.
+  b.box('chaux', 8, 5.7, MZ + 0.2 - 28, -22, 1.65, (MZ + 28.2) / 2); hip(b, undefined, -26, -18, 28, MZ + 0.2, 4.55, 0.9, 'vernis', 0.35);
+  b.box('chaux', 7.4, 4.6, 7.6, -22.1, H + 2.1, 24); hip(b, undefined, -25.8, -18.4, 20.2, 27.8, H + 4.4, 2.1, 'vernis', 0.45);
+  b.add('vernis', new THREE.BoxGeometry(7.8, 0.09, 0.6).rotateX(0.5).translate(-22.1, H + 2.5, 0), S, false);
+  for (const x of [-23.4, -21]) b.add('fer', new THREE.BoxGeometry(1, 0.62, 0.04).translate(x, H + 3.4, -0.18), S, false);
+  b.add('fer', new THREE.BoxGeometry(1.1, 1.3, 0.04).translate(-22.6, H + 1.2, -0.18), S, false);
+  for (const x of [-24.3, -20]) { b.add('creme', archBand(shift(horseshoe(1.5, 0.75, 2, 1.1), x), shift(horseshoe(1.2, 0.75, 2, 1.1), x), 0.2, 0.28), mur, false); b.add('fer', plate(shift(horseshoe(1.2, 0.75, 2, 1.1), x), [], 0.2, 0.23), mur, false); }
   // Portes sur rue et arcs des passages.
   const arc = (m: THREE.Matrix4) => arcade(b, m, 'creme', -2.1, 2.1, 1, { y0: 0, spring: 2.5, top: 5.6, z: 0.2, t: 0.7, pile: 1.3 });
   arc(at(-7.8, 0, -28, Math.PI)); arc(at(E, 0, -10.3, Math.PI / 2)); arc(at(-E, 0, -10.3, -Math.PI / 2));
-  for (const k of [-1, 1]) portail(k * 8);
-  for (const [m, x] of [[Ea, -14], [We, 14], [S, -18], [S, 18]] as const) porteArc(b, m, x, 0, 1.8, 2, 0.36, { cadre: 'creme' });
-  // Mihrab en saillie sur la rue.
-  b.add('chaux', new THREE.CylinderGeometry(1.9, 1.9, 5, 8).translate(0, 2.5, 28.4)); hip(b, undefined, -1.6, 1.6, 27, 29.8, 5, 1, 'tuile', 0.3);
+  for (const [m, x] of [[Ea, -14], [We, 14]] as const) porteArc(b, m, x, 0, 1.8, 2, 0.36, { cadre: 'creme' });
   // Petites fenêtres hautes.
-  for (const m of [Ea, We, S]) for (let i = -5; i <= 5; i++) if (Math.abs(i) > 0) b.add('fer', new THREE.BoxGeometry(0.5, 0.8, 0.05).translate(i * 4.4, 4.7, 0.02), m, false);
+  for (const m of [Ea, We]) for (let i = -5; i <= 5; i++) if (Math.abs(i) > 0) b.add('fer', new THREE.BoxGeometry(0.5, 0.8, 0.05).translate(i * 4.4, 4.7, 0.02), m, false);
 
   // Treize nefs sous treize toits parallèles, galeries comprises.
   for (let i = 0; i < 13; i++) { const x = (i - 6.5) * 4; if (i !== 6) gable(b, undefined, x, x + 4, 0.2, 27.8, H, 1.5, 'z'); }
   for (const [z0, z1] of [[0.2, 4], [11.4, 19.6]]) gable(b, undefined, -2, 2, z0, z1, H, 1.5, 'z');
-  for (const z of [7.7, 23.7]) { b.box('chaux', 7, 3.1, 7, 0, H + 1.5, z); hip(b, undefined, -3.5, 3.5, z - 3.5, z + 3.5, H + 3.1, 2); b.add('laiton', new THREE.SphereGeometry(0.22, 12, 8).translate(0, H + 5.3, z), undefined, false); }
+  // La coupole du mihrab reste basse : depuis la place, seuls les pignons dépassent.
+  for (const [z, h, f] of [[7.7, 3.1, 2], [23.7, 1, 1]]) { b.box('chaux', 7, h, 7, 0, H + h / 2 - 0.05, z); hip(b, undefined, -3.5, 3.5, z - 3.5, z + 3.5, H + h, f); if (h > 2) b.add('laiton', new THREE.SphereGeometry(0.22, 12, 8).translate(0, H + 5.3, z), undefined, false); }
   for (const k of [-1, 1]) for (let i = 0; i < 4; i++) { const x = k < 0 ? -E + i * 4 : 10 + i * 4; gable(b, undefined, x, x + 4, -20, 0, H, 1.5, 'z'); }
   gable(b, undefined, -E, 1.6, -28, -20, H, 1.8, 'x'); gable(b, undefined, 8.5, E, -28, -20, H, 1.8, 'x');
 
@@ -76,20 +88,33 @@ export const grandeMosquee: LandmarkFactory = (place, hm, mats) => {
 
   for (const z of [[-26.4, -12, -10, -8.6], [10, -12, 26.4, -8.6], [-9.5, -28.4, -6.1, -20]] as const) s.pave('dalle', [...z], 0.1);
   // Petite place au sud, ouverte sur la promenade.
-  s.pave('dalle', [-44, 29, 44, 68]); s.pave('dalle', [-44, -34, -26.2, 29]); s.pave('dalle', [26.2, -34, 44, 29]); s.pave('dalle', [-26.2, -40, 26.2, -28]);
-  for (const k of [-1, 1]) s.parterre(k < 0 ? [-42, 35, -14, 60] : [14, 35, 42, 60]);
+  s.pave('dalle', [-44, 28, 44, 68]); s.pave('dalle', [-44, -34, -26.2, 29]); s.pave('dalle', [26.2, -34, 44, 29]); s.pave('dalle', [-26.2, -40, 26.2, -28]);
+  for (const k of [-1, 1]) s.parterre(k < 0 ? [-42, 41, -14, 60] : [14, 41, 42, 60]);
   const y = (x: number, z: number) => s.sol(x, z) + 0.05;
   const arbres: [number, number, 'palmier' | 'feuillu' | 'oranger', number?][] = [];
   for (const k of [-1, 1]) {
-    for (let i = 0; i < 3; i++) arbres.push([k * 17, 38 + i * 9.5, 'palmier', 0.95 + (i % 3) * 0.12]);
-    for (const x of [26, 37]) for (const z of [41, 54]) arbres.push([k * x, z, 'feuillu', 0.85]);
-    for (const z of [38, 60]) lampadaire(b, undefined, k * 12.5, z, y(k * 12.5, z));
+    for (const z of [47, 56]) arbres.push([k * 18, z, 'palmier', 1]);
+    for (const x of [26, 37]) for (const z of [45, 55]) arbres.push([k * x, z, 'feuillu', 0.85]);
+    lampadaire(b, undefined, k * 12.5, 60, y(k * 12.5, 60));
     banc(b, undefined, k * 8, 48, 1.57, y(k * 8, 48));
   }
+  // Trottoir : palmiers et candélabres de fonte verte à trois lanternes ; orangers derrière le mur.
+  for (const [x, t] of [[-28.5, 1.05], [-13, 1.2], [7.6, 1.3], [28.5, 1.15]]) arbres.push([x, 37, 'palmier', t]);
+  for (const [x, t] of [[3, 1.6], [6, 1.45], [17, 1.7]]) arbres.push([x, 31, 'oranger', t]);
+  for (const x of [-20.5, -2.6, 18]) {
+    const m = at(x, y(x, 36.2), 36.2), g = (q: THREE.BufferGeometry, dx: number, h: number, solide = false) => b.add('fonte', q.translate(dx, h, 0), m, solide);
+    g(new THREE.CylinderGeometry(0.16, 0.24, 0.7, 8), 0, 0.35); g(new THREE.CylinderGeometry(0.06, 0.1, 4, 8), 0, 2.4, true); g(new THREE.SphereGeometry(0.13, 10, 8), 0, 3.5);
+    for (const [dx, h] of [[-0.72, 4.1], [0, 4.65], [0.72, 4.1]]) {
+      if (dx) g(new THREE.TorusGeometry(0.36, 0.035, 6, 14, Math.PI).rotateZ(Math.PI), dx / 2, h - 0.12);
+      g(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), dx, h - 0.1); g(new THREE.ConeGeometry(0.24, 0.2, 6), dx, h + 0.6); g(new THREE.CylinderGeometry(0.15, 0.1, 0.06, 6), dx, h + 0.06);
+      b.add('lampe', new THREE.CylinderGeometry(0.2, 0.12, 0.42, 6).translate(dx, h + 0.3, 0), m, false);
+    }
+  }
   return s.finish({
-    zones: [[-E - 1, -29, E + 1, 30.5]], libres: [[-45, -41, 45, 30], [-45, 28, 45, 69]],
+    zones: [[-E - 1, -29, E + 1, 34.5]], libres: [[-45, -41, 45, 30], [-45, 28, 45, 69]],
     arbres, focus: [0, 12, 0],
     plan: [[[-E, -28], [E, -28], [E, 28], [-E, 28]], [[-10, -20], [10, -20], [10, 0], [-10, 0]], [[1.8, -27.2], [8.2, -27.2], [8.2, -20.8], [1.8, -20.8]]],
-    portes: [{ x: 8, y: 0.15, z: 29.6, cap: 0 }, { x: -8, y: 0.15, z: 29.6, cap: 0 }, { x: 0, y: 0.1, z: -0.4, cap: Math.PI }],
+    // La façade, puis les cinq portes de la cour.
+    portes: [{ x: PX, y: 0.1, z: 28.9, cap: 0 }, ...[-2, -1, 0, 1, 2].map((i) => ({ x: i * 3.9, y: 0.1, z: -0.4, cap: Math.PI }))],
   });
 };
