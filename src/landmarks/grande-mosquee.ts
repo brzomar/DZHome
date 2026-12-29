@@ -62,7 +62,6 @@ export const grandeMosquee: LandmarkFactory = (place, hm, mats) => {
   s.pave('dalle', [-44, 29, 44, 68]); s.pave('dalle', [-44, -34, -26.2, 29]); s.pave('dalle', [26.2, -34, 44, 29]); s.pave('dalle', [-26.2, -40, 26.2, -28]);
   for (const k of [-1, 1]) s.parterre(k < 0 ? [-42, 35, -14, 60] : [14, 35, 42, 60]);
   const y = (x: number, z: number) => s.sol(x, z) + 0.05;
-  fontaine(b, undefined, 0, 48, 3.4, y(0, 48));
   const arbres: [number, number, 'palmier' | 'feuillu' | 'oranger', number?][] = [];
   for (const k of [-1, 1]) {
     for (let i = 0; i < 3; i++) arbres.push([k * 17, 38 + i * 9.5, 'palmier', 0.95 + (i % 3) * 0.12]);
@@ -71,7 +70,7 @@ export const grandeMosquee: LandmarkFactory = (place, hm, mats) => {
     banc(b, undefined, k * 8, 48, 1.57, y(k * 8, 48));
   }
   return s.finish({
-    zones: [[-E - 1, -29, E + 1, 30.5], [-4, 44, 4, 52]], libres: [[-45, -41, 45, 30], [-45, 28, 45, 69]],
+    zones: [[-E - 1, -29, E + 1, 30.5]], libres: [[-45, -41, 45, 30], [-45, 28, 45, 69]],
     arbres, focus: [0, 12, 0],
     plan: [[[-E, -28], [E, -28], [E, 28], [-E, 28]], [[-10, -20], [10, -20], [10, 0], [-10, 0]], [[1.8, -27.2], [8.2, -27.2], [8.2, -20.8], [1.8, -20.8]]],
     porte: { x: 0, y: 0.1, z: -0.4, cap: Math.PI },

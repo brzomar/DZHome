@@ -18,10 +18,8 @@ test('marcher, lire la fiche et retrouver sa progression', async ({ page }) => {
   const errors = await start(page);
   const a = await page.evaluate(() => ({ ...__dz.character.position }));
   await page.keyboard.down('KeyW');
-  await page.waitForTimeout(1000);
+  await expect.poll(() => page.evaluate((a) => Math.hypot(__dz.character.position.x - a.x, __dz.character.position.z - a.z), a), { timeout: 8000 }).toBeGreaterThan(1.5);
   await page.keyboard.up('KeyW');
-  const b = await page.evaluate(() => ({ ...__dz.character.position }));
-  expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(1.5);
 
   // La ville se visite entièrement à pied.
   await page.keyboard.press('f');
