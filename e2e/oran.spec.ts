@@ -72,9 +72,10 @@ test('les lieux d’Oran s’explorent à pied', async ({ page }) => {
   // De la chapelle au fort par le sentier, jusque dans la cour.
   let p = await suivre(page, [-203, 8], [[-192, 24], [-198, 42], [-216, 48], [-229, 54], [-232, 66], [-232, 75]]);
   expect(Math.hypot(p.x + 232, p.z - 75)).toBeLessThan(1);
-  // Le cloître, puis le passage sous la tour.
-  p = await suivre(page, [-222, -8], [[-219.5, -30], [-215, -37], [-215, -44]]);
-  expect(p.z).toBeLessThan(-43);
+  // Le cloître, l'escalier sous la grande arcade, puis le passage sous la tour.
+  p = await suivre(page, [-222, -8], [[-219.5, -26], [-215, -31], [-215, -46]]);
+  expect(p.z).toBeLessThan(-45);
+  expect(p.y).toBeGreaterThan(4.5);
   await poser(page, 'front-de-mer');
   p = await suivre(page, [90, -88], [[90, -120]], 6);
   expect(p.z).toBeGreaterThan(-97); // la balustrade protège du vide

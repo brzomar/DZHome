@@ -36,7 +36,7 @@ export const oran: City = {
       sousTitre: 'Le fort et la chapelle au-dessus de la baie',
       position: [-215, -20], cap: 0, rayon: 60, plateforme: 52, raccord: 20, plat: 44, belvedere: -56, repere: true,
       borne: { position: [-209, 3], cap: 0 },
-      zone: [-46, -29, 44, 118],
+      zone: [-46, -35.2, 44, 118],
       resume: 'Un fort espagnol, une chapelle née d’une épidémie, et la plus belle vue sur Oran et son port.',
       histoire: [
         'Le fort a été bâti par les Espagnols entre 1577 et 1604, à près de 400 mètres d’altitude, sur le pic d’Aïdour. De là-haut, on surveille à la fois la ville et la rade de Mers el-Kébir.',
@@ -53,7 +53,7 @@ export const oran: City = {
         { valeur: '≈ 400 m', libelle: 'd’altitude pour le fort' },
         { valeur: '1 178 kg', libelle: 'pour la cloche de la tour' },
       ],
-      observer: 'Traversez le cloître jusqu’au pied de la tour, puis retournez-vous : le fort apparaît au-dessus de vous. Le sentier y monte.',
+      observer: 'Au fond du cloître, montez l’escalier sous la grande arcade : du pied de la tour, la baie et le port s’ouvrent devant vous. Retournez-vous ensuite vers le fort, un sentier y grimpe.',
       pratique: 'On y va en voiture ou en taxi depuis le centre. Le sanctuaire est un lieu de recueillement : vérifiez les horaires et habillez-vous avec respect.',
       sources: [
         { titre: 'Wikipédia, « Sanctuaire de Santa Cruz »', url: 'https://fr.wikipedia.org/wiki/Sanctuaire_de_Santa_Cruz' },

@@ -225,13 +225,13 @@ export const cobbleTex = () => pair(512, 71, (c, b, s, r) => {
 });
 
 /** Moellons bruts noyés dans un mortier de sable. */
-export const rubbleTex = () => pair(1024, 137, (c, b, s, r) => {
-  c.fillStyle = hsl(29, 36, 55); c.fillRect(0, 0, s, s); b.fillStyle = '#555'; b.fillRect(0, 0, s, s);
+export const rubbleTex = (bleu = false) => pair(1024, 137, (c, b, s, r) => {
+  c.fillStyle = bleu ? hsl(38, 14, 66) : hsl(29, 36, 55); c.fillRect(0, 0, s, s); b.fillStyle = '#555'; b.fillRect(0, 0, s, s);
   const rang = 32;
   for (let j = 0; j < rang; j++) for (let x = r() * 20; x < s - 6;) {
     const w = 20 + r() * 42, h = 17 + r() * 13, y = (j + 0.5) * (s / rang) + (r() - 0.5) * 20, cote = 7, pts: [number, number][] = [];
     for (let k = 0; k < cote; k++) { const a = (k / cote) * 6.283, q = 0.8 + r() * 0.24; pts.push([Math.cos(a) * w * 0.52 * q, Math.sin(a) * h * 0.6 * q]); }
-    const teinte = hsl(22 + r() * 11, 32 + r() * 16, 45 + r() * 15), g = 140 + r() * 100;
+    const teinte = bleu ? hsl(205 + r() * 14, 9 + r() * 10, 52 + r() * 16) : hsl(22 + r() * 11, 32 + r() * 16, 45 + r() * 15), g = 140 + r() * 100;
     for (const ox of [0, s, -s]) for (const oy of [0, s, -s]) {
       if (x + w / 2 + ox < -40 || x + ox > s + 40 || y + oy < -30 || y + oy > s + 30) continue;
       for (const [q, t] of [[c, teinte], [b, `rgb(${g} ${g} ${g})`]] as const) { q.fillStyle = t; q.beginPath(); pts.forEach(([px, py]) => q.lineTo(x + w / 2 + ox + px, y + oy + py)); q.fill(); }

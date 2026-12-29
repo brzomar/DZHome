@@ -1,6 +1,20 @@
 import * as THREE from 'three';
 import { arcade, type Builder, type MatKey } from '../kit';
 
+export const TOUR = Math.PI * 2, v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+/** Volume souple passant par des sections elliptiques : x, y, z, demi-largeur, demi-épaisseur. */
+export function fuseau(sec: [number, number, number, number, number][], n = 14, pas = 3) {
+  const c = new THREE.CatmullRomCurve3(sec.map(([x, y, z]) => v3(x, y, z))), k = (sec.length - 1) * pas, pos: number[] = [], idx: number[] = [], cote = v3(1, 0, 0);
+  for (let i = 0; i <= k; i++) {
+    const t = i / k, u = Math.min(sec.length - 2, Math.floor(t * (sec.length - 1))), f = t * (sec.length - 1) - u, g = f * f * (3 - 2 * f), p = c.getPoint(t), d = c.getTangent(t);
+    const rx = sec[u][3] + (sec[u + 1][3] - sec[u][3]) * g, rz = sec[u][4] + (sec[u + 1][4] - sec[u][4]) * g, x = cote.clone().addScaledVector(d, -cote.dot(d)).normalize(), z = x.clone().cross(d);
+    for (let j = 0; j <= n; j++) { const a = (j / n) * TOUR, q = p.clone().addScaledVector(x, Math.cos(a) * rx).addScaledVector(z, Math.sin(a) * rz); pos.push(q.x, q.y, q.z); if (i < k && j < n) { const o = i * (n + 1) + j; idx.push(o, o + n + 1, o + 1, o + 1, o + n + 1, o + n + 2); } }
+  }
+  for (const [i, s] of [[0, 1], [k, -1]]) { const p = c.getPoint(i / k), m = pos.length / 3, o = i * (n + 1); pos.push(p.x, p.y, p.z); for (let j = 0; j < n; j++) idx.push(...(s > 0 ? [m, o + j, o + j + 1] : [m, o + j + 1, o + j])); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+export const boule = (rx: number, ry: number, rz: number, x: number, y: number, z: number, rot = 0, n = 10) => new THREE.SphereGeometry(1, n, Math.round(n * 0.7)).scale(rx, ry, rz).rotateX(rot).translate(x, y, z);
+
 /** Image peinte (enseigne, mosaïque, drapeau) posée sur un plan de w × h mètres. */
 export function peinture(s: { extra: THREE.Group }, m: THREE.Matrix4, w: number, h: number, dessin: (c: CanvasRenderingContext2D, W: number, H: number) => void, o: { px?: number; lumiere?: number; decoupe?: boolean } = {}) {
   const cv = document.createElement('canvas'), k = o.px ?? 128;
