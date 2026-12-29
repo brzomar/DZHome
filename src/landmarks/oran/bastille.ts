@@ -5,7 +5,6 @@ import { at, type MatKey, type P2 } from '../kit';
 import { Site } from '../site';
 import type { LandmarkFactory } from '../types';
 import { facade, peinture } from './outils';
-import { passants, type Passant } from './passants';
 
 type Forme = 'boule' | 'grain' | 'poire' | 'banane' | 'long' | 'carotte' | 'feuille' | 'oignon' | 'poisson';
 /** Demi-largeur de la rue, de façade à façade. */
@@ -193,16 +192,6 @@ export const bastille: LandmarkFactory = (place, hm, mats) => {
   const parasol = (x: number, z: number, t: MatKey[], y = 2.55) => { for (let i = 0; i < 8; i++) b.add(t[i % t.length], new THREE.ConeGeometry(1.45, 0.5, 2, 1, true, (i * Math.PI) / 4, Math.PI / 4).translate(x, y, z), undefined, false); barre('blanc', [x, 0.8, z], [x, y + 0.3, z], 0.022); };
   tente(etals[2].x - 2.6, 'toileNoire', 4.3, 2.65, 3.7); tente(etals[6].x - 0.4, 'toileRouge', 3.6, 2.6, 3.35); tente(etals[11].x - 1, 'toileNoire', 4, 2.65, 3.55); tente(etals[17].x + 1.4, 'toileBleue', 3.8, 2.6, 3.4);
   parasol(etals[4].x, 0.3, ['toileRouge', 'toileBlanche', 'toileBleue', 'toileBlanche']); parasol(etals[8].x, -0.3, ['toileBleue'], 2.65); parasol(etals[13].x, 0.2, ['toileRouge', 'toileJaune']); parasol(etals[16].x, 0, ['toileVerte', 'toileBlanche']);
-
-  // --- Clients et marchands -----------------------------------------------------
-  const H = ['#5f7f9f', '#3d3148', '#2f4f8f', '#7a2f2c', '#d9d4c8', '#4c5a44', '#b5803a'], B = ['#33445c', '#2c2f36', '#6b5d4c'], F = ['#1f1d22', '#3a2c3f', '#5d4a3a', '#27433f'], C = ['#dcd3c4', '#c9a0ae', '#8fa6b8', '#efe9dd'], gens: Passant[] = [];
-  etals.forEach(({ x }, i) => {
-    const k = i % 2 ? 1 : -1, femme = i % 3 === 1;
-    if (i % 5 !== 0) gens.push({ x: x + 0.4, z: k * 1.48, cap: k > 0 ? Math.PI : 0, femme, haut: H[i % 7], bas: femme ? F[i % 4] : B[i % 3], tete: femme ? C[i % 4] : i % 4 === 2 ? '#e8e2d5' : undefined, geste: 'choisir', taille: 0.98 + (i % 4) * 0.025 });
-    if (i % 4 === 2) gens.push({ x: x - 0.7, z: k * 1.5, cap: (k > 0 ? Math.PI : 0) + 0.5, femme: !femme, haut: H[(i + 3) % 7], bas: femme ? B[1] : F[(i + 1) % 4], tete: femme ? undefined : C[(i + 2) % 4], geste: 'porter' });
-    if (i % 6 === 3) gens.push({ x: x + 1, z: -k * 3.6, cap: -k * Math.PI / 2 - 0.4, haut: H[(i + 5) % 7], bas: B[i % 3], geste: 'croiser', tete: i % 4 === 1 ? '#2f3a44' : undefined });
-  });
-  s.extra.add(passants(gens)); for (const p of gens) b.solide(new THREE.CylinderGeometry(0.2, 0.2, 1.8, 8).translate(p.x, 0.9, p.z));
 
   const mur = new THREE.Mesh(mergeGeometries(bandeaux), new THREE.MeshStandardMaterial({ map: planche, roughness: 0.7, emissive: '#fff', emissiveMap: planche, emissiveIntensity: 0.12 })); mur.receiveShadow = true; s.extra.add(mur, fleurs);
   // Plaque de rue, à l'angle.
