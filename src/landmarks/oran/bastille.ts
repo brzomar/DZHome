@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { noise2, rng } from '../../core/math';
-import { at, type MatKey, type P2 } from '../kit';
+import { at, Builder, type MatKey, type P2 } from '../kit';
 import { Site } from '../site';
 import type { LandmarkFactory } from '../types';
 import { facade, peinture } from './outils';
@@ -24,7 +24,7 @@ class Vrac {
     this.lots.get(k)!.push({ m, c: new THREE.Color(teintes[Math.floor(r() * teintes.length)]).multiplyScalar(0.86 + r() * 0.26) });
   }
   /** Ajoute les maillages au groupe ; rend les tronçons, avec leur centre le long de la rue. */
-  finir(groupe: THREE.Group) {
+  finir(groupe: THREE.Group, socle: THREE.Group) {
     const tour = (p: P2[], n = 6) => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n), chou = new THREE.IcosahedronGeometry(1, 1), q = chou.getAttribute('position');
     for (let i = 0; i < q.count; i++) { const k = 1 + noise2(q.getX(i) * 3 + q.getZ(i), q.getY(i) * 3 - q.getZ(i) * 2, 4) * 0.42; q.setXYZ(i, q.getX(i) * k, q.getY(i) * k, q.getZ(i) * k); }
     chou.computeVertexNormals();
@@ -39,7 +39,7 @@ class Vrac {
       const [f, k] = cle.split(' ') as [Forme, string], g = new THREE.InstancedMesh(geos[f], mat, l.length);
       l.forEach(({ m, c }, i) => { g.setMatrixAt(i, m); g.setColorAt(i, c); });
       g.receiveShadow = true;
-      if (k === 'loin') { groupe.add(g); continue; }
+      if (k === 'loin') { socle.add(g); continue; }
       if (!troncons.has(+k)) { const t = new THREE.Group(); troncons.set(+k, t); groupe.add(t); }
       troncons.get(+k)!.add(g);
     }
@@ -49,10 +49,12 @@ class Vrac {
 
 export const bastille: LandmarkFactory = (place, hm, mats) => {
   const s = new Site(place, hm, mats), b = s.b, r = rng(19), vrac = new Vrac(r);
+  // Étals, cagettes et petites pièces : inutiles à dessiner depuis un autre lieu.
+  const det = new Builder(mats);
   const M = (m: THREE.Matrix4, x: number, y: number, z: number, cap = 0) => m.clone().multiply(at(x, y, z, cap));
-  const pc = (m: THREE.Matrix4 | undefined, mat: MatKey, w: number, h: number, d: number, x: number, y: number, z: number, solid = false) => b.add(mat, new THREE.BoxGeometry(w, h, d).translate(x, y, z), m, solid);
-  const barre = (mat: MatKey, a: [number, number, number], c: [number, number, number], ep: number, m?: THREE.Matrix4) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...c).sub(A); b.add(mat, new THREE.CylinderGeometry(ep, ep, d.length(), 5).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate(...A.addScaledVector(d, 0.5).toArray()), m, false); };
-  const fil = (a: [number, number, number], c: [number, number, number], creux: number, ep = 0.014) => b.add('fer', new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(...a), new THREE.Vector3((a[0] + c[0]) / 2, Math.min(a[1], c[1]) - creux, (a[2] + c[2]) / 2), new THREE.Vector3(...c)), 10, ep, 3), undefined, false);
+  const pc = (m: THREE.Matrix4 | undefined, mat: MatKey, w: number, h: number, d: number, x: number, y: number, z: number, solid = false) => (solid ? b : det).add(mat, new THREE.BoxGeometry(w, h, d).translate(x, y, z), m, solid);
+  const barre = (mat: MatKey, a: [number, number, number], c: [number, number, number], ep: number, m?: THREE.Matrix4) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...c).sub(A); det.add(mat, new THREE.CylinderGeometry(ep, ep, d.length(), 5).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate(...A.addScaledVector(d, 0.5).toArray()), m, false); };
+  const fil = (a: [number, number, number], c: [number, number, number], creux: number, ep = 0.014) => det.add('fer', new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(...a), new THREE.Vector3((a[0] + c[0]) / 2, Math.min(a[1], c[1]) - creux, (a[2] + c[2]) / 2), new THREE.Vector3(...c)), 10, ep, 3), undefined, false);
 
   // --- Enseignes : une seule planche peinte, découpée en bandeaux ------------
   const ENSEIGNES: [string, string, string][] = [['خضر وفواكه   Fruits et légumes', '#b3262a', '#fff'], ['مخبزة   Boulangerie', '#e07b28', '#fff'], ['بهارات   Épices', '#1f6b4a', '#f7e7b6'], ['جزارة   Boucherie', '#c22f2f', '#fff'], ['زيتون   Olives', '#e9e2d2', '#2c5a3a'], ['أحذية   Chaussures', '#27518a', '#fff'], ['سمك   Poissonnerie', '#2a7f97', '#fff'], ['مواد غذائية   Alimentation', '#f0c23c', '#7a1f1a']];
@@ -111,7 +113,7 @@ export const bastille: LandmarkFactory = (place, hm, mats) => {
       pc(m, mur, w, H + 1, D, 0, H / 2 - 0.5, -D / 2, true); pc(m, mur, w, 0.8, 0.25, 0, H + 0.4, -0.13); pc(m, 'chaux', w + 0.1, 0.28, 0.7, 0, H - 0.05, 0.08);
       facade(b, m, { w: w - 0.5, etages: et, volets, y0, haut: e, pas: 2.7, balcons: i % 4 === 1 ? 'aucun' : 'un-sur-deux', cadre: i % 2 ? 'enduitGris' : 'chaux' });
       // Grilles de fer ouvragées devant les hautes fenêtres.
-      if (i % 4 === 1) { const n = Math.round((w - 0.5) / 2.7), q = (w - 0.5) / n; for (let j = 0; j < Math.min(2, et); j++) for (let f = 0; f < n; f++) { const X = -(w - 0.5) / 2 + (f + 0.5) * q, Y = y0 + j * e + 0.3; for (let v = 0; v < 8; v++) pc(m, 'fer', 0.022, 2.3, 0.022, X - 0.63 + v * 0.18, Y + 1.15, 0.24); for (const v of [0, 0.75, 1.5, 2.3]) pc(m, 'fer', 1.3, 0.03, 0.03, X, Y + v, 0.24); for (let v = 0; v < 4; v++) for (const u of [0.38, 1.12, 1.9]) b.add('fer', new THREE.TorusGeometry(0.14, 0.013, 3, 10).translate(X - 0.48 + v * 0.32, Y + u, 0.25), m, false); } }
+      if (i % 4 === 1) { const n = Math.round((w - 0.5) / 2.7), q = (w - 0.5) / n; for (let j = 0; j < Math.min(2, et); j++) for (let f = 0; f < n; f++) { const X = -(w - 0.5) / 2 + (f + 0.5) * q, Y = y0 + j * e + 0.3; for (let v = 0; v < 8; v++) pc(m, 'fer', 0.022, 2.3, 0.022, X - 0.63 + v * 0.18, Y + 1.15, 0.24); for (const v of [0, 0.75, 1.5, 2.3]) pc(m, 'fer', 1.3, 0.03, 0.03, X, Y + v, 0.24); for (let v = 0; v < 4; v++) for (const u of [0.38, 1.12, 1.9]) det.add('fer', new THREE.TorusGeometry(0.14, 0.013, 3, 10).translate(X - 0.48 + v * 0.32, Y + u, 0.25), m, false); } }
       // Climatiseurs, descente d'eau, parabole.
       for (let q = 0; q < 2; q++) { const X = (r() - 0.5) * (w - 2), Y = y0 + Math.floor(r() * 2) * e - 0.24; pc(m, 'blanc', 0.82, 0.56, 0.32, X, Y, 0.24); b.add('ardoise', new THREE.CylinderGeometry(0.2, 0.2, 0.02, 14).rotateX(Math.PI / 2).translate(X - 0.12, Y, 0.41), m, false); }
       pc(m, 'beton', 0.1, H, 0.1, w / 2 - 0.1, H / 2, 0.06); if (i % 2) { b.add('blanc', new THREE.SphereGeometry(0.42, 12, 5, 0, 6.3, 0, 0.9).rotateX(1).translate(w / 4, H + 1.4, -0.8), m, false); barre('fer', [w / 4, H, -0.9], [w / 4, H + 1.3, -0.9], 0.03, m); }
@@ -144,7 +146,7 @@ export const bastille: LandmarkFactory = (place, hm, mats) => {
     for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) {
       const x = -1.12 + i * 0.45, z = -0.92 + j * 0.46; if (j === 4 && i > 1) { vrac.poser('banane', m, [x - 0.12, y1 + 0.03, z], 0.17, ['#e8c22e', '#dcb62c'], [0, r() * 0.5 - 0.25, 0]); vrac.poser('banane', m, [x - 0.1, y1 + 0.12, z - 0.05], 0.16, ['#ecc93a'], [0, r() * 0.6, 0]); continue; }
       const poire = (i >> 1) % 2 === 1, g = (i * 5 + j) % 9 === 0, cl = poire ? POIRE : g ? ['#a3202f', '#b52a35'] : PECHE, t = poire ? 0.055 : 0.066;
-      b.add('blanc', new THREE.CylinderGeometry(0.2, 0.15, 0.025, 14).translate(x, y1 + 0.015, z), m, false);
+      det.add('blanc', new THREE.CylinderGeometry(0.2, 0.15, 0.025, 14).translate(x, y1 + 0.015, z), m, false);
       for (let k = 0; k < 5; k++) { const a = (k * Math.PI * 2) / 5 + i; vrac.poser(poire ? 'poire' : 'boule', m, [x + Math.cos(a) * 0.112, y1 + 0.03 + t, z + Math.sin(a) * 0.112], t, cl, poire ? [r() - 0.5, r() * 6, r() - 0.5] : [0, 0, 0]); }
       for (let k = 0; k < 3; k++) { const a = (k * Math.PI * 2) / 3 + i; vrac.poser(poire ? 'poire' : 'boule', m, [x + Math.cos(a) * 0.055, y1 + 0.03 + t * 2.5, z + Math.sin(a) * 0.055], t, cl, poire ? [r() * 0.8 - 0.4, r() * 6, r() * 0.8 - 0.4] : [0, 0, 0]); }
     }
@@ -164,12 +166,12 @@ export const bastille: LandmarkFactory = (place, hm, mats) => {
     table(m, 'toileNoire', 0.1);
     for (const [cap, w, d] of [[0, L, T], [Math.PI, L, T], [Math.PI / 2, T * 2, L / 2], [-Math.PI / 2, T * 2, L / 2]]) peinture({ extra: fleurs }, M(m, 0, 0, 0, cap).multiply(at(0, 0.44, d + 0.045)), w + 0.09, 0.82, (x, W, H) => { const q = rng(7); x.fillStyle = '#2a2340'; x.fillRect(0, 0, W, H); for (let i = 0; i < W / 9; i++) { const X = q() * W, Y = q() * H, t = 7 + q() * 9; x.fillStyle = ['#d8486a', '#e58a2c', '#5b9bd0', '#e9d8c0', '#8a4fa0', '#3f8a5a'][i % 6]; for (let k = 0; k < 6; k++) { x.beginPath(); x.ellipse(X + Math.cos(k * 1.047) * t * 0.6, Y + Math.sin(k * 1.047) * t * 0.6, t * 0.5, t * 0.3, k * 1.047, 0, 7); x.fill(); } x.fillStyle = '#f2c84b'; x.beginPath(); x.arc(X, Y, t * 0.25, 0, 7); x.fill(); } }, { px: 96 });
     const g = [['#5b6b2c', '#74813a'], ['#8f2f3a', '#a5444a'], ['#c97a2a', '#db9440'], ['#2c2430', '#3a2f3d'], ['#8a5a2c', '#6f4522'], ['#a5a23c', '#8c8a34']];
-    for (let i = 0; i < 4; i++) for (const k of [-1, 1]) { const x = -1 + i * 0.67; b.add('blanc', new THREE.CylinderGeometry(0.31, 0.24, 0.12, 16, 1, true).translate(x, y1 + 0.06, k * 0.58), m, false); tas(m, x, y1 + 0.07, k * 0.58, 0.29, 0.29, 0.24, 'grain', 0.033, g[(i * 2 + (k > 0 ? 1 : 0)) % 6], 70); }
+    for (let i = 0; i < 4; i++) for (const k of [-1, 1]) { const x = -1 + i * 0.67; det.add('blanc', new THREE.CylinderGeometry(0.31, 0.24, 0.12, 16, 1, true).translate(x, y1 + 0.06, k * 0.58), m, false); tas(m, x, y1 + 0.07, k * 0.58, 0.29, 0.29, 0.24, 'grain', 0.033, g[(i * 2 + (k > 0 ? 1 : 0)) % 6], 70); }
     for (const x of [-1, 1]) for (const z of [-1, 1]) barre('fer', [x * 1.4, 0, z * 1.22], [x * 1.4, z > 0 ? 2.35 : 2.7, z * 1.22], 0.022, m);
-    b.add('bache', new THREE.PlaneGeometry(3.1, 2.75, 6, 6).rotateX(-Math.PI / 2 + 0.14).translate(0, 2.55, 0), m, false); pc(m, 'bache', 3.1, 0.2, 0.02, 0, 2.27, 1.35);
-    for (let i = 0; i < 4; i++) { const x = -1.05 + i * 0.7, y = 1.9 + (i % 2) * 0.12; barre('fer', [x, y, 0.35], [x, 2.5, 0.35], 0.006, m); b.add('lampe', new THREE.SphereGeometry(0.05, 10, 8).scale(1, 1.3, 1).translate(x, y - 0.05, 0.35), m, false); }
+    det.add('bache', new THREE.PlaneGeometry(3.1, 2.75, 6, 6).rotateX(-Math.PI / 2 + 0.14).translate(0, 2.55, 0), m, false); pc(m, 'bache', 3.1, 0.2, 0.02, 0, 2.27, 1.35);
+    for (let i = 0; i < 4; i++) { const x = -1.05 + i * 0.7, y = 1.9 + (i % 2) * 0.12; barre('fer', [x, y, 0.35], [x, 2.5, 0.35], 0.006, m); det.add('lampe', new THREE.SphereGeometry(0.05, 10, 8).scale(1, 1.3, 1).translate(x, y - 0.05, 0.35), m, false); }
   };
-  const epices = (m: THREE.Matrix4) => { table(m, 'toileVerte'); for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { const x = -1.06 + i * 0.53, z = -0.82 + j * 0.55; b.add('sable', new THREE.CylinderGeometry(0.21, 0.19, 0.2, 14).translate(x, y1 + 0.1, z), m, false); b.add((['agrume', 'tomate', 'brun', 'jaune', 'verdure', 'sable', 'rouge'] as MatKey[])[(i * 3 + j * 2) % 7], new THREE.ConeGeometry(0.2, 0.2, 16).translate(x, y1 + 0.29, z), m, false); } };
+  const epices = (m: THREE.Matrix4) => { table(m, 'toileVerte'); for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { const x = -1.06 + i * 0.53, z = -0.82 + j * 0.55; det.add('sable', new THREE.CylinderGeometry(0.21, 0.19, 0.2, 14).translate(x, y1 + 0.1, z), m, false); det.add((['agrume', 'tomate', 'brun', 'jaune', 'verdure', 'sable', 'rouge'] as MatKey[])[(i * 3 + j * 2) % 7], new THREE.ConeGeometry(0.2, 0.2, 16).translate(x, y1 + 0.29, z), m, false); } };
   const poissons = (m: THREE.Matrix4) => { table(m, 'blanc'); for (const x of [-0.68, 0.68]) { cagette(m, 'toileBleue', x, y1, 0, 1.28, 2.1, 0.12); pc(m, 'blanc', 1.24, 0.08, 2.06, x, y1 + 0.05, 0); } for (let i = 0; i < 11; i++) for (let j = 0; j < 9; j++) vrac.poser('poisson', m, [-1.17 + i * 0.235, y1 + 0.12, -0.9 + j * 0.225], 0.125, i > 8 ? ['#dd6b52', '#e58468'] : ['#a9b8c2', '#8fa1ad', '#c3ced4'], [0, 0.9 + r() * 0.4, 0]); };
   // Fruits à l'entrée, puis légumes, olives, épices et poisson ; un passage tous les trois étals.
   const SUITE = ['assiettes', 'oignons', 'legumes', '', 'caisses', 'legumes', 'olives', '', 'assiettes', 'legumes', 'caisses', '', 'olives', 'legumes', 'epices', '', '', '', 'epices', 'legumes', 'olives', '', 'caisses', 'poissons', 'poissons', '', 'legumes', 'oignons'];
@@ -185,17 +187,19 @@ export const bastille: LandmarkFactory = (place, hm, mats) => {
   const tente = (x: number, mat: MatKey, w: number, y: number, pic: number) => {
     const g = new THREE.PlaneGeometry(w, w, 14, 14).rotateX(-Math.PI / 2), p = g.getAttribute('position');
     for (let i = 0; i < p.count; i++) { const d = Math.max(Math.abs(p.getX(i)), Math.abs(p.getZ(i))) / (w / 2); p.setY(i, y + (pic - y) * Math.max(0, 1 - d) ** 1.35 - Math.sin(d * Math.PI) * 0.05); }
-    g.computeVertexNormals(); b.add(mat, g.translate(x, 0, 0), undefined, false);
+    g.computeVertexNormals(); det.add(mat, g.translate(x, 0, 0), undefined, false);
     for (const [cx, cz, a, e] of [[0, 1, w, 0.02], [0, -1, w, 0.02], [1, 0, 0.02, w], [-1, 0, 0.02, w]]) b.box(mat, a, 0.24, e, x + (cx * w) / 2, y - 0.1, (cz * w) / 2, false);
     for (const u of [-1, 1]) for (const v of [-1, 1]) barre('fer', [x + u * (w / 2 - 0.05), 0, v * 1.32], [x + u * (w / 2 - 0.05), y, v * (w / 2 - 0.05)], 0.025);
   };
-  const parasol = (x: number, z: number, t: MatKey[], y = 2.55) => { for (let i = 0; i < 8; i++) b.add(t[i % t.length], new THREE.ConeGeometry(1.45, 0.5, 2, 1, true, (i * Math.PI) / 4, Math.PI / 4).translate(x, y, z), undefined, false); barre('blanc', [x, 0.8, z], [x, y + 0.3, z], 0.022); };
+  const parasol = (x: number, z: number, t: MatKey[], y = 2.55) => { for (let i = 0; i < 8; i++) det.add(t[i % t.length], new THREE.ConeGeometry(1.45, 0.5, 2, 1, true, (i * Math.PI) / 4, Math.PI / 4).translate(x, y, z), undefined, false); barre('blanc', [x, 0.8, z], [x, y + 0.3, z], 0.022); };
   tente(etals[2].x - 2.6, 'toileNoire', 4.3, 2.65, 3.7); tente(etals[6].x - 0.4, 'toileRouge', 3.6, 2.6, 3.35); tente(etals[11].x - 1, 'toileNoire', 4, 2.65, 3.55); tente(etals[17].x + 1.4, 'toileBleue', 3.8, 2.6, 3.4);
   parasol(etals[4].x, 0.3, ['toileRouge', 'toileBlanche', 'toileBleue', 'toileBlanche']); parasol(etals[8].x, -0.3, ['toileBleue'], 2.65); parasol(etals[13].x, 0.2, ['toileRouge', 'toileJaune']); parasol(etals[16].x, 0, ['toileVerte', 'toileBlanche']);
 
   const mur = new THREE.Mesh(mergeGeometries(bandeaux), new THREE.MeshStandardMaterial({ map: planche, roughness: 0.7, emissive: '#fff', emissiveMap: planche, emissiveIntensity: 0.12 })); mur.receiveShadow = true; s.extra.add(mur, fleurs);
   // Plaque de rue, à l'angle.
   peinture(s, at(43.04, 3.3, -RUE - 1.6, Math.PI / 2), 1.5, 0.75, (q, W, Hh) => { q.fillStyle = '#1d4a86'; q.fillRect(0, 0, W, Hh); q.strokeStyle = '#fff'; q.lineWidth = 4; q.strokeRect(7, 7, W - 14, Hh - 14); q.fillStyle = '#fff'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `700 ${Hh * 0.26}px "Segoe UI", sans-serif`; q.fillText('شارع الأوراس', W / 2, Hh * 0.32); q.font = `700 ${Hh * 0.22}px "Figtree Variable", sans-serif`; q.fillText('Rue des Aurès', W / 2, Hh * 0.62); q.font = `500 ${Hh * 0.13}px "Figtree Variable", sans-serif`; q.fillText('ex-Bastille', W / 2, Hh * 0.83); });
-  const proches = vrac.finir(s.extra).map(({ objet, x: lx }) => { const [wx, wz] = s.toWorld(lx, 0); return { objet, x: wx, z: wz, portee: 27 }; });
+  const objets = det.build().group; s.extra.add(objets);
+  const proches = vrac.finir(s.extra, objets).map(({ objet, x: lx }) => { const [wx, wz] = s.toWorld(lx, 0); return { objet, x: wx, z: wz, portee: 27 }; });
+  proches.push({ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 });
   return { ...s.finish({ zones: [[-46, -15, 46, 15]], focus: [0, 3, 0], plan }), proches };
 };

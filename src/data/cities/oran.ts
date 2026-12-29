@@ -148,7 +148,7 @@ export const oran: City = {
       nom: 'Disco Maghreb',
       sousTitre: 'La petite boutique du grand raï',
       position: [10, -10], cap: 0, rayon: 30, plateforme: 5, raccord: 5,
-      borne: { position: [14.6, 4.6], cap: 0 },
+      borne: { position: [2.4, 8.6], cap: -0.3 },
       zone: [-20, -30, 20, 34],
       resume: 'Un magasin de disques au coin de deux rues, avec sa cassette géante, d’où sont parties les voix du raï.',
       histoire: [

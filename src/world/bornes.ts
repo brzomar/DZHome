@@ -72,9 +72,13 @@ const DESSINS: Record<string, Dessin> = {
     c.fillStyle = '#f3e6cc'; c.fillRect(270, 150, 228, 270); c.fillStyle = '#1b5a5c'; arc(c, 384, IMG, 48, 84); for (const x of [300, 350, 402, 452]) c.fillRect(x, 186, 20, 48);
   },
   'disco-maghreb': (c) => {
-    c.fillStyle = '#f3e6cc'; c.fillRect(120, 0, 528, IMG); c.fillStyle = '#e5b13c'; c.fillRect(120, 226, 528, 26); c.fillStyle = '#1c2023'; c.fillRect(150, 152, 468, 66); c.fillStyle = '#f3c63a'; c.textAlign = 'center'; c.font = '800 50px "Figtree Variable", sans-serif'; c.fillText('DISCO MAGHREB', 384, 203); c.textAlign = 'left';
-    c.fillStyle = '#8d9093'; c.fillRect(160, 270, 200, 150); c.fillStyle = '#c2452f'; for (const x of [124, 370, 616]) c.fillRect(x, 252, 28, 168); c.fillStyle = '#5d8496'; for (const x of [200, 350, 500]) c.fillRect(x, 24, 64, 96);
-    c.fillStyle = '#4b5661'; c.fillRect(420, 262, 176, 112); c.fillStyle = '#f3ead3'; c.fillRect(436, 274, 144, 62); c.fillStyle = '#26333a'; for (const x of [474, 542]) { c.beginPath(); c.arc(x, 306, 17, 0, 7); c.fill(); }
+    // Immeuble en pointe : pan coupé au centre, façades fuyantes de part et d'autre.
+    c.fillStyle = '#d3cab8'; forme(c, [[286, 0], [286, IMG], [60, IMG - 40], [60, 60]]); c.fillStyle = '#dcbd87'; forme(c, [[482, 0], [482, IMG], [708, IMG - 40], [708, 60]]); c.fillStyle = '#efe8d8'; c.fillRect(286, 0, 196, IMG);
+    c.fillStyle = '#5d8496'; for (const [x, k] of [[92, 0.72], [156, 0.86], [226, 1]]) { c.fillRect(x, 70 * (2 - k), 36 * k, 84 * k); c.fillRect(768 - x - 36 * k, 70 * (2 - k), 36 * k, 84 * k); } c.fillRect(352, 26, 64, 92);
+    c.strokeStyle = '#25282a'; c.lineWidth = 4; c.strokeRect(338, 86, 92, 38); for (let i = 1; i < 6; i++) { c.beginPath(); c.moveTo(338 + i * 15.3, 86); c.lineTo(338 + i * 15.3, 124); c.stroke(); }
+    c.fillStyle = '#5a2a28'; c.fillRect(270, 226, 228, 16); c.fillStyle = '#7f8083'; c.fillRect(290, 146, 188, 78); c.fillStyle = '#eeeaa6'; c.textAlign = 'center'; c.font = '900 34px "Figtree Variable", sans-serif'; c.fillText('DISCO', 384, 182, 170); c.fillText('MAGHREB', 384, 214, 170);
+    c.fillStyle = '#857b6e'; c.fillRect(342, 270, 84, 150); c.fillStyle = '#6b6257'; for (let y = 280; y < 420; y += 13) c.fillRect(342, y, 84, 4); c.fillStyle = '#17553a'; c.font = '900 30px Georgia, serif'; [...'DISCO'].forEach((l, i) => c.fillText(l, 314, 300 + i * 28)); c.font = '900 23px Georgia, serif'; [...'MAGHREB'].forEach((l, i) => c.fillText(l, 454, 284 + i * 21)); c.textAlign = 'left';
+    c.fillStyle = '#a9a598'; c.fillRect(168, 232, 124, 78); c.fillStyle = '#35332f'; c.fillRect(190, 252, 80, 26); c.fillStyle = '#d2cebf'; for (const x of [206, 254]) { c.beginPath(); c.arc(x, 265, 10, 0, 7); c.fill(); }
   },
   'la-bastille': (c) => {
     c.fillStyle = '#e2c79b'; c.fillRect(0, 0, 190, IMG); c.fillRect(578, 0, 190, IMG); c.fillStyle = '#5d8496'; for (const x of [34, 112, 604, 684]) for (const y of [30, 130]) c.fillRect(x, y, 46, 66);
