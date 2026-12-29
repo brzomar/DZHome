@@ -63,9 +63,11 @@ const DESSINS: Record<string, Dessin> = {
     c.strokeStyle = '#1b5a5c'; for (const x of [250, 430]) { c.lineWidth = 13; c.beginPath(); c.moveTo(x, IMG); c.quadraticCurveTo(x + 12, 220, x, 96); c.stroke(); c.lineWidth = 11; for (let i = 0; i < 7; i++) { const a = -Math.PI + (i * Math.PI) / 6; c.beginPath(); c.moveTo(x, 96); c.quadraticCurveTo(x + Math.cos(a) * 60, 74 + Math.sin(a) * 40, x + Math.cos(a) * 96, 124 + Math.sin(a) * 60); c.stroke(); } }
   },
   'place-1er-novembre': (c) => {
-    c.fillStyle = '#f7efdf'; c.fillRect(40, 190, 690, 230); c.fillRect(290, 150, 190, 60); forme(c, [[290, 152], [385, 92], [480, 152]]); c.fillStyle = '#4b5661'; forme(c, [[40, 192], [95, 110], [150, 192]]); forme(c, [[620, 192], [675, 110], [730, 192]]);
-    c.fillStyle = '#1b5a5c'; for (const x of [325, 385, 445]) arc(c, x, IMG, 21, 80); for (let i = 0; i < 10; i++) if (i < 3 || i > 6) c.fillRect(64 + i * 70, 226, 24, 56);
-    c.fillStyle = '#26474a'; for (const k of [-1, 1]) { const x = 385 + k * 170; c.fillRect(x - 46, 378, 92, 42); c.beginPath(); c.ellipse(x, 340, 30, 42, 0, 0, 7); c.fill(); c.beginPath(); c.arc(x, 288, 32, 0, 7); c.fill(); c.fillRect(x - 24, 340, 16, 40); c.fillRect(x + 8, 340, 16, 40); }
+    // Hôtel de ville doré, colonne à la Victoire et les deux lions de bronze.
+    c.fillStyle = '#e6c899'; c.fillRect(40, 190, 688, 230); c.fillRect(276, 140, 216, 70); forme(c, [[276, 142], [316, 134], [336, 104], [384, 84], [432, 104], [452, 134], [492, 142]]); c.fillStyle = '#4b5661'; forme(c, [[44, 192], [82, 112], [102, 112], [140, 192]]); forme(c, [[628, 192], [666, 112], [686, 112], [724, 192]]);
+    c.fillStyle = '#f3e6cd'; for (const y of [190, 284]) c.fillRect(34, y, 700, 8); for (let q = 0; q < 58; q++) c.fillRect(40 + q * 12, 176, 5, 14); c.fillStyle = '#33505f'; for (const x of [70, 150, 206, 540, 596, 676]) { c.fillRect(x, 212, 24, 56); c.fillRect(x, 312, 24, 46); }
+    c.fillStyle = '#26333b'; for (const x of [306, 384, 462]) arc(c, x, 384, 27, 72); c.fillStyle = '#33505f'; for (const x of [294, 372, 450]) c.fillRect(x, 206, 24, 56); c.fillStyle = '#fbf3e2'; for (const x of [306, 384, 462]) c.fillRect(x - 28, 262, 56, 10); for (let q = 0; q < 5; q++) c.fillRect(270 - q * 6, 384 + q * 8, 228 + q * 12, 6);
+    c.fillStyle = '#3c4441'; for (const k of [-1, 1]) { const x = 384 + k * 168; c.fillStyle = '#f3e6cd'; c.fillRect(x - 50, 388, 100, 32); c.fillStyle = '#3c4441'; c.beginPath(); c.ellipse(x + k * 12, 352, 28, 40, k * -0.35, 0, 7); c.fill(); c.beginPath(); c.ellipse(x - k * 6, 312, 27, 34, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(x - k * 24, 298, 17, 11, 0, 0, 7); c.fill(); c.fillRect(x - k * 16 - 7, 330, 14, 60); }
   },
   arenes: (c) => {
     // Mur de moellons, tribune de béton en surplomb et façade jaune et rose.

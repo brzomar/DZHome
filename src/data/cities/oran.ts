@@ -91,8 +91,8 @@ export const oran: City = {
       nom: 'Place du 1er Novembre',
       sousTitre: 'Les lions, l’hôtel de ville et le théâtre',
       position: [-85, 0], cap: 0, rayon: 50, plateforme: 5, raccord: 5,
-      borne: { position: [-73, 28], cap: 0 },
-      zone: [-29, -27, 45, 46],
+      borne: { position: [-74.7, 30.4], cap: 0 },
+      zone: [-33, -27, 45, 46],
       resume: 'L’ancienne place d’Armes réunit les deux lions d’Oran, un hôtel de ville de pierre blanche et un théâtre à coupoles dorées.',
       histoire: [
         'L’hôtel de ville est inauguré en 1886. Son grand escalier intérieur est en onyx d’Aïn Tekbalet, une pierre translucide de la région.',
