@@ -8,7 +8,8 @@ import { boule, fuseau, immeuble, peinture, TOUR, v3 } from './outils';
 
 export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   const s = new Site(place, hm, mats), b = s.b, r = rng(61), P: MatKey = 'pierreBlonde', C: MatKey = 'pierreBlanche';
-  s.pave('paveGris', [-49, -44, 49, 47], 0.08);
+  // Le lieu est tourné d'un demi-tour : ici, -z regarde le sud (hôtel de ville) et +x l'ouest (théâtre).
+  s.pave('paveGris', [-33, -44, 65, 47], 0.08);
 
   type M4 = THREE.Matrix4;
   const M = (m: M4, x: number, y: number, z: number, cap = 0) => m.clone().multiply(at(x, y, z, cap));
@@ -119,7 +120,7 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   for (const k of [-1, 1]) lion(M(V, k * 8.1, 2.08, 6.2).multiply(new THREE.Matrix4().makeScale(1.12, 1.12, 1.12)));
 
   // --- Théâtre régional Abdelkader Alloula -------------------------------------------
-  const T = at(-31.5, 0, 14, Math.PI / 2), F0 = 1.9, F1 = 6, HT = 12.9, COL = [-4.95, -1.67, 1.67, 4.95];
+  const T = at(47.5, 0, 14, -Math.PI / 2), F0 = 1.9, F1 = 6, HT = 12.9, COL = [-4.95, -1.67, 1.67, 4.95];
   box(T, C, 20, HT, 14, 0, HT / 2, -10, true); box(T, 'murSafranPale', 17, 11, 5.5, 0, 5.5, -19.7, true); box(T, C, 10.2, 1.4, 3.4, 0, HT + 0.6, -1.7); box(T, C, 10.2, F0, 3.4, 0, F0 / 2, -1.6, true); box(T, C, 10.2, 0.6, 3.4, 0, F1 - 0.35, -1.6); box(T, 'faienceVerte', 9.8, 0.1, 2.8, 0, 11.3, -1.6);
   const rideauFer = dessine(256, 320, (c) => { c.fillStyle = '#16191b'; c.fillRect(0, 0, 256, 320); c.strokeStyle = '#7e8787'; c.lineWidth = 3; for (let y = 0; y < 330; y += 20) for (let x = (y / 20) % 2 ? 0 : 13; x < 270; x += 26) { c.beginPath(); c.arc(x, y, 12, 0, Math.PI); c.stroke(); } c.fillStyle = '#4c5558'; for (const y of [0, 104, 212, 312]) c.fillRect(0, y, 256, 8); });
   for (const [i, x] of [-3.33, 0, 3.33].entries()) {
@@ -159,7 +160,7 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   // Hampe fixée à la rambarde du balcon central, inclinée vers la place ; le drapeau suit la hampe et se lit de face.
   { const h = M(T, 0, F1 + 0.2, 1.42).multiply(new THREE.Matrix4().makeRotationX(0.38)); geo(h, 'chaux', cyl(0.028, 0.035, 3.3, 0, 0, 0, 8)); geo(h, 'or', boule(0.07, 0.07, 0.07, 0, 3.34, 0)); drapeau(M(h, 0.65, 2.8, 0), 1.26); }
   // Réverbère ancien à trois lanternes, grille et massif sur le flanc.
-  for (const z of [1.6, 26.4]) { const L = at(-25.6, 0, z); for (const [a, c, h, y] of [[0.3, 0.36, 0.7, 0], [0.17, 0.26, 0.5, 0.7], [0.08, 0.13, 3, 1.2]]) geo(L, 'toileNoire', cyl(a, c, h, 0, y, 0, 10), !y); for (const [x, y] of [[0, 4.5], [-0.62, 4.15], [0.62, 4.15]]) { geo(L, 'lampe', cyl(0.17, 0.11, 0.38, x, y, 0, 6)); geo(L, 'toileNoire', cyl(0.03, 0.22, 0.2, x, y + 0.38, 0, 6)); if (x) geo(L, 'toileNoire', new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(v3(0, 3.7, 0), v3(x, 3.5, 0), v3(x, y, 0)), 8, 0.035, 5)); } geo(L, 'toileNoire', cyl(0.05, 0.05, 0.5, 0, 4, 0, 6)); }
+  for (const z of [1.6, 26.4]) { const L = at(41.6, 0, z); for (const [a, c, h, y] of [[0.3, 0.36, 0.7, 0], [0.17, 0.26, 0.5, 0.7], [0.08, 0.13, 3, 1.2]]) geo(L, 'toileNoire', cyl(a, c, h, 0, y, 0, 10), !y); for (const [x, y] of [[0, 4.5], [-0.62, 4.15], [0.62, 4.15]]) { geo(L, 'lampe', cyl(0.17, 0.11, 0.38, x, y, 0, 6)); geo(L, 'toileNoire', cyl(0.03, 0.22, 0.2, x, y + 0.38, 0, 6)); if (x) geo(L, 'toileNoire', new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(v3(0, 3.7, 0), v3(x, 3.5, 0), v3(x, y, 0)), 8, 0.035, 5)); } geo(L, 'toileNoire', cyl(0.05, 0.05, 0.5, 0, 4, 0, 6)); }
 
   // --- Monument : socle évasé, fût incisé et Victoire de bronze -----------------------
   const O = at(8, 0, 3.5); for (const [w1, w0, h, y] of [[6.8, 6.8, 0.4, -0.05], [5.8, 5.8, 0.35, 0.35], [4.9, 5.1, 0.4, 0.7], [3.7, 4.8, 1.1, 1.1], [3.5, 3.6, 1.1, 2.2], [3.9, 3.7, 0.28, 3.3], [2.7, 3.4, 0.8, 3.58], [1.45, 2.45, 8.4, 4.38], [1.9, 1.6, 0.3, 12.78], [1.5, 1.5, 0.35, 13.08], [0.9, 1.2, 0.5, 13.43]]) geo(O, 'marbre', pyr(w1, w0, h, y), y < 5);
@@ -190,7 +191,7 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   const touffes = new THREE.Mesh(mergeGeometries(herbes), new THREE.MeshStandardMaterial({ color: '#5d8a3a', side: THREE.DoubleSide, roughness: 0.8 })); touffes.castShadow = true; s.extra.add(touffes);
   for (const [x, z, cap] of [[-6.5, 11.5, 0], [22.5, 11.5, 0], [1.6, 20, 1.45], [14.4, 20, -1.45]]) { const m = at(x, 0, z, cap); box(m, 'granit', 2.4, 0.14, 0.6, 0, 0.47, 0, true); for (const k of [-1, 1]) box(m, 'granit', 0.3, 0.42, 0.5, k * 0.85, 0.2, 0, true); }
   // Pergola de bois au bord du massif.
-  { const m = at(-9, 0, 22.5); for (const x of [-2.6, 2.6]) for (const z of [-1.5, 1.5]) box(m, 'boisRouge', 0.2, 2.9, 0.2, x, 1.85, z); for (const z of [-1.5, 1.5]) box(m, 'boisRouge', 6.6, 0.22, 0.14, 0, 3.35, z); for (let i = 0; i < 12; i++) box(m, 'boisRouge', 0.1, 0.18, 4, -3 + i * 0.545, 3.52, 0); }
+  { const m = at(25, 0, 22.5); for (const x of [-2.6, 2.6]) for (const z of [-1.5, 1.5]) box(m, 'boisRouge', 0.2, 2.9, 0.2, x, 1.85, z); for (const z of [-1.5, 1.5]) box(m, 'boisRouge', 6.6, 0.22, 0.14, 0, 3.35, z); for (let i = 0; i < 12; i++) box(m, 'boisRouge', 0.1, 0.18, 4, -3 + i * 0.545, 3.52, 0); }
 
   // --- Mâts d'éclairage à têtes ovales et guirlandes de globes ------------------------
   const mat = (x: number, z: number, cap: number) => {
@@ -201,15 +202,15 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   for (const [i, j] of [[2, 0], [0, 6], [3, 1], [1, 7]]) { const [x, z] = mats2[i], [x2, z2] = mats2[j], c = new THREE.QuadraticBezierCurve3(v3(x, 6.4, z), v3((x + x2) / 2, 4.4, (z + z2) / 2), v3(x2, 6.4, z2)), n = 8; geo(undefined, 'fer', new THREE.TubeGeometry(c, 16, 0.012, 4)); for (let q = 1; q < n; q++) { const p = c.getPoint(q / n); geo(undefined, 'blanc', boule(0.17, 0.17, 0.17, p.x, p.y - 0.2, p.z)); } }
 
   // --- Rue devant l'hôtel de ville, bordures, rails et immeubles voisins ---------------
-  box(at(0, 0, 0), 'bitume', 97, 0.06, 5.2, 0, 0.09, -11.4); for (const z of [-14.1, -8.7]) for (let i = 0; i < 64; i++) box(at(0, 0, 0), i % 2 ? 'rougeUse' : 'blanc', 1.5, 0.2, 0.2, -47.2 + i * 1.5, 0.1, z);
+  box(at(0, 0, 0), 'bitume', 97, 0.06, 5.2, 16, 0.09, -11.4); for (const z of [-14.1, -8.7]) for (let i = 0; i < 64; i++) box(at(0, 0, 0), i % 2 ? 'rougeUse' : 'blanc', 1.5, 0.2, 0.2, -31.2 + i * 1.5, 0.1, z);
   for (let i = 0; i < 9; i++) box(at(0, 0, 0), 'blanc', 0.5, 0.02, 4.4, 4 + i, 0.135, -11.4);
-  for (const z of [40.5, 42, 44, 45.5]) b.box('fer', 97, 0.05, 0.09, 0, 0.1, z, false);
-  immeuble(b, at(-32.5, 0, -5.5, Math.PI / 2), { w: 11, d: 12, etages: 5, mur: C, volets: 'boisRouge', balcons: 'tous' }); immeuble(b, at(-32.5, 0, 35, Math.PI / 2), { w: 13, d: 12, etages: 5, mur: 'enduitGris', volets: 'voletGris', balcons: 'tous' });
-  for (const z of [2.2, 25.8]) arbres.push([-34.5, z, 'palmier', 1.35]);
+  for (const z of [40.5, 42, 44, 45.5]) b.box('fer', 97, 0.05, 0.09, 16, 0.1, z, false);
+  immeuble(b, at(48.5, 0, -5.5, -Math.PI / 2), { w: 11, d: 12, etages: 5, mur: C, volets: 'boisRouge', balcons: 'tous' }); immeuble(b, at(48.5, 0, 35, -Math.PI / 2), { w: 13, d: 12, etages: 5, mur: 'enduitGris', volets: 'voletGris', balcons: 'tous' });
+  for (const z of [2.2, 25.8]) arbres.push([50.5, z, 'palmier', 1.35]);
 
   const objets = det.build().group; s.extra.add(objets); objets.traverse((o) => { o.castShadow = false; }); // trop petites pour que leur ombre compte
   return { ...s.finish({
-    zones: [[-56, -44, 38, 47], [38, -26, 47, 47]], arbres, focus: [8, 10, -20],
-    plan: [[[-21, -39], [37, -39], [37, -24], [-21, -24]], [[-54, 4], [-31.5, 4], [-31.5, 24], [-54, 24]], [[4.6, 0], [11.4, 0], [11.4, 7], [4.6, 7]], eau],
+    zones: [[-22, -44, 72, 47], [-31, -26, -22, 47]], arbres, focus: [8, 10, -20],
+    plan: [[[-21, -39], [37, -39], [37, -24], [-21, -24]], [[47.5, 4], [70, 4], [70, 24], [47.5, 24]], [[4.6, 0], [11.4, 0], [11.4, 7], [4.6, 7]], eau],
   }), proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };

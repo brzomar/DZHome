@@ -126,7 +126,7 @@ test('les lieux d’Oran s’explorent à pied', async ({ page }) => {
   p = await suivre(page, [-84, 140.6], [[-84 + s * 16.5, 124 + c * 16.5], [-84 + s * 35.7, 124 + c * 35.7]]);
   expect(p.y).toBeGreaterThan(11.5); // jusqu'en haut des gradins de béton
   await poser(page, 'place-1er-novembre');
-  p = await suivre(page, [-77, -12], [[-77, -30]], 5);
+  p = await suivre(page, [-77, 15], [[-77, 33]], 5);
   expect(p.y).toBeGreaterThan(2); // en haut du grand escalier de l'hôtel de ville
   // Le marché se traverse d'un bout à l'autre, entre les étals et les boutiques.
   await poser(page, 'la-bastille');

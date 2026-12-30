@@ -88,14 +88,14 @@ export const oran: City = {
       id: 'place-1er-novembre',
       nom: 'Place du 1er Novembre',
       sousTitre: 'Les lions, l’hôtel de ville et le théâtre',
-      position: [-85, 0], cap: 0, rayon: 50, plateforme: 5, raccord: 5,
-      borne: { position: [-74.7, 30.4], cap: 0 },
-      zone: [-33, -27, 45, 46],
+      position: [-69, 3], cap: Math.PI, rayon: 50, plateforme: 5, raccord: 5,
+      borne: { position: [-79.3, -27.4], cap: Math.PI },
+      zone: [-29, -27, 49, 46],
       resume: 'L’ancienne place d’Armes réunit les deux lions d’Oran, un hôtel de ville de pierre blanche et un théâtre à coupoles dorées.',
       histoire: [
         'L’hôtel de ville est inauguré en 1886. Son grand escalier intérieur est en onyx d’Aïn Tekbalet, une pierre translucide de la région.',
-        'Deux lions de bronze gardent l’entrée, œuvre du sculpteur animalier Auguste Cain. Ils rappellent le nom arabe de la ville, Wahran, que la tradition relie à deux lions.',
-        'Sur le côté, le théâtre ouvre officiellement en 1908. Il porte aujourd’hui le nom d’Abdelkader Alloula, dramaturge qui a marqué cette maison. Au centre, l’obélisque vient d’un monument inauguré en 1898, dû au sculpteur Jules Dalou.',
+        'Il borde le côté sud de la place. Deux lions de bronze gardent l’entrée, œuvre du sculpteur animalier Auguste Cain. Ils rappellent le nom arabe de la ville, Wahran, que la tradition relie à deux lions.',
+        'À l’ouest de la place, le théâtre ouvre officiellement en 1908. Il porte aujourd’hui le nom d’Abdelkader Alloula, dramaturge qui a marqué cette maison. Au centre, l’obélisque vient d’un monument inauguré en 1898, dû au sculpteur Jules Dalou.',
       ],
       reperes: [
         { date: '1886', texte: 'Inauguration de l’hôtel de ville' },
@@ -113,6 +113,7 @@ export const oran: City = {
       sources: [
         { titre: 'Wikipédia, « Hôtel de ville d’Oran »', url: 'https://fr.wikipedia.org/wiki/H%C3%B4tel_de_ville_d%27Oran' },
         { titre: 'Wikipédia, « Théâtre régional d’Oran »', url: 'https://fr.wikipedia.org/wiki/Th%C3%A9%C3%A2tre_r%C3%A9gional_d%27Oran' },
+        { titre: 'Petit Futé, « Place du 1er-Novembre, hôtel de ville et théâtre »', url: 'https://petitfute.com/v41760-oran/c1173-visites-points-d-interet/c975-rue-place-quartier/109771-place-du-1er-novembre-hotel-de-ville-et-theatre.html' },
         { titre: 'Université de Stirling, « The Sidi-Brahim Monument »', url: 'https://pieds-noirs.stir.ac.uk/the-sidi-brahim-monument/' },
       ],
     },
