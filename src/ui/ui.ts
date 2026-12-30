@@ -73,7 +73,7 @@ export class UI {
         <label>Sensibilité de la caméra<input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
         <label>Qualité graphique<select id="qualite"><option value="auto">Automatique</option><option value="basse">Basse</option><option value="moyenne">Moyenne</option><option value="haute">Haute</option></select></label>
         <label>Graphisme<select id="graphisme" aria-describedby="graphisme-note"><option value="realiste">Réaliste</option><option value="classique">Classique (plus léger)</option></select></label>
-        <label id="ligne-soir" hidden>Ambiance du lieu (essai)<select id="soir"><option value="soir">Soir après la pluie</option><option value="normale">Normale</option></select></label>
+        <label id="ligne-soir" hidden>Ambiance du lieu (essai)<select id="soir"><option value="soir">Soir</option><option value="normale">Normale</option></select></label>
         <p id="graphisme-note" class="note" role="status"></p>
         <dl class="touches"><div><dt>Marcher</dt><dd>ZQSD ou flèches</dd></div><div><dt>Courir</dt><dd>Maj</dd></div>${city.depart.voiture ? '<div><dt>Frein à main</dt><dd>Espace</dd></div><div><dt>Voiture</dt><dd>F</dd></div>' : ''}<div><dt>Lire l’affiche, entrer</dt><dd>E</dd></div><div><dt>Changer de lieu</dt><dd>M</dd></div></dl>
         <button class="discret" data-partager aria-haspopup="dialog">Partager DZHome</button>

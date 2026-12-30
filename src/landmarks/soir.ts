@@ -30,11 +30,11 @@ export class Soir {
   private echanges: [THREE.Mesh, THREE.Material][] = [];
   private readonly vitres: THREE.MeshBasicMaterial; private readonly halos: THREE.PointsMaterial; private readonly pied: THREE.Mesh;
   private cible?: THREE.WebGLRenderTarget; private readonly oeil = new THREE.PerspectiveCamera(); private image = 0;
-  /** Reflets calculés à chaque image ; les téléphones modestes se contentent de l'image fixe des alentours. */
+  /** Reflets calculés en direct, sur PC seulement : les téléphones se contentent de l'image fixe des alentours, qui ne coûte rien. */
   miroir: boolean;
 
   constructor(private readonly groupe: THREE.Group, private readonly d: DecorSoir, private readonly level: Level) {
-    this.miroir = level !== 'basse';
+    this.miroir = level === 'haute';
     this.objets.name = 'realiste';
     groupe.updateMatrixWorld(true); this.u.uOrigine.value.set(0, d.sol, 0).applyMatrix4(groupe.matrixWorld); this.u.uRang.value.set(...d.rang, d.vitrines);
     const r = rng(1911);
@@ -56,7 +56,7 @@ export class Soir {
 
   /** Feuilles sèches poussées par le vent, plus serrées près des bordures. */
   private joncher(r: () => number) {
-    const g = new THREE.BufferGeometry(), n = { haute: 2600, moyenne: 1500, basse: 400 }[this.level];
+    const g = new THREE.BufferGeometry(), n = { haute: 1800, moyenne: 600, basse: 300 }[this.level];
     g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.5, 0.2, 0.09, -0.08, 0, 0.02, 0.5, -0.2, 0.12, 0.05], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); g.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7 }), h = new THREE.InstancedMesh(g, m, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
     for (let i = 0; i < n; i++) {
@@ -70,27 +70,28 @@ export class Soir {
   /** Copie mouillée d'un revêtement : plus sombre, luisant, avec des flaques dans les creux. */
   private mouiller(de: THREE.MeshStandardMaterial) {
     if (this.mouillees.has(de)) return this.mouillees.get(de)!;
-    const m = de.clone(), planaire = this.level !== 'basse', fin = this.level === 'haute';
+    const m = de.clone(), planaire = this.level === 'haute';
     m.onBeforeCompile = (s, r) => {
       de.onBeforeCompile(s, r); Object.assign(s.uniforms, this.u);
-      s.fragmentShader = 'uniform sampler2D uReflet; uniform mat4 uMatR; uniform float uMouille, uMiroir, uLampe; uniform vec3 uOrigine; uniform vec4 uRang;\n' + s.fragmentShader
+      s.fragmentShader = 'uniform sampler2D uReflet; uniform mat4 uMatR; uniform float uMouille, uMiroir, uLampe; uniform vec3 uOrigine; uniform vec4 uRang;\nvec3 borner(vec3 c, float m){ return c * min(1., m / max(max(c.r, max(c.g, c.b)), 1e-4)); }\n' + s.fragmentShader
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-          float platR = smoothstep(.9, .98, abs(nR.y)), creuxS = texture2D(uBruit, vMonde.xz * vec2(.034, .047) + .37).g * .8 + texture2D(uBruit, vMonde.xz * .21).r * .2;
-          float mouilS = platR * uMouille, flaqueS = smoothstep(.565, .61, creuxS) * mouilS; mouilS *= .55 + .45 * smoothstep(.3, .55, creuxS);
-          diffuseColor.rgb *= mix(vec3(1.), vec3(.5, .52, .56), mouilS) * (1. - flaqueS * .45);
-          roughnessFactor = mix(mix(roughnessFactor, .3, mouilS), .05, flaqueS);`)
+          float platR = smoothstep(.9, .98, abs(nR.y)), creuxS = ${planaire ? 'texture2D(uBruit, vMonde.xz * vec2(.034, .047) + .37).g * .8 + texture2D(uBruit, vMonde.xz * .21).r * .2' : 'texture2D(uBruit, vMonde.xz * vec2(.034, .047) + .37).g'};
+          float mouilS = platR * uMouille, flaqueS = ${planaire ? 'smoothstep(.63, .68, creuxS) * mouilS' : '0.'}; mouilS *= .55 + .45 * smoothstep(.3, .55, creuxS);
+          diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .62, .66), mouilS) * (1. - flaqueS * .45);
+          roughnessFactor = mix(mix(roughnessFactor, .6, mouilS), .12, flaqueS);`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           vec3 hautS = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); normal = normalize(mix(normal, hautS, max(flaqueS * .985, mouilS * .35)));`)
         .replace('#include <opaque_fragment>', `${planaire ? `
           { vec3 nS = inverseTransformDirection(normal, viewMatrix), vS = normalize(cameraPosition - vMonde); vec4 cS = uMatR * vec4(vMonde.x, uOrigine.y, vMonde.z, 1.); vec2 uS = cS.xy / cS.w + nS.xz * vec2(.32, .5) * (1. - flaqueS * .7);
             float flouS = mix(3., .4, flaqueS), etS = mix(.05, .006, flaqueS);
-            vec3 refS = ${fin ? '(textureLod(uReflet, uS, flouS).rgb * 2. + textureLod(uReflet, uS + vec2(0., etS), flouS).rgb + textureLod(uReflet, uS - vec2(0., etS), flouS).rgb + textureLod(uReflet, uS + vec2(0., etS * 2.2), flouS + .5).rgb) * .2' : 'textureLod(uReflet, uS, flouS).rgb'};
-            float fS = .05 + .95 * pow(1. - saturate(vS.y), 3.2); outgoingLight = mix(outgoingLight, refS, mouilS * uMiroir * fS * mix(.62, 1., flaqueS)); }` : ''}
+            vec3 refS = ${planaire ? '(textureLod(uReflet, uS, flouS).rgb * 2. + textureLod(uReflet, uS + vec2(0., etS), flouS).rgb + textureLod(uReflet, uS - vec2(0., etS), flouS).rgb + textureLod(uReflet, uS + vec2(0., etS * 2.2), flouS + .5).rgb) * .2' : 'textureLod(uReflet, uS, flouS).rgb'};
+            refS = borner(refS, .55); float fS = .05 + .95 * pow(1. - saturate(vS.y), 3.2); outgoingLight = mix(outgoingLight, refS, mouilS * uMiroir * fS * mix(.3, .8, flaqueS)); }` : ''}
           { vec3 lS = vMonde - uOrigine; vec2 dS = vec2(mod(lS.x - uRang.x + uRang.y * .5, uRang.y) - uRang.y * .5, lS.z - uRang.z);
             float lueurS = exp(-dot(dS * vec2(1., .7), dS * vec2(1., .7)) / 13.) + .75 * exp(-abs(uRang.w - lS.z) / 2.6);
             outgoingLight += diffuseColor.rgb * vec3(1., .56, .22) * lueurS * uLampe * 1.5; }
           #include <opaque_fragment>`);
-      if (planaire) s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectSpecular *= 1. - mouilS * uMiroir * .9;');
+      // Le soleil ne laisse qu'une lueur douce sur le sol, jamais de tache éblouissante.
+      s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.directSpecular = borner(reflectedLight.directSpecular * mix(1., .22, platR), .16); reflectedLight.indirectSpecular = borner(reflectedLight.indirectSpecular * (1. - mouilS * uMiroir * .9), .2);');
     };
     const cle = de.customProgramCacheKey(); m.customProgramCacheKey = () => `mouille-${cle}`;
     this.mouillees.set(de, m); return m;
@@ -118,7 +119,7 @@ export class Soir {
   refleter(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, cacher: THREE.Object3D[]) {
     const y = this.u.uOrigine.value.y; if (!this.miroir || cam.position.y < y + 0.05) return;
     if (this.cible && this.image++ % 2) return;
-    const k = this.level === 'haute' ? 0.5 : 0.34, t = renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(k).floor();
+    const k = this.level === 'haute' ? 0.36 : 0.34, t = renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(k).floor();
     this.cible ??= new THREE.WebGLRenderTarget(t.x, t.y, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     if (this.cible.width !== t.x || this.cible.height !== t.y) this.cible.setSize(t.x, t.y);
     const o = this.oeil, p = new THREE.Vector3(), v = new THREE.Vector3(), h = new THREE.Vector3(0, 1, 0);

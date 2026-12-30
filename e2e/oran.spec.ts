@@ -293,7 +293,7 @@ test('le graphisme réaliste se choisit, se quitte et suit le visiteur dans Oran
   expect(errors).toEqual([]);
 });
 
-test('le Front de mer s’affiche le soir après la pluie, et l’ambiance se quitte sans trace', async ({ page }) => {
+test('le Front de mer s’affiche le soir, et l’ambiance se quitte sans trace', async ({ page }) => {
   const errors = await start(page, 'place-1er-novembre');
   const heure = () => page.evaluate(() => __dz.hour), depart = await heure();
   const etat = () => page.evaluate(() => { const g = __dz; let mouille = 0; g.dehors.traverse((o: any) => { if (o.isMesh && String(o.material.customProgramCacheKey?.()).startsWith('mouille')) mouille++; }); return { soir: !!g.soir, mouille: mouille > 3, ciel: g.sky.soir > 0.5, couche: Math.abs(g.hour - 19.2) < 0.01 }; });

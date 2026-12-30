@@ -265,7 +265,7 @@ export class Game {
       this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit']));
     }
     laine.value = this.soir ? 1 : 0; this.habiller();
-    if (this.contact) this.contact.enabled = !!r && !this.sansContact;
+    if (this.contact) this.contact.enabled = !!r && !this.soir && !this.sansContact;
     if (r) { this.fige++; try { await r.chauffer(this.renderer, this.scene, this.cam, this.sky.ciel, !this.composer); } finally { this.fige--; } }
   }
   /** Accorde l'exposition, et la salle visitée, au mode affiché. */
@@ -587,7 +587,7 @@ export class Game {
     for (const [l, m] of this.landmarks) m.group.visible = haut || l.repere || l === this.lieu || Math.hypot(l.position[0] - p.x, l.position[1] - p.z) < q.monuments;
     for (const [l, m] of this.landmarks) for (const d of m.proches ?? []) d.objet.visible = l === this.lieu && !haut && Math.hypot(d.x - p.x, d.z - p.z) < d.portee;
     if (soir && !haut) this.soir!.refleter(this.renderer, this.scene, this.cam, this.horsReflet());
-    if (this.image++ % q.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true;
+    if (this.image++ % (soir && this.input.touch ? 4 : q.shadowEvery) === 0) this.renderer.shadowMap.needsUpdate = true;
     if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.cam);
   }
 
@@ -633,11 +633,11 @@ export class Game {
       this.lourd = this.fps < 54 ? this.lourd + dt : 0;
       if (this.lourd > 1.5) { this.contact.enabled = false; this.sansContact = true; this.repit = 3; return; }
     }
-    // Puis les reflets du sol mouillé, sur téléphone : l'image fixe des alentours les remplace.
-    if (this.input.touch && this.soir?.miroir) { this.lourd = this.fps < 32 ? this.lourd + dt : 0; if (this.lourd > 2.5) { this.soir.miroir = false; this.lourd = 0; this.repit = 3; return; } }
+    // Puis les reflets du sol mouillé : l'image fixe des alentours les remplace.
+    if (this.soir?.miroir) { this.lourd = this.fps < 45 ? this.lourd + dt : 0; if (this.lourd > 2.5) { this.soir.miroir = false; this.lourd = 0; this.repit = 3; return; } }
     // Téléphone : la netteté s'ajuste d'abord, par petites touches, avant de changer de niveau.
     if (this.input.touch && (this.depuis += dt) > 1.5) {
-      const e = this.fps < 34 ? Math.max(0.6, this.echelle - 0.1) : this.fps > 54 ? Math.min(1, this.echelle + 0.05) : this.echelle;
+      const e = this.fps < 34 ? Math.max(0.6, this.echelle - 0.1) : this.fps < 48 ? Math.min(this.echelle, Math.max(0.75, this.echelle - 0.1)) : this.fps > 56 ? Math.min(1, this.echelle + 0.05) : this.echelle;
       this.depuis = 0;
       if (e !== this.echelle) { this.echelle = e; this.resize(); }
     }
