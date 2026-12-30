@@ -5,6 +5,7 @@ import { archBand, at, Builder, horseshoe, plate, rect, shift, type MatKey, type
 import { Site } from '../site';
 import type { LandmarkFactory } from '../types';
 import { boule, fuseau, immeuble, peinture, TOUR, v3 } from './outils';
+import { tramway } from './tram';
 
 export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   const s = new Site(place, hm, mats), b = s.b, r = rng(61), P: MatKey = 'pierreBlonde', C: MatKey = 'pierreBlanche';
@@ -201,16 +202,19 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   const mats2: P2[] = [[-0.6, 11.4], [16.6, 11.4], [-0.4, 29.2], [16.4, 29.2], [-16.5, -6.8], [32.5, -6.8], [-16.5, 11.5], [32.5, 11.5]]; mats2.forEach(([x, z], i) => mat(x, z, i % 2 ? 0.4 : 2.7));
   for (const [i, j] of [[2, 0], [0, 6], [3, 1], [1, 7]]) { const [x, z] = mats2[i], [x2, z2] = mats2[j], c = new THREE.QuadraticBezierCurve3(v3(x, 6.4, z), v3((x + x2) / 2, 4.4, (z + z2) / 2), v3(x2, 6.4, z2)), n = 8; geo(undefined, 'fer', new THREE.TubeGeometry(c, 16, 0.012, 4)); for (let q = 1; q < n; q++) { const p = c.getPoint(q / n); geo(undefined, 'blanc', boule(0.17, 0.17, 0.17, p.x, p.y - 0.2, p.z)); } }
 
-  // --- Rue devant l'hôtel de ville, bordures, rails et immeubles voisins ---------------
-  box(at(0, 0, 0), 'bitume', 97, 0.06, 5.2, 16, 0.09, -11.4); for (const z of [-14.1, -8.7]) for (let i = 0; i < 64; i++) box(at(0, 0, 0), i % 2 ? 'rougeUse' : 'blanc', 1.5, 0.2, 0.2, -31.2 + i * 1.5, 0.1, z);
+  // --- Tramway : arrive de l'est, longe le nord, tourne devant le théâtre et descend à l'ouest de la mairie ---
+  const ici = (x: number, z: number, r: number): [number, number, number] => [-69 - x, 3 - z, r];
+  const tram = tramway(s, [ici(70, -56.3, 0), ici(2, -56.3, 30), ici(-24, -39.5, 30), ici(-105.6, -39.5, 20), ici(-105.6, -5, 40), ici(-111, 22, 40), ici(-111, 60, 30), ici(-140.6, 92, 30), ici(-139.6, 150, 0)], [[-36, 42.5], [42, -46]]);
+
+  // --- Rue devant l'hôtel de ville, bordures et immeubles voisins ----------------------
+  box(at(0, 0, 0), 'bitume', 97, 0.06, 5.2, 16, 0.09, -11.4); for (const z of [-14.1, -8.7]) for (let i = 0; i < 64; i++) if (tram.eloigne(-31.2 + i * 1.5, z) > 4.4) box(at(0, 0, 0), i % 2 ? 'rougeUse' : 'blanc', 1.5, 0.2, 0.2, -31.2 + i * 1.5, 0.1, z);
   for (let i = 0; i < 9; i++) box(at(0, 0, 0), 'blanc', 0.5, 0.02, 4.4, 4 + i, 0.135, -11.4);
-  for (const z of [40.5, 42, 44, 45.5]) b.box('fer', 97, 0.05, 0.09, 16, 0.1, z, false);
   immeuble(b, at(48.5, 0, -5.5, -Math.PI / 2), { w: 11, d: 12, etages: 5, mur: C, volets: 'boisRouge', balcons: 'tous' }); immeuble(b, at(48.5, 0, 35, -Math.PI / 2), { w: 13, d: 12, etages: 5, mur: 'enduitGris', volets: 'voletGris', balcons: 'tous' });
   for (const z of [2.2, 25.8]) arbres.push([50.5, z, 'palmier', 1.35]);
 
   const objets = det.build().group; s.extra.add(objets); objets.traverse((o) => { o.castShadow = false; }); // trop petites pour que leur ombre compte
   return { ...s.finish({
-    zones: [[-22, -44, 72, 47], [-31, -26, -22, 47]], arbres, focus: [8, 10, -20],
-    plan: [[[-21, -39], [37, -39], [37, -24], [-21, -24]], [[47.5, 4], [70, 4], [70, 24], [47.5, 24]], [[4.6, 0], [11.4, 0], [11.4, 7], [4.6, 7]], eau],
-  }), proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
+    zones: [[-22, -44, 72, 47], [-31, -26, -22, 47], ...tram.zones], arbres, focus: [8, 10, -20],
+    plan: [[[-21, -39], [37, -39], [37, -24], [-21, -24]], [[47.5, 4], [70, 4], [70, 24], [47.5, 24]], [[4.6, 0], [11.4, 0], [11.4, 7], [4.6, 7]], eau, tram.plan],
+  }), anime: tram.anime, rame: tram.rame, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };

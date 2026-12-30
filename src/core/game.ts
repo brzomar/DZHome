@@ -68,6 +68,8 @@ export class Game {
     'sacre-coeur': { invite: 'Entrer dans la bibliothèque', faire: bibliotheque },
   };
   private solides = new Set<Place>();
+  private caisses?: RAPIER.RigidBody[];
+  private coups = 0;
   /** Part de la densité de pixels réellement utilisée, ajustée à la vitesse du téléphone. */
   private echelle = 1;
   private depuis = 0;
@@ -258,6 +260,14 @@ export class Game {
     addTrimesh(this.world, this.landmarks.get(l)!.vertices);
   }
 
+  /** Les caisses en circulation arrêtent le visiteur et la caméra. */
+  private rames() {
+    const r = this.lieu && this.landmarks.get(this.lieu)?.rame;
+    if (!r) return;
+    this.caisses ??= r.caisses.map((c) => { const corps = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); this.world.createCollider(RAPIER.ColliderDesc.cuboid(c.l + 0.2, 1.65, 1.3).setCollisionGroups(GROUPS.decor), corps); return corps; });
+    r.caisses.forEach((c, i) => { const q = this.caisses![i]; q.setTranslation({ x: c.x, y: c.visible ? c.y + 1.7 : -500, z: c.z }, true); q.setRotation({ x: 0, y: Math.sin(c.cap / 2), z: 0, w: Math.cos(c.cap / 2) }, true); });
+  }
+
   private salle(id: string) {
     let s = this.salles.get(id);
     if (!s) {
@@ -305,7 +315,10 @@ export class Game {
   private ecouter(dt: number) {
     const p = this.focus(), id = this.lieu?.id, eaux: Record<string, [number, number, number]> = { 'el-ourit': [230, 112, 1], 'mechouar': [0, 89, 0.22], 'grande-mosquee': [0, -82, 0.18], 'front-de-mer': [75, -112, 0.3] };
     const e = id ? eaux[id] : undefined, milieu = this.dedans ? (this.dedans.lieu.id === 'beni-add' ? 'grotte' : 'silence') : this.ui.screen === 'accueil' ? 'silence' : 'dehors';
-    this.ambiance.update(dt, this.elapsed, { eau: e ? Math.hypot(p.x - e[0], p.z - e[1]) : 1e3, debit: e?.[2] ?? 0, nuit: this.sky.night, milieu });
+    const r = milieu === 'dehors' && this.ui.screen === 'jeu' && this.lieu ? this.landmarks.get(this.lieu)?.rame : undefined;
+    const loin = r ? Math.min(1e3, ...r.caisses.filter((k) => k.visible).map((k) => Math.hypot(k.x - p.x, k.z - p.z))) : 1e3;
+    if (r && r.coups !== this.coups) { this.coups = r.coups; this.ambiance.cloche(1 / (1 + (loin / 22) ** 2)); }
+    this.ambiance.update(dt, this.elapsed, { rame: r ? Math.min(1, r.elan) / (1 + (loin / 13) ** 2) : 0, eau: e ? Math.hypot(p.x - e[0], p.z - e[1]) : 1e3, debit: e?.[2] ?? 0, nuit: this.sky.night, milieu });
   }
 
   /** Coins de la zone de promenade, en coordonnées monde. */
@@ -317,10 +330,11 @@ export class Game {
     const l = this.lieu;
     if (!l || this.dedans) { this.character.limite = null; return; }
     const [x0, z0, x1, z1] = l.zone, [px, pz] = l.position, s = Math.sin(l.cap), c = Math.cos(l.cap);
+    const rame = this.landmarks.get(l)?.rame;
     this.character.sol = (x, z) => this.hm.height(x, z);
     this.character.limite = (x, z) => {
-      const dx = x - px, dz = z - pz, u = clamp(dx * c - dz * s, x0, x1), v = clamp(dx * s + dz * c, z0, z1);
-      return [px + u * c + v * s, pz - u * s + v * c];
+      const dx = x - px, dz = z - pz, u = clamp(dx * c - dz * s, x0, x1), v = clamp(dx * s + dz * c, z0, z1), wx = px + u * c + v * s, wz = pz - u * s + v * c;
+      return rame ? rame.pousser(wx, wz) : [wx, wz];
     };
   }
 
@@ -481,7 +495,9 @@ export class Game {
     this.mats.eau.bumpMap!.offset.set(this.elapsed * 0.012, this.elapsed * 0.03);
     this.mats.mer.bumpMap!.offset.set(this.elapsed * 0.02, this.elapsed * 0.035);
     this.mats.bassin.bumpMap!.offset.set(this.elapsed * 0.01, -this.elapsed * 0.02);
-    if (!this.dedans) for (const l of this.landmarks.values()) l.anime?.(this.elapsed);
+    const ici = this.lieu && this.landmarks.get(this.lieu);
+    if (!this.dedans) for (const l of this.landmarks.values()) l.anime?.(this.elapsed, l === ici ? this.character.position : null);
+    this.rames();
     this.ecouter(dt);
     const haut = ciel || this.aerien.vol > 0.35;
     for (const [l, m] of this.landmarks) m.group.visible = haut || l.repere || l === this.lieu || Math.hypot(l.position[0] - p.x, l.position[1] - p.z) < q.monuments;

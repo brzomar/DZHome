@@ -95,7 +95,7 @@ export const oran: City = {
       histoire: [
         'L’hôtel de ville est inauguré en 1886. Son grand escalier intérieur est en onyx d’Aïn Tekbalet, une pierre translucide de la région.',
         'Il borde le côté sud de la place. Deux lions de bronze gardent l’entrée, œuvre du sculpteur animalier Auguste Cain. Ils rappellent le nom arabe de la ville, Wahran, que la tradition relie à deux lions.',
-        'À l’ouest de la place, le théâtre ouvre officiellement en 1908. Il porte aujourd’hui le nom d’Abdelkader Alloula, dramaturge qui a marqué cette maison. Au centre, l’obélisque vient d’un monument inauguré en 1898, dû au sculpteur Jules Dalou.',
+        'À l’ouest de la place, le théâtre ouvre officiellement en 1908. Il porte aujourd’hui le nom d’Abdelkader Alloula, dramaturge qui a marqué cette maison. Au centre, l’obélisque vient d’un monument inauguré en 1898, dû au sculpteur Jules Dalou. Le tramway contourne la place et passe devant le théâtre.',
       ],
       reperes: [
         { date: '1886', texte: 'Inauguration de l’hôtel de ville' },

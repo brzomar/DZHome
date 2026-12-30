@@ -213,3 +213,22 @@ for (const [w, h] of [[360, 640], [390, 844], [740, 340], [1280, 720]]) test(`l�
   for (const a of b) { expect(a.g, a.s).toBeGreaterThanOrEqual(0); expect(a.d, a.s).toBeLessThanOrEqual(w); expect(a.h, a.s).toBeGreaterThanOrEqual(0); expect(a.b, a.s).toBeLessThanOrEqual(h); }
   for (const i of b.slice(0, 6)) for (const j of b.slice(0, 6)) if (i.s < j.s) expect(i.d <= j.g || j.d <= i.g || i.b <= j.h || j.b <= i.h, `${i.s} / ${j.s}`).toBe(true);
 });
+
+test('le tramway s’arrête devant le visiteur, repart et ne le traverse jamais', async ({ page }) => {
+  const errors = await start(page, 'place-1er-novembre');
+  const r = await page.evaluate(() => {
+    const g = __dz, m = g.landmarks.get(g.lieu), rame = m.rame, p = g.character.position; g.renderer.setAnimationLoop(null);
+    let t = g.elapsed; const rouler = (s: number) => { for (let i = 0; i < s * 30; i++) { t += 1 / 30; m.anime(t, p); g.rames(); g.tick(); g.tick(); } };
+    const pres = () => Math.min(...rame.caisses.map((c: any) => { const dx = p.x - c.x, dz = p.z - c.z, s = Math.sin(c.cap), k = Math.cos(c.cap); return Math.max(Math.abs(dx * k - dz * s) - c.l, Math.abs(dx * s + dz * k) - 1.32); }));
+    const poser = (x: number, z: number) => g.character.teleport(x, g.hm.height(x, z) + 0.4, z, 0);
+    // La rame arrive par l'est sur la voie nord : le visiteur l'attend au coin du théâtre.
+    poser(-105.6 - 1.8, -8); rouler(40); const arret = { elan: rame.elan, pres: pres(), z: p.z, coups: rame.coups };
+    poser(-90, -10); rouler(12); const suite = { elan: rame.elan, z: rame.caisses[0].z };
+    const c = rame.caisses[3]; poser(c.x + 0.3, c.z); rouler(0.2); const dehors = pres(), hors = Math.hypot(p.x - c.x, p.z - c.z);
+    poser(-90, -10); rouler(60); return { arret, suite, dehors, hors, retour: rame.caisses.some((k: any) => k.visible) || rame.elan === 0 };
+  });
+  expect(r.arret.elan).toBeLessThan(0.02); expect(r.arret.pres).toBeGreaterThan(1.5); expect(r.arret.pres).toBeLessThan(5); expect(Math.abs(r.arret.z + 8)).toBeLessThan(0.3); expect(r.arret.coups).toBeGreaterThan(1);
+  expect(r.suite.elan).toBeGreaterThan(0.8); expect(r.suite.z).toBeGreaterThan(20);
+  expect(r.dehors).toBeGreaterThan(0.2); expect(r.hors).toBeLessThan(6); expect(r.retour).toBe(true);
+  expect(errors).toEqual([]);
+});

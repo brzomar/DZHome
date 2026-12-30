@@ -3,6 +3,8 @@ import { clamp, damp } from './math';
 export interface Ecoute {
   /** Mètres jusqu'à l'eau la plus proche, et force de cette eau (cascade 1, fontaine 0,3). */
   eau: number; debit: number;
+  /** Roulement du tramway proche, de 0 à 1. */
+  rame: number;
   /** De 0 (jour) à 1 (nuit). */
   nuit: number;
   milieu: 'dehors' | 'grotte' | 'silence';
@@ -54,7 +56,7 @@ export class Ambiance {
     const vers = (k: 'vent' | 'eau' | 'grave', but: number, n: GainNode) => { this.g[k] = damp(this.g[k], but, 1.6, dt); n.gain.value = this.g[k]; };
     vers('vent', dehors * rafale * 0.16, this.vent); this.souffle.frequency.value = 240 + rafale * 260;
     vers('eau', dehors * e.debit * 0.55 / (1 + (e.eau / 16) ** 2), this.eau);
-    vers('grave', e.milieu === 'grotte' ? 0.3 : 0, this.grave);
+    vers('grave', e.milieu === 'grotte' ? 0.3 : e.rame * 0.75, this.grave);
     if (t < this.prochain) return;
     if (e.milieu === 'grotte') { this.goutte(c); this.prochain = t + 0.7 + Math.random() * 2.6; }
     else if (dehors && e.nuit < 0.4) { this.oiseau(c); this.prochain = t + 1.2 + Math.random() * 4.5; }
@@ -67,6 +69,12 @@ export class Ambiance {
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(force, t + Math.min(0.012, duree / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
     o.connect(g).connect(vers); o.start(t); o.stop(t + duree + 0.02);
     o.onended = () => { o.disconnect(); g.disconnect(); };
+  }
+  /** Deux coups de cloche du tramway, plus ou moins proches. */
+  cloche(force: number) {
+    const c = this.ctx;
+    if (!c || !this.actif || c.state !== 'running') return;
+    for (const d of [0, 0.32]) for (const [f, g] of [[1180, 0.1], [2360, 0.045], [3190, 0.03]]) this.note(c, f, f * 0.995, d, 0.7, g * force, this.sortie);
   }
   private oiseau(c: AudioContext) {
     const p = c.createStereoPanner(), f = 2300 + Math.random() * 1900, n = 2 + Math.floor(Math.random() * 5), k = 0.012 + Math.random() * 0.03;

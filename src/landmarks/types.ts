@@ -4,6 +4,15 @@ import type { Heightmap } from '../world/heightmap';
 import type { Materials } from './kit';
 import type { Kind } from '../world/vegetation';
 
+/** Véhicule articulé en circulation, en coordonnées monde. */
+export interface Rame {
+  caisses: { x: number; y: number; z: number; cap: number; /** Demi-longueur. */ l: number; visible: boolean }[];
+  /** Coups de cloche donnés depuis le départ. */
+  coups: number;
+  /** Allure, de 0 (arrêt) à 1 et plus. */
+  elan: number;
+  pousser(x: number, z: number): [number, number];
+}
 export interface Landmark {
   group: THREE.Group;
   /** Petits détails, dessinés seulement à moins de `portee` mètres du visiteur (position monde). */
@@ -18,7 +27,9 @@ export interface Landmark {
   plan: [number, number][][];
   /** Portes vers la scène intérieure, dans le même ordre que ses seuils, en coordonnées monde. */
   /** Pièces mobiles, animées à chaque image. */
-  anime?: (t: number) => void;
+  anime?: (t: number, visiteur?: THREE.Vector3 | null) => void;
+  /** Rame en circulation, que le visiteur ne peut pas traverser. */
+  rame?: Rame;
   portes: { position: THREE.Vector3; cap: number }[];
 }
 export type LandmarkFactory = (place: Place, hm: Heightmap, mats: Materials) => Landmark;
