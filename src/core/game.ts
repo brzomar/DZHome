@@ -85,6 +85,8 @@ export class Game {
   /** Scène intérieure en cours, et porte par laquelle on est entré. */
   dedans: { salle: Interior; lieu: Place; porte: number } | null = null;
   private passage = false;
+  /** Fin de la mise en place du graphisme pour le lieu où l'on arrive. */
+  private pret: Promise<void> = Promise.resolve();
   /** Lieu où l'on se promène ; aucun tant qu'on n'a pas choisi sur la carte. */
   lieu: Place | null = null;
   private bornes!: Bornes;
@@ -107,7 +109,7 @@ export class Game {
       close: () => this.resume(),
       action: (a) => this.action(a),
       quality: (q) => { this.save.qualite = q; store(this.save); this.setLevel(q === 'auto' ? detect(this.input.touch) : q); },
-      graphisme: (on) => { this.save.realiste = on; store(this.save); void this.graphisme(); },
+      graphisme: (on) => { this.save.classique = !on; store(this.save); void this.graphisme(); },
       sensitivity: (v) => { this.save.sensibilite = v; this.input.sensitivity = v; store(this.save); },
       hour: (h) => { this.hour = h; },
       son: (on) => { this.save.son = on; store(this.save); this.ambiance.activer(on); },
@@ -221,17 +223,17 @@ export class Game {
   private vrai: Realiste | null = null;
   /** Met l'image en accord avec le réglage « Graphisme » et le lieu visité. */
   async graphisme() {
-    const l = this.lieu, voulu = () => this.save.realiste && this.lieu === l;
+    const l = this.lieu, voulu = () => !this.save.classique && this.lieu === l;
     if (!l) return;
-    if (!REALISTES.includes(this.city.id)) { this.ui.noteGraphisme(this.save.realiste ? 'Le mode réaliste n’existe pas encore dans cette ville.' : undefined); return; }
-    if (this.save.realiste) {
+    if (!REALISTES.includes(this.city.id)) { this.ui.noteGraphisme(!this.save.classique ? 'Le mode réaliste n’existe pas encore dans cette ville.' : undefined); return; }
+    if (!this.save.classique) {
       const r = this.rendu ??= new Realiste(this.dehors, this.mats, this.level, this.town, this.city.id);
       this.ui.noteGraphisme('Chargement des matières…');
       try { await r.preparer(l.id, this.landmarks.get(l)!, this.interieurs[l.id]?.matieres ?? [], this.renderer, this.scene, this.cam); } catch { if (voulu()) this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
       if (!voulu()) { if (this.lieu === l) this.ui.noteGraphisme(); return; }
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
-    const r = this.save.realiste ? this.rendu! : null;
+    const r = this.save.classique ? null : this.rendu!;
     const change = this.vrai !== r;
     if (change) this.repit = 4;
     if (!r && this.vrai) { this.vrai.retirer(); this.vrai.tisser(this.character.object, false); }
@@ -278,7 +280,7 @@ export class Game {
   voyager(l: Place) {
     if (this.passage) return;
     if (l === this.lieu) { this.resume(); return; }
-    return this.fondu(() => { this.poser(l); this.ui.show('jeu'); });
+    return this.fondu(() => { this.poser(l); this.ui.show('jeu'); return Promise.race([this.pret, new Promise<void>((f) => setTimeout(f, 3000))]); });
   }
 
   /** Installe le visiteur à l'entrée d'un lieu, face au monument et près de sa borne. */
@@ -287,7 +289,7 @@ export class Game {
     this.dehors.visible = true;
     this.lieu = l;
     this.solidifier(l);
-    void this.graphisme();
+    this.pret = this.graphisme();
     this.aerien.vol = 0; this.sky.setHaze(); this.ombres();
     const { position: [bx, bz], cap } = l.borne, [px, pz] = l.position, sn = Math.sin(cap), cs = Math.cos(cap);
     const k = (px - bx) * cs - (pz - bz) * sn > 0 ? 2.2 : -2.2, x = bx + sn * 4.6 + cs * k, z = bz + cs * 4.6 - sn * k;
@@ -470,11 +472,11 @@ export class Game {
     return rang;
   }
 
-  private async fondu(change: () => void) {
+  private async fondu(change: () => void | Promise<void>) {
     this.passage = true;
     this.input.enabled = false; this.input.release();
     await this.ui.fade(true);
-    change();
+    await change();
     await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
     await this.ui.fade(false);
     this.passage = false;

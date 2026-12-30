@@ -3,11 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const __dz: any;
 
-const start = async (page: Page, lieu: string) => {
+const start = async (page: Page, lieu: string, classique = false) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(() => { localStorage.dzhome ??= JSON.stringify({ version: 1, ville: 'oran' }); });
+  await page.addInitScript((c) => { localStorage.dzhome ??= JSON.stringify({ version: 1, ville: 'oran', classique: c }); }, classique);
   await page.goto('/');
   await page.locator('#accueil [data-ville=oran]').click();
   await page.locator(`#lieux [data-id=${lieu}]`).click();
@@ -247,11 +247,11 @@ test('les lieux où l’on peut entrer sont signalés', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('le graphisme réaliste est facultatif, réversible et suit le visiteur dans Oran', async ({ page }) => {
+test('le graphisme réaliste se choisit, se quitte et suit le visiteur dans Oran', async ({ page }) => {
   const photos: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/matieres/')) photos.push(r.url()); });
   // Le repère « Entrer » de la cathédrale naît à la première visite : on y passe avant de relever l'état de départ.
-  const errors = await start(page, 'sacre-coeur');
+  const errors = await start(page, 'sacre-coeur', true);
   await expect.poll(() => page.evaluate(() => __dz.entrees.size)).toBeGreaterThan(0);
   await poser(page, 'place-1er-novembre');
   // Matières de toute la ville : monuments, immeubles, chaussées, terrain et arbres.
@@ -289,19 +289,30 @@ test('le graphisme réaliste est facultatif, réversible et suit le visiteur dan
   await expect.poll(() => page.evaluate(() => !!__dz.vrai)).toBe(false);
   expect(await matieres()).toEqual(avant);
   await expect.poll(lumiere).toEqual(clair);
-  expect(await page.evaluate(() => JSON.parse(localStorage.dzhome).realiste)).toBe(false);
+  expect(await page.evaluate(() => JSON.parse(localStorage.dzhome).classique)).toBe(true);
   expect(errors).toEqual([]);
 });
 
-test('le graphisme réaliste habille aussi Tlemcen, jusque dans la mosquée et la grotte', async ({ page }) => {
+test('sans les photos de matières, la visite se fait en graphisme classique', async ({ page }) => {
+  await page.route('**/matieres/**', (r) => r.abort());
+  await page.goto('/');
+  await page.locator('#accueil [data-ville=tlemcen]').click();
+  await page.locator('#lieux [data-id=mansourah]').click();
+  await expect.poll(() => page.evaluate(() => !__dz.passage && __dz.lieu?.id), { timeout: 20_000 }).toBe('mansourah');
+  expect(await page.evaluate(() => [!!__dz.vrai, __dz.input.enabled])).toEqual([false, true]);
+  await expect(page.locator('#graphisme-note')).toContainText('Chargement impossible');
+});
+
+test('le graphisme réaliste, affiché par défaut, habille aussi Tlemcen, jusque dans la mosquée et la grotte', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(() => { localStorage.dzhome ??= JSON.stringify({ version: 1, ville: 'tlemcen', realiste: true }); });
+  await page.addInitScript(() => { localStorage.dzhome ??= JSON.stringify({ version: 1, ville: 'tlemcen', realiste: false }); });
   await page.goto('/');
   await page.locator('#accueil [data-ville=tlemcen]').click();
   await page.locator('#lieux [data-id=mansourah]').click();
   const actif = () => page.evaluate(() => !!__dz.vrai && __dz.vrai.lieu === __dz.lieu.id);
   await expect.poll(actif, { timeout: 40_000 }).toBe(true);
+  expect(await page.locator('#graphisme').inputValue()).toBe('realiste');
   // Matières dessinées encore présentes sur le lieu ou dans la salle : aucune des principales ne doit rester.
   const restes = (salle: boolean) => page.evaluate((s) => {
     const g = s ? __dz.salles.get(__dz.lieu.id).group : __dz.landmarks.get(__dz.lieu).group, n = new Map(Object.entries(__dz.mats).map(([k, m]) => [m, k])), r = new Set<string>();

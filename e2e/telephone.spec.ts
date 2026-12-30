@@ -8,6 +8,8 @@ const aller = async (page: Page, id: string) => {
   await page.locator('#accueil [data-ville=tlemcen]').tap();
   await page.locator(`#lieux [data-id=${id}]`).tap();
   await expect(page.locator('#carte')).toBeHidden();
+  // Les gestes ne comptent qu'une fois le lieu affiché.
+  await expect.poll(() => page.evaluate(() => !__dz.passage && !!__dz.lieu), { timeout: 20_000 }).toBe(true);
   await page.waitForTimeout(600);
 };
 

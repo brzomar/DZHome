@@ -184,3 +184,6 @@ body:not(.au-volant) #boutons { display: none; }
   #aide { width: calc(100% - 2rem); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+/* Premier passage dans un lieu : le message n'apparaît que si l'attente dure. */
+#fondu span { position: absolute; inset: auto 0 18%; text-align: center; color: #f4efe4; font-weight: 600; font-size: 1.125rem; opacity: 0; }
+#fondu.visible span { opacity: 1; transition: opacity 0.3s 0.9s; }

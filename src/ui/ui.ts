@@ -62,7 +62,7 @@ export class UI {
       <div class="carte-outils"><button data-zoom="0.75" aria-label="Zoomer">+</button><button data-zoom="1.33" aria-label="Dézoomer">−</button><button data-cadrer>Tout voir</button></div>
     </section>
 
-    <div id="fondu" aria-hidden="true"></div>
+    <div id="fondu" aria-hidden="true"><span>Chargement du lieu…</span></div>
 
     <section id="menu" class="ecran" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="menu-titre" hidden>
       <div class="menu-corps">
@@ -71,7 +71,7 @@ export class UI {
         <label>Heure de la journée <output id="heure-val"></output><input id="heure" type="range" min="0" max="23.9" step="0.1"></label>
         <label>Sensibilité de la caméra<input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
         <label>Qualité graphique<select id="qualite"><option value="auto">Automatique</option><option value="basse">Basse</option><option value="moyenne">Moyenne</option><option value="haute">Haute</option></select></label>
-        <label>Graphisme<select id="graphisme" aria-describedby="graphisme-note"><option value="classique">Classique</option><option value="realiste">Réaliste (essai)</option></select></label>
+        <label>Graphisme<select id="graphisme" aria-describedby="graphisme-note"><option value="realiste">Réaliste</option><option value="classique">Classique (plus léger)</option></select></label>
         <p id="graphisme-note" class="note" role="status"></p>
         <dl class="touches"><div><dt>Marcher</dt><dd>ZQSD ou flèches</dd></div><div><dt>Courir</dt><dd>Maj</dd></div>${city.depart.voiture ? '<div><dt>Frein à main</dt><dd>Espace</dd></div><div><dt>Voiture</dt><dd>F</dd></div>' : ''}<div><dt>Lire l’affiche, entrer</dt><dd>E</dd></div><div><dt>Changer de lieu</dt><dd>M</dd></div></dl>
         <button class="discret" data-partager aria-haspopup="dialog">Partager DZHome</button>
@@ -87,7 +87,7 @@ export class UI {
     el('#mini').addEventListener('click', () => ev.action('carte'));
     el('#btn-menu').addEventListener('click', () => ev.action('menu'));
     el('#retour').addEventListener('click', () => ev.home());
-    const g = el<HTMLSelectElement>('#graphisme'); g.value = save.realiste ? 'realiste' : 'classique'; g.addEventListener('change', () => ev.graphisme(g.value === 'realiste')); this.noteGraphisme();
+    const g = el<HTMLSelectElement>('#graphisme'); g.value = save.classique ? 'classique' : 'realiste'; g.addEventListener('change', () => ev.graphisme(g.value === 'realiste')); this.noteGraphisme();
     const q = el<HTMLSelectElement>('#qualite'); q.value = save.qualite; q.addEventListener('change', () => ev.quality(q.value as QualityChoice));
     const s = el<HTMLInputElement>('#sens'); s.value = String(save.sensibilite); s.addEventListener('input', () => ev.sensitivity(+s.value));
     const h = el<HTMLInputElement>('#heure'); h.addEventListener('input', () => { ev.hour(+h.value); this.setHour(+h.value); });
@@ -169,7 +169,7 @@ export class UI {
   }
 
   progress(p: number, label: string) { el('.barre i').style.transform = `scaleX(${p})`; el('#etape').textContent = label; }
-  noteGraphisme(t = 'Le mode réaliste existe à Oran et à Tlemcen.') { el('#graphisme-note').textContent = t; }
+  noteGraphisme(t = 'Classique est plus fluide et télécharge moins de données.') { el('#graphisme-note').textContent = t; }
   /** Le nom du lieu est affiché en grand. */
   get titreVisible() { return el('#banniere').classList.contains('visible'); }
   /** Le visiteur a compris comment marcher. */

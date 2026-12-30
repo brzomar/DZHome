@@ -76,7 +76,8 @@ describe('sauvegarde', () => {
     expect(parseSave('{"version":1}').ville).toBe('tlemcen');
     expect(parseSave('{"version":1,"ville":"oran"}').ville).toBe('oran');
     expect(parseSave('{"version":1,"son":true}').son).toBe(true);
-    expect(parseSave('{"version":1}').realiste).toBe(false);
+    expect(parseSave('{"version":1,"realiste":false}').classique).toBe(false);
+    expect(parseSave('{"version":1,"classique":true}').classique).toBe(true);
     expect(parseSave('null').visites).toEqual([]);
     expect(parseSave('{"version":1,"visites":["mansourah","mansourah",3],"sensibilite":99}')).toMatchObject({ visites: ['mansourah'], sensibilite: 1 });
   });
