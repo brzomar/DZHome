@@ -85,6 +85,8 @@ export class Game {
   /** Scène intérieure en cours, et porte par laquelle on est entré. */
   dedans: { salle: Interior; lieu: Place; porte: number } | null = null;
   private passage = false;
+  /** Image arrêtée le temps de préparer les programmes graphiques. */
+  private fige = 0;
   /** Fin de la mise en place du graphisme pour le lieu où l'on arrive. */
   private pret: Promise<void> = Promise.resolve();
   /** Lieu où l'on se promène ; aucun tant qu'on n'a pas choisi sur la carte. */
@@ -243,6 +245,7 @@ export class Game {
     this.sky.realiste = !!r; this.veg.ecorces(r ?? undefined); this.habiller();
     if (r) r.relever(this.renderer, this.scene, this.veg.group, ...l.position); else this.sky.alentours = null;
     if (this.contact) this.contact.enabled = !!r && !this.sansContact;
+    if (r) { this.fige++; try { await r.chauffer(this.renderer, this.scene, this.cam, this.sky.ciel, !this.composer); } finally { this.fige--; } }
   }
   /** Accorde l'exposition, et la salle visitée, au mode affiché. */
   private habiller() {
@@ -521,7 +524,7 @@ export class Game {
     this.last = now;
     const playing = this.ui.screen === 'jeu', ciel = this.ui.screen === 'carte';
     // La carte du pays couvre tout l'écran : seuls les sons finissent de s'éteindre.
-    if (accueil) { this.ecouter(dt); return; }
+    if (accueil || this.fige) { this.ecouter(dt); return; }
     if (raw < 1) this.adapt(raw, playing);
     this.elapsed += dt;
     wind.value = this.elapsed;

@@ -14,7 +14,7 @@ const start = async (page: Page, lieu: string, classique = false) => {
   await expect.poll(() => page.evaluate(() => !__dz.passage && __dz.lieu?.id), { timeout: 20_000 }).toBe(lieu);
   return errors;
 };
-const poser = (page: Page, id: string) => page.evaluate((k) => __dz.poser(__dz.city.lieux.find((l: any) => l.id === k)), id);
+const poser = (page: Page, id: string) => page.evaluate((k) => { __dz.poser(__dz.city.lieux.find((l: any) => l.id === k)); return __dz.pret; }, id);
 /** Suit une suite de points (x, z) en simulant la physique ; rend la position finale. */
 const suivre = (page: Page, depart: [number, number], points: [number, number][], secondes = 30) => page.evaluate(([[x, z], pts, s]) => {
   const g = __dz; g.character.teleport(x, g.hm.height(x, z) + 0.5, z, 0);

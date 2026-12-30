@@ -14,7 +14,7 @@ const start = async (page: Page, lieu = 'mansourah') => {
   return errors;
 };
 /** Installe directement le visiteur dans un lieu. */
-const poser = (page: Page, id: string) => page.evaluate((k) => __dz.poser(__dz.city.lieux.find((l: any) => l.id === k)), id);
+const poser = (page: Page, id: string) => page.evaluate((k) => { __dz.poser(__dz.city.lieux.find((l: any) => l.id === k)); return __dz.pret; }, id);
 /** Fait marcher le personnage en simulant la physique, sans attendre le temps réel. */
 const marche = (page: Page, depart: [number, number, number], cap: number, secondes: number) => page.evaluate(([[x, z, dy], c, s]) => {
   const g = __dz, y = g.dedans ? g.dedans.salle.seuils[0].arrivee.y : g.hm.height(x, z);

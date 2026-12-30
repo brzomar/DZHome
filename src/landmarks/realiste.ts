@@ -252,6 +252,17 @@ export class Realiste {
     const pret = renderer.compileAsync(essai, cam, scene); renderer.toneMapping = THREE.AgXToneMapping; await pret; g.dispose();
   }
 
+  /** Prépare en tâche de fond les programmes de tout ce qui est visible : une fois pour la prise des reflets, une fois pour l'écran. Sans cela, la première image fige l'appareil. */
+  async chauffer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, ciel: THREE.Texture | null, ecran: boolean) {
+    const vus: THREE.Object3D[] = [], lot = new THREE.Group(), cible = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }), avant = renderer.getRenderTarget(), env = scene.environment;
+    scene.traverseVisible((o) => { if (!(o as THREE.Light).isLight && o !== scene) vus.push(o); });
+    lot.traverse = lot.traverseVisible = (f) => { vus.forEach(f); };
+    if (this.heure < 0) scene.environment = ciel;
+    renderer.setRenderTarget(cible); const p = [renderer.compileAsync(lot, cam, scene)]; renderer.setRenderTarget(avant);
+    if (ecran) p.push(renderer.compileAsync(lot, cam, scene));
+    scene.environment = env; await Promise.all(p); cible.dispose();
+  }
+
   /** Nez de marche arrondis, posés sur les arêtes vives. */
   private arrondir(details: THREE.Group, marches: NonNullable<Decor['marches']>) {
     const t = TILE.marbre ?? 1, g = mergeGeometries(marches.map(({ m, l, y, z }) => {
