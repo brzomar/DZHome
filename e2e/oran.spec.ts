@@ -35,6 +35,7 @@ test('la borne de chaque lieu d’Oran se lit en arrivant', async ({ page }) => 
     const p = await suivre(page, [l.x + Math.sin(l.cap) * 6, l.z + Math.cos(l.cap) * 6], [[l.x, l.z]], 4), d = Math.hypot(p.x - l.x, p.z - l.z);
     expect(d, l.id).toBeGreaterThan(0.4); expect(d, l.id).toBeLessThan(1.6);
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))); // l'invite du lieu précédent s'efface à l'image suivante
     await page.getByRole('button', { name: 'Lire l’affiche' }).waitFor();
     await page.keyboard.press('e');
     await expect(page.getByRole('dialog', { name: l.nom })).toBeVisible();

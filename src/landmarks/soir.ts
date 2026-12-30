@@ -13,6 +13,8 @@ export interface DecorSoir {
   lampes: [number, number, number][];
   /** Hauteur du sol, et zones où le vent a laissé des feuilles : x0, z0, x1, z1. */
   sol: number; feuilles: [number, number, number, number][];
+  /** Ombres de contact : x, z, largeur, profondeur. */
+  ombres: [number, number, number, number][];
   /** Rangée de lampadaires : premier x, pas, z ; et ligne des vitrines, pour leur lueur au sol. */
   rang: [number, number, number]; vitrines: number;
 }
@@ -25,7 +27,7 @@ const lampes = (h: number) => (h > 12 ? smoothstep(17.9, 19, h) : 1 - smoothstep
 /** Ambiance du soir d'un lieu : fenêtres et lampadaires allumés, feuilles au sol. */
 export class Soir {
   private readonly objets = new THREE.Group();
-  private readonly u = { uAmbiance: { value: new THREE.Color() }, uLampe: { value: 0 }, uOrigine: { value: new THREE.Vector3() }, uRang: { value: new THREE.Vector4() } };
+  private readonly u = { uAmbiance: { value: new THREE.Color() }, uLampe: { value: 0 }, uOrigine: { value: new THREE.Vector3() }, uRang: { value: new THREE.Vector4() }, uTaches: { value: canvasTex('taches') } };
   private readonly mates = new Map<THREE.Material, THREE.Material>();
   private echanges: [THREE.Mesh, THREE.Material][] = [];
   private readonly vitres: THREE.MeshBasicMaterial; private readonly halos: THREE.PointsMaterial; private readonly pied: THREE.Mesh;
@@ -34,17 +36,33 @@ export class Soir {
     this.objets.name = 'realiste';
     groupe.updateMatrixWorld(true); this.u.uOrigine.value.set(0, d.sol, 0).applyMatrix4(groupe.matrixWorld); this.u.uRang.value.set(...d.rang, d.vitrines);
     const r = rng(1911);
-    // Une fenêtre sur deux est allumée, et la plupart des vitrines.
-    const geos = d.fenetres.filter((f) => r() < (f.vitrine ? 0.8 : 0.46)).map((f) => {
-      const g = new THREE.PlaneGeometry(f.l, f.h).translate(f.x, f.y, f.z).applyMatrix4(f.m), uv = g.getAttribute('uv'), k = f.vitrine ? 4 + Math.floor(r() * 4) : Math.floor(r() * 4), c = new THREE.Color().setHSL(0.062 + r() * 0.04, 0.9, 0.5).multiplyScalar(f.vitrine ? 1.5 : 0.7 + r() * 0.8), t = new Float32Array(12);
-      for (let i = 0; i < 4; i++) { uv.setXY(i, ((k % 4) + 0.02 + uv.getX(i) * 0.96) / 4, (1 - Math.floor(k / 4) + 0.02 + uv.getY(i) * 0.96) / 2); c.toArray(t, i * 3); }
-      g.setAttribute('color', new THREE.BufferAttribute(t, 3)); return g;
+    // Derrière chaque vitre, une vraie profondeur de pièce : une fenêtre sur deux est allumée, et toutes les vitrines ouvertes.
+    const geos = d.fenetres.map((f, i) => {
+      const g = new THREE.PlaneGeometry(f.l, f.h).translate(f.x, f.y, f.z).applyMatrix4(f.m), allume = f.vitrine || r() < 0.46, k = f.vitrine ? 4 + ((i * 3 + Math.floor(r() * 2)) % 4) : Math.floor(r() * 4), v = allume ? (f.vitrine ? 1.15 : 0.5 + r() * 0.42) : 0.085;
+      const c = allume ? (f.vitrine ? new THREE.Color(1, 0.79 + r() * 0.1, 0.54 + r() * 0.2) : new THREE.Color(1, 0.62 + r() * 0.16, 0.3 + r() * 0.22)) : new THREE.Color(0.95, 0.85, 1.25), a = new THREE.Vector3().setFromMatrixColumn(f.m, 0).normalize(), plein = (v4: number[]) => new THREE.Float32BufferAttribute([0, 1, 2, 3].flatMap(() => v4), v4.length);
+      g.setAttribute('color', plein(c.multiplyScalar(v).toArray())); g.setAttribute('aCase', plein([k % 4, k >> 2])); g.setAttribute('aPiece', plein([f.l, f.h, f.vitrine ? 2.6 : 3.4])); g.setAttribute('aAxe', plein(a.toArray())); return g;
     });
-    this.vitres = new THREE.MeshBasicMaterial({ map: canvasTex('fenetres'), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    this.vitres = new THREE.MeshBasicMaterial({ map: canvasTex('fenetres'), vertexColors: true });
+    this.vitres.onBeforeCompile = (s) => {
+      s.vertexShader = 'attribute vec2 aCase; attribute vec3 aPiece, aAxe; varying vec2 vCaseS, vUnS; varying vec3 vPieceS, vAxeS, vLieuS;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vUnS = uv; vCaseS = aCase; vPieceS = aPiece; vAxeS = mat3(modelMatrix) * aAxe; vLieuS = (modelMatrix * vec4(position, 1.)).xyz;');
+      s.fragmentShader = 'varying vec2 vCaseS, vUnS; varying vec3 vPieceS, vAxeS, vLieuS;\n' + s.fragmentShader.replace('#include <map_fragment>', `{
+        vec2 gx = dFdx(vUnS) * .25, gy = dFdy(vUnS) * .25, cs = floor(vCaseS + .5); vec3 axe = normalize(vAxeS), vue = normalize(vLieuS - cameraPosition);
+        vec3 dir = vec3(dot(vue, axe), vue.y, max(-dot(vue, cross(axe, vec3(0., 1., 0.))), .04)); dir.xy += step(abs(dir.xy), vec2(1e-4)) * 2e-4;
+        vec2 ici = vUnS * vPieceS.xy, cote = (step(0., dir.xy) * vPieceS.xy - ici) / dir.xy; float loin = min(vPieceS.z / dir.z, min(cote.x, cote.y));
+        vec2 la = clamp((ici + dir.xy * loin) / vPieceS.xy, .03, .97); float prof = loin * dir.z / vPieceS.z;
+        vec3 fond = textureGrad(map, vec2(cs.x + la.x, 4. - cs.y - 1. + la.y) * .25, gx, gy).rgb;
+        fond *= (cote.y <= loin && dir.y < 0. ? .5 : 1.) * mix(.6, 1., prof);
+        vec4 avant = textureGrad(map, vec2(cs.x + clamp(vUnS.x, .01, .99), 2. - cs.y - 1. + clamp(vUnS.y, .01, .99)) * .25, gx, gy);
+        diffuseColor.rgb *= mix(fond, avant.rgb * .55, avant.a); }`);
+    };
+    this.vitres.customProgramCacheKey = () => 'pieces';
     this.objets.add(new THREE.Mesh(mergeGeometries(geos), this.vitres));
     // Halo de chaque lampe, visible aussi sur les appareils sans effet de lumière diffuse.
     this.halos = new THREE.PointsMaterial({ map: canvasTex('halo'), color: '#ffb765', size: 5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     const pts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(d.lampes.flat(), 3)), this.halos); pts.renderOrder = 11; this.objets.add(pts);
+    // Ombre douce au pied des choses : c'est elle qui les pose au sol.
+    const ombres = new THREE.Mesh(mergeGeometries(d.ombres.map(([x, z, l, p]) => new THREE.PlaneGeometry(l, p).rotateX(-Math.PI / 2).translate(x, d.sol + 0.05, z))), new THREE.MeshBasicMaterial({ map: canvasTex('contact'), transparent: true, opacity: level === 'haute' ? 1 : 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    ombres.renderOrder = 1; this.objets.add(ombres);
     this.joncher(r);
     this.pied = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.45).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: canvasTex('pied'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     this.pied.renderOrder = 1; this.objets.add(this.pied); this.objets.visible = false;
@@ -52,11 +70,11 @@ export class Soir {
 
   /** Feuilles sèches poussées par le vent, plus serrées près des bordures. */
   private joncher(r: () => number) {
-    const g = new THREE.BufferGeometry(), n = { haute: 1800, moyenne: 600, basse: 300 }[this.level];
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.5, 0.2, 0.09, -0.08, 0, 0.02, 0.5, -0.2, 0.12, 0.05], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(), n = { haute: 1800, moyenne: 420, basse: 220 }[this.level];
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.04, -0.62, 0.16, 0.1, -0.22, 0.2, 0.13, 0.12, 0, 0.02, 0.5, -0.19, 0.1, 0.1, -0.15, 0.07, -0.24, 0, 0.01, -0.05], 3)); g.setIndex([6, 1, 0, 6, 2, 1, 6, 3, 2, 6, 4, 3, 6, 5, 4, 6, 0, 5]); g.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7 }), h = new THREE.InstancedMesh(g, m, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
     for (let i = 0; i < n; i++) {
-      const [x0, z0, x1, z1] = this.d.feuilles[i % this.d.feuilles.length], bord = r() < 0.6 ? Math.pow(r(), 3) : r(), z = r() < 0.5 ? z0 + (z1 - z0) * bord : z1 - (z1 - z0) * bord, t = 0.09 + r() * 0.12;
+      const [x0, z0, x1, z1] = this.d.feuilles[i % this.d.feuilles.length], bord = r() < 0.6 ? Math.pow(r(), 3) : r(), z = r() < 0.5 ? z0 + (z1 - z0) * bord : z1 - (z1 - z0) * bord, t = 0.06 + r() * 0.08;
       h.setMatrixAt(i, M.compose(new THREE.Vector3(x0 + (x1 - x0) * r(), this.d.sol + 0.012, z), q.setFromEuler(e.set((r() - 0.5) * 0.3, r() * 6.28, (r() - 0.5) * 0.4)), new THREE.Vector3(t * (0.7 + r() * 0.6), t, t * 1.3)));
       h.setColorAt(i, c.setHSL(0.06 + r() * 0.07, 0.45 + r() * 0.2, 0.2 + r() * 0.26));
     }
@@ -69,7 +87,8 @@ export class Soir {
     const m = new THREE.MeshLambertMaterial({ color: de.color, map: de.map, normalMap: de.normalMap, normalScale: de.normalScale, vertexColors: de.vertexColors, side: de.side, transparent: de.transparent, depthWrite: de.depthWrite, polygonOffset: de.polygonOffset, polygonOffsetFactor: de.polygonOffsetFactor, polygonOffsetUnits: de.polygonOffsetUnits });
     m.onBeforeCompile = (s, r) => {
       de.onBeforeCompile(s, r); Object.assign(s.uniforms, this.u);
-      s.fragmentShader = 'uniform float uLampe; uniform vec3 uOrigine, uAmbiance; uniform vec4 uRang;\n' + s.fragmentShader
+      s.fragmentShader = 'uniform float uLampe; uniform vec3 uOrigine, uAmbiance; uniform vec4 uRang; uniform sampler2D uTaches;\n' + s.fragmentShader
+        .replace('#include <lights_fragment_begin>', `{ vec2 usS = vMonde.xz; diffuseColor.rgb *= 1. - .85 * texture2D(uTaches, usS * .083).r - .55 * ${this.level === 'haute' ? 'texture2D(uTaches, usS.yx * .19 + .3).g' : 'texture2D(uTaches, usS * .083).g'}; }\n #include <lights_fragment_begin>`)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * uAmbiance;')
         .replace('#include <opaque_fragment>', `{ vec3 lS = vMonde - uOrigine; vec2 dS = vec2(mod(lS.x - uRang.x + uRang.y * .5, uRang.y) - uRang.y * .5, lS.z - uRang.z);
             float lueurS = exp(-dot(dS * vec2(1., .7), dS * vec2(1., .7)) / 13.) + .75 * exp(-abs(uRang.w - lS.z) / 2.6);

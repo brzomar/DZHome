@@ -60,6 +60,7 @@ test('la borne de chaque lieu se lit en arrivant', async ({ page }) => {
     // On marche vers l'affiche depuis 6 m : elle arrête le visiteur, à portée de lecture et bien dégagée.
     const p = await marche(page, [l.x + Math.sin(l.cap) * 6, l.z + Math.cos(l.cap) * 6, 0.3], l.cap + Math.PI, 4), d = Math.hypot(p.x - l.x, p.z - l.z);
     expect(d, l.id).toBeGreaterThan(0.4); expect(d, l.id).toBeLessThan(1.6);
+    await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))); // l'invite du lieu précédent s'efface à l'image suivante
     await page.getByRole('button', { name: 'Lire l’affiche' }).waitFor();
     await page.keyboard.press('e');
     await expect(page.getByRole('dialog', { name: l.nom })).toBeVisible();
