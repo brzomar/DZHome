@@ -1,4 +1,4 @@
-/** Icônes de l'appli : la carte de l'accueil sur fond clair. Le serveur de développement doit tourner. */
+/** Icônes de l'appli : la carte de l'accueil sur fond clair. Le serveur de développement doit tourner. À chaque nouvelle image, augmenter le `?v=` dans index.html et le manifeste : les téléphones gardent l’ancienne en mémoire. */
 import { chromium } from '@playwright/test'; import { readFileSync, writeFileSync } from 'node:fs';
 const b = await chromium.launch({ channel: 'msedge' }), p = await b.newPage(); await p.goto('http://localhost:5173/'); await p.locator('.relief svg').waitFor();
 const contour = await p.evaluate(() => document.querySelector('.relief svg > path').getAttribute('d')), carte = `data:image/webp;base64,${readFileSync('src/assets/relief-symboles.webp', 'base64')}`;
