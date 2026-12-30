@@ -25,6 +25,10 @@ export class Sky {
   night = 0;
   /** Lumière du mode réaliste : ciel et sol éclairent par leurs reflets, le soleil tranche davantage. */
   private vrai = false;
+  /** Ciel photographié du soir, et part du tour qui cale son couchant sur le nôtre. */
+  set photo(t: THREE.Texture | null) { if (t === this.u.photo.value) return; this.u.photo.value = t; this.u.avecPhoto.value = t ? 1 : 0; this.envHour = -99; }
+  get tour() { return this.u.tour.value; }
+  get avecPhoto() { return this.u.avecPhoto.value > 0; }
   /** Force du grand couchant, de 0 à 1 : ciel en feu et brume dorée. */
   soir = 0;
   set realiste(on: boolean) { if (on === this.vrai) return; this.vrai = on; this.envHour = -99; this.sun.shadow.radius = on ? 2.2 : 1; }
@@ -39,16 +43,20 @@ export class Sky {
     this.nuages = new THREE.WebGLRenderTarget(taille, taille, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, generateMipmaps: false });
     this.u = {
       zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() },
-      sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, time: { value: 0 }, soir: { value: 0 }, nuages: { value: this.nuages.texture },
+      sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, time: { value: 0 }, soir: { value: 0 }, nuages: { value: this.nuages.texture }, photo: { value: null as THREE.Texture | null }, avecPhoto: { value: 0 }, tour: { value: 0 },
     };
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.u,
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
       fragmentShader: `
-        varying vec3 vDir; uniform vec3 zenith, horizon, sunCol, sunDir; uniform float night, time, soir; uniform sampler2D nuages;
+        varying vec3 vDir; uniform vec3 zenith, horizon, sunCol, sunDir; uniform float night, time, soir; uniform sampler2D nuages, photo; uniform float avecPhoto, tour;
         float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         void main(){
           vec3 d = normalize(vDir); float y = max(d.y, 0.0);
+          if (avecPhoto * soir > .9) {
+            float e = pow(clamp(asin(clamp(d.y, 0., 1.)) * .63662, 0., 1.), .7142857); vec3 c = texture2D(photo, vec2(atan(-d.z, -d.x) * .15915494 + tour, clamp(e, .002, .998))).rgb;
+            gl_FragColor = vec4(c * c * 9. * .62 + (h2(gl_FragCoord.xy * .01) - .5) * .006, 1.);
+          } else {
           vec3 col = mix(horizon, zenith, 1.0 - pow(1.0 - y, 3.2));
           float s = max(dot(d, sunDir), 0.0);
           // Grand couchant : or du côté du soleil, rose puis violet en montant.
@@ -73,7 +81,7 @@ export class Sky {
             vec2 g = d.xz / (d.y + .4) * 130.0; float st = h2(floor(g));
             col += step(.9965, st) * night * smoothstep(.45, .0, length(fract(g) - .5)) * (1.0 - m) * smoothstep(.02, .3, d.y);
           }
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(col, 1.0); }
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -145,6 +153,7 @@ export class Sky {
     mix(this.hemi.groundColor, 'ground');
     this.hemi.intensity = lerp(a.ambI, b.ambI, t) * 0.72;
     if (this.vrai) { this.hemi.intensity *= lerp(0.1, 0.75, this.night); this.sun.intensity *= lerp(1.75, 1, this.night); }
+    this.sun.shadow.normalBias = this.sun.shadow.camera.right > 200 ? 0.6 : this.soir && this.u.photo.value ? 0.16 : 0.06;
     this.fog.color.copy(this.u.horizon.value).lerp(this.u.zenith.value, 0.12);
     const f = this.u.soir.value = this.clos ? 0 : this.soir;
     if (f) {
@@ -160,6 +169,7 @@ export class Sky {
       this.dir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
       this.sun.intensity *= smoothstep(0, 0.035, Math.min(dayT, 1 - dayT)) * 0.9 + 0.1;
     } else this.dir.set(-0.45, 0.62, -0.5).normalize();
+    if (f && this.u.photo.value) { this.dir.y = 0.115; this.dir.normalize(); this.sun.color.setRGB(1, 0.43, 0.2); this.sun.intensity = 5.2; this.hemi.intensity = 0.1; this.u.tour.value = 0.668 - Math.atan2(-this.dir.z, -this.dir.x) / (2 * Math.PI); }
     this.u.sunDir.value.copy(this.dir);
     this.u.time.value = elapsed; if (!this.clos) this.peindre(hour);
 

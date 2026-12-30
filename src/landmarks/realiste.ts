@@ -16,7 +16,7 @@ import TEINTES from './teintes.json';
 export const REALISTES = ['oran', 'tlemcen'];
 type Photo = keyof typeof TEINTES;
 /** Taille réelle, en mètres, de ce que montre chaque photo. */
-const METRES: Record<Photo, number> = { marble_01: 3.4, sandstone_cracks: 2, plastered_wall: 2.6, floor_pavement: 2.6, granite_tile_03: 2.4, asphalt_02: 4, roof_slates_02: 2.2, leafy_grass: 1.8, palm_tree_bark: 1.6, rough_linen: 1, red_brick: 1.4, rock_face_03: 4, stone_wall: 2.4, wood_planks: 1.5, clay_roof_tiles_02: 2.5, rocky_trail: 2.4, pine_bark: 2, painted_metal_shutter: 1.4, patterned_cobblestone: 5 };
+const METRES: Record<Photo, number> = { marble_01: 3.4, sandstone_cracks: 2, plastered_wall: 2.6, floor_pavement: 2.6, granite_tile_03: 2.4, asphalt_02: 4, roof_slates_02: 2.2, leafy_grass: 1.8, palm_tree_bark: 1.6, rough_linen: 1, red_brick: 1.4, rock_face_03: 4, stone_wall: 2.4, wood_planks: 1.5, clay_roof_tiles_02: 2.5, rocky_trail: 2.4, pine_bark: 2, painted_metal_shutter: 1.4, patterned_cobblestone: 5, large_floor_tiles_02: 2.4 };
 interface Recette { photo?: Photo; teinte: string; relief?: number; rugueux?: number; metal?: number; /** Salissures en bas des murs et coulures, de 0 à 1. */ sale?: number; /** Garde le motif dessiné, trop particulier pour une photo. */ motif?: boolean; /** Photo qui donne son grain à un motif dessiné. */ grain?: Photo; /** Reprend de la photo le relief seul. */ trame?: boolean; /** Reflète la place autour de lui. */ miroir?: number }
 /** Teinte moyenne voulue pour chaque matière, relevée sur les photos de la place. */
 const RECETTES: Partial<Record<MatKey, Recette>> = {
@@ -35,7 +35,7 @@ const RECETTES: Partial<Record<MatKey, Recette>> = {
   murCitron: { photo: 'plastered_wall', teinte: '#d9be45', sale: 0.8 }, murSafran: { photo: 'plastered_wall', teinte: '#dca544', sale: 0.8 }, roseVif: { photo: 'plastered_wall', teinte: '#a5696e', sale: 0.8 }, rosePale: { photo: 'plastered_wall', teinte: '#c99b98', sale: 0.8 }, bandeVerte: { photo: 'plastered_wall', teinte: '#3a6b57', sale: 0.6 }, ocreRouge: { photo: 'plastered_wall', teinte: '#a4624f', sale: 0.8 }, gradinRouge: { photo: 'plastered_wall', teinte: '#ad8172', sale: 0.7 }, zinc: { photo: 'plastered_wall', teinte: '#8a96a0', relief: 0.4, metal: 0.35, rugueux: 0.75, sale: 0.7 },
   gres: { photo: 'marble_01', teinte: '#c69f6d', relief: 1.3, rugueux: 1.6, sale: 0.9 }, briqueJaune: { photo: 'red_brick', teinte: '#c29a58', relief: 1.1, sale: 0.6 }, brique: { photo: 'red_brick', teinte: '#a2563b', relief: 0.9, sale: 0.5 }, moellon: { photo: 'stone_wall', teinte: '#a07c56', relief: 1.2, sale: 0.6 }, opus: { photo: 'stone_wall', teinte: '#a99c88', relief: 1, sale: 0.4 }, roche: { photo: 'rock_face_03', teinte: '#a48a6c', relief: 1.4 }, tuile: { photo: 'clay_roof_tiles_02', teinte: '#a8613f', relief: 1.2, sale: 0.4 },
   bois: { photo: 'wood_planks', teinte: '#7a5233', relief: 0.8, sale: 0.2 }, brun: { photo: 'wood_planks', teinte: '#523628', relief: 0.8, sale: 0.3 }, rideau: { photo: 'painted_metal_shutter', teinte: '#93928c', metal: 0.3, sale: 0.8 }, rideauUse: { photo: 'painted_metal_shutter', teinte: '#7b7164', metal: 0.2, sale: 1 }, dalle: { motif: true, teinte: '#ffffff', sale: 0.7 }, paveRose: { photo: 'floor_pavement', teinte: '#ab8172', sale: 0.7 },
-  tomette: { motif: true, teinte: '#ffffff', sale: 0.6 }, carrelage: { motif: true, teinte: '#ffffff', rugueux: 0.6, sale: 1 }, paveBleu: { motif: true, teinte: '#ffffff', rugueux: 0.45, sale: 0.8 }, paveJaune: { motif: true, teinte: '#ffffff', rugueux: 0.45, sale: 0.8 }, bronze: { motif: true, teinte: '#ffffff', rugueux: 0.4, metal: 0.7, miroir: 1 },
+  tomette: { motif: true, teinte: '#ffffff', sale: 0.6 }, carrelage: { motif: true, teinte: '#ffffff', rugueux: 0.6, sale: 1 }, paveBleu: { photo: 'large_floor_tiles_02', teinte: '#97948f', relief: 1, sale: 0.8 }, paveJaune: { photo: 'large_floor_tiles_02', teinte: '#c0a066', relief: 1, sale: 0.8 }, bronze: { motif: true, teinte: '#ffffff', rugueux: 0.4, metal: 0.7, miroir: 1 },
   volet: { teinte: '#54788a', rugueux: 0.65, sale: 0.7 }, voletGris: { teinte: '#737069', rugueux: 0.7, sale: 0.8 }, bleuPorte: { teinte: '#36506a', rugueux: 0.55, sale: 0.5 }, rouge: { teinte: '#94392a', rugueux: 0.6, sale: 0.6 }, jaune: { teinte: '#cf9b28', rugueux: 0.45, sale: 0.4 }, azur: { teinte: '#3a739e', rugueux: 0.5, sale: 0.5 }, cobalt: { teinte: '#1f3266', rugueux: 0.18, miroir: 0.7 }, fonte: { teinte: '#1c4336', rugueux: 0.45, metal: 0.5, sale: 0.4 }, laiton: { teinte: '#b98a3f', rugueux: 0.3, metal: 0.95, miroir: 1 }, sardine: { teinte: '#aab7bf', rugueux: 0.2, metal: 0.7, miroir: 1 }, mer: { teinte: '#14506f', rugueux: 0.22, miroir: 0.7 },
   toileRouge: { photo: 'rough_linen', trame: true, teinte: '#ab3e2b', relief: 0.6, sale: 0.5 }, toileVerte: { photo: 'rough_linen', trame: true, teinte: '#2b6e4e', relief: 0.6, sale: 0.5 }, toileBleue: { photo: 'rough_linen', trame: true, teinte: '#2c628f', relief: 0.6, sale: 0.5 }, toileJaune: { photo: 'rough_linen', trame: true, teinte: '#cc9d38', relief: 0.6, sale: 0.5 }, toileBlanche: { photo: 'rough_linen', trame: true, teinte: '#ddd7c9', relief: 0.6, sale: 0.6 }, bache: { photo: 'rough_linen', trame: true, teinte: '#70404a', relief: 0.6, sale: 0.5 },
   lion: { teinte: '#33463a', rugueux: 0.42, metal: 0.85, sale: 0.5, miroir: 1 }, bronzeNoir: { teinte: '#343b37', rugueux: 0.42, metal: 0.8, sale: 0.4, miroir: 1 }, or: { teinte: '#c9933f', rugueux: 0.34, metal: 0.9, miroir: 1 }, fer: { teinte: '#5a5c5c', rugueux: 0.42, metal: 0.8, sale: 0.3 }, mat: { teinte: '#87929a', rugueux: 0.45, metal: 0.55, sale: 0.4 },
@@ -50,6 +50,7 @@ const PAR_VILLE: Record<string, Partial<Record<MatKey, Partial<Recette> & { tein
   },
 };
 
+export { bruit };
 /** Petite image de nuages répétable : bien moins coûteuse qu'un bruit calculé pour chaque point. */
 let nuages: THREE.DataTexture | undefined;
 function bruit() {
@@ -196,6 +197,8 @@ export class Realiste {
     if (r.miroir) { m.envMapIntensity = r.miroir; this.miroirs.add(m); }
     // Sur téléphone, seules les grandes surfaces reçoivent l'usure.
     if (cle !== 'eau' && cle !== 'mer' && (this.level === 'haute' || (r.photo && !r.trame) || r.motif || cle === 'carreau')) user(m, r.sale ?? 0.2, undefined, cle === 'carreau', grain);
+    // Les petites pièces d'Oran gardent au moins leur ombre douce et la brume du soir.
+    else if (this.cite === 'oran' && cle !== 'eau' && cle !== 'mer') { m.onBeforeCompile = (s) => { s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'normalize(cross(dFdx(vMonde), dFdy(vMonde)))'); }; m.customProgramCacheKey = () => 'ombre-seule'; }
     this.poser(de, m);
   }
 
@@ -347,6 +350,7 @@ export class Realiste {
   }
   /** Revêtements de sol, dans ce mode : ceux du lieu, plus la chaussée et les trottoirs. */
   sols(cles: MatKey[]) { return new Set([...this.echange].filter(([de]) => ['asphalte', 'trottoir'].includes(de.userData.monde) || cles.some((k) => this.mats[k] === de)).map(([, m]) => m)); }
+  get mer() { return this.echange.get(this.mats.mer); }
   /** Vitres et façades vitrées, dans ce mode. */
   get vitres() { return new Set([...this.echange].filter(([de]) => de.userData.monde === 'facade' || de === this.mats.carreau).map(([, m]) => m)); }
   retirer() { this.changer(this.monde, this.inverse); for (const a of this.ajouts.values()) { a.details.visible = false; for (const o of a.caches) o.visible = true; } if (this.rues) this.rues.group.visible = false; }
