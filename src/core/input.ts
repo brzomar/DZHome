@@ -6,7 +6,6 @@ export type Action = 'interagir' | 'voiture' | 'carte' | 'menu';
 export class Input {
   moveX = 0; moveY = 0; run = false; brake = false;
   lookX = 0; lookY = 0; zoom = 0;
-  sensitivity = 1;
   enabled = false;
   touch = matchMedia('(pointer: coarse)').matches;
   onAction: (a: Action) => void = () => {};
@@ -58,8 +57,8 @@ export class Input {
   }
 
   private look(dx: number, dy: number, k: number) {
-    this.lookX += clamp(dx, -250, 250) * 0.0023 * k * this.sensitivity;
-    this.lookY += clamp(dy, -250, 250) * 0.0023 * k * this.sensitivity;
+    this.lookX += clamp(dx, -250, 250) * 0.0023 * k;
+    this.lookY += clamp(dy, -250, 250) * 0.0023 * k;
   }
 
   bindTouch(pad: HTMLElement, knob: HTMLElement, buttons: Record<string, HTMLElement>) {

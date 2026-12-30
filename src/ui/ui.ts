@@ -1,5 +1,5 @@
 import type { City, Place, Vec2 } from '../data/types';
-import type { QualityChoice, Save } from '../core/save';
+import type { Save } from '../core/save';
 import type { Heightmap } from '../world/heightmap';
 
 const el = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -9,11 +9,8 @@ export interface UIEvents {
   start(): void;
   close(): void;
   action(a: 'interagir' | 'voiture' | 'carte' | 'menu'): void;
-  quality(q: QualityChoice): void;
   graphisme: (on: boolean) => void;
   soir: (on: boolean) => void;
-  sensitivity(v: number): void;
-  hour(h: number): void;
   son(on: boolean): void;
   /** Lieu choisi sur la carte. */
   voyager(id: string): void;
@@ -69,9 +66,6 @@ export class UI {
       <div class="menu-corps">
         <h2 id="menu-titre">Pause</h2>
         <button class="principal fermer">Reprendre</button>
-        <label>Heure de la journée <output id="heure-val"></output><input id="heure" type="range" min="0" max="23.9" step="0.1"></label>
-        <label>Sensibilité de la caméra<input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
-        <label>Qualité graphique<select id="qualite"><option value="auto">Automatique</option><option value="basse">Basse</option><option value="moyenne">Moyenne</option><option value="haute">Haute</option></select></label>
         <label>Graphisme<select id="graphisme" aria-describedby="graphisme-note"><option value="realiste">Réaliste</option><option value="classique">Classique (plus léger)</option></select></label>
         <label id="ligne-soir" hidden>Ambiance du lieu (essai)<select id="soir"><option value="soir">Soir</option><option value="normale">Normale</option></select></label>
         <p id="graphisme-note" class="note" role="status"></p>
@@ -91,9 +85,6 @@ export class UI {
     el('#retour').addEventListener('click', () => ev.home());
     const g = el<HTMLSelectElement>('#graphisme'); g.value = save.classique ? 'classique' : 'realiste'; g.addEventListener('change', () => ev.graphisme(g.value === 'realiste')); this.noteGraphisme();
     const so = el<HTMLSelectElement>('#soir'); so.addEventListener('change', () => ev.soir(so.value === 'soir'));
-    const q = el<HTMLSelectElement>('#qualite'); q.value = save.qualite; q.addEventListener('change', () => ev.quality(q.value as QualityChoice));
-    const s = el<HTMLInputElement>('#sens'); s.value = String(save.sensibilite); s.addEventListener('input', () => ev.sensitivity(+s.value));
-    const h = el<HTMLInputElement>('#heure'); h.addEventListener('input', () => { ev.hour(+h.value); this.setHour(+h.value); });
     el('#invites').addEventListener('click', (e) => { const a = (e.target as HTMLElement).closest<HTMLElement>('[data-a]')?.dataset.a; if (a) ev.action(a as 'interagir'); });
     // Garde le clavier à l'intérieur du panneau ouvert.
     addEventListener('keydown', (e) => {
@@ -197,7 +188,6 @@ export class UI {
     else if (s === 'jeu') { this.lastFocus?.blur?.(); (document.activeElement as HTMLElement | null)?.blur?.(); }
   }
 
-  setHour(h: number) { el<HTMLInputElement>('#heure').value = String(h); const m = Math.floor((h % 1) * 60); el('#heure-val').textContent = `${Math.floor(h)} h ${String(m).padStart(2, '0')}`; }
 
   banner(title: string, sub: string) {
     const b = el('#banniere');

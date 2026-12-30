@@ -104,18 +104,14 @@ export class Game {
 
   constructor(readonly city: City, canvas: HTMLCanvasElement, auRetour: () => void) {
     this.input = new Input(canvas);
-    this.input.sensitivity = this.save.sensibilite;
-    this.level = this.save.qualite === 'auto' ? detect(this.input.touch) : this.save.qualite;
+    this.level = detect(this.input.touch);
     finesse.textures = this.input.touch ? 0.5 : 1;
     this.ui = new UI(city, {
       start: () => this.start(),
       close: () => this.resume(),
       action: (a) => this.action(a),
-      quality: (q) => { this.save.qualite = q; store(this.save); this.setLevel(q === 'auto' ? detect(this.input.touch) : q); },
       graphisme: (on) => { this.save.classique = !on; store(this.save); this.horloge(); void this.graphisme(); },
       soir: (on) => { this.sansSoir = !on; this.horloge(); void this.graphisme(); },
-      sensitivity: (v) => { this.save.sensibilite = v; this.input.sensitivity = v; store(this.save); },
-      hour: (h) => { this.hour = h; },
       son: (on) => { this.save.son = on; store(this.save); this.ambiance.activer(on); },
       voyager: (id) => { void this.voyager(this.city.lieux.find((l) => l.id === id)!); },
       vue: (v) => { if (v.zoom) this.aerien.zoomer(v.zoom); if (v.dx || v.dy) this.aerien.glisser(v.dx ?? 0, v.dy ?? 0, innerHeight); if (v.cadrer) this.aerien.cadrer(innerWidth, innerHeight, this.ui.marges()); },
@@ -457,7 +453,7 @@ export class Game {
   private action(a: Action) {
     const s = this.ui.screen;
     if (s === 'chargement' || s === 'accueil') return;
-    if (a === 'menu') { if (s === 'jeu') { this.ui.setHour(this.hour); this.open('menu'); } else this.resume(); }
+    if (a === 'menu') { if (s === 'jeu') this.open('menu'); else this.resume(); }
     else if (a === 'carte') {
       if (s === 'carte') this.resume();
       else if (s === 'jeu' && !this.passage) this.ouvrirCarte();
@@ -624,7 +620,7 @@ export class Game {
     this.ui.drawMini(p.x, p.z, this.follow.yaw, this.capActeur(), this.driving || !this.car ? null : [this.car.position.x, this.car.position.z], this.driving ? 0.55 : 1.3, this.lieu && !this.dedans ? this.coins(this.lieu) : null, this.lieu && !this.dedans ? this.lieu.borne.position : null, this.lieu && !this.dedans ? this.portesSignalees(this.lieu).map((o): Vec2 => [o.position.x, o.position.z]) : []);
   }
 
-  /** En mode automatique, réduit la qualité si l'affichage ralentit durablement. */
+  /** Réduit la qualité si l'affichage ralentit durablement. */
   private adapt(dt: number, playing: boolean) {
     this.fps += (1 / Math.max(dt, 0.004) - this.fps) * 0.04;
     if (!playing || (this.repit -= dt) > 0) return;
@@ -641,7 +637,7 @@ export class Game {
       this.depuis = 0;
       if (e !== this.echelle) { this.echelle = e; this.resize(); }
     }
-    if (this.save.qualite !== 'auto' || this.level === 'basse') return;
+    if (this.level === 'basse') return;
     this.slow = this.fps < (this.input.touch ? 28 : 40) ? this.slow + dt : 0;
     if (this.slow > 4) this.setLevel(lower(this.level));
   }

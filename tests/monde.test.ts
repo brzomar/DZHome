@@ -79,6 +79,8 @@ describe('sauvegarde', () => {
     expect(parseSave('{"version":1,"realiste":false}').classique).toBe(false);
     expect(parseSave('{"version":1,"classique":true}').classique).toBe(true);
     expect(parseSave('null').visites).toEqual([]);
-    expect(parseSave('{"version":1,"visites":["mansourah","mansourah",3],"sensibilite":99}')).toMatchObject({ visites: ['mansourah'], sensibilite: 1 });
+    expect(parseSave('{"version":1,"visites":["mansourah","mansourah",3],"look":"lion"}')).toMatchObject({ visites: ['mansourah'], look: 'femme' });
+    // Les anciens réglages retirés du menu ne comptent plus.
+    expect(parseSave('{"version":1,"qualite":"basse","sensibilite":2}')).toEqual(parseSave('{"version":1}'));
   });
 });
