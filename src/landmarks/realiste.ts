@@ -338,11 +338,12 @@ export class Realiste {
       s.uniforms.uBruit = { value: bruit() }; s.vertexShader = 'varying vec3 vOs;\n' + MONDE.sommet(s.vertexShader).replace('#include <begin_vertex>', '#include <begin_vertex>\n vOs = position;');
       s.fragmentShader = 'varying vec3 vMonde, vOs; uniform sampler2D uBruit;\n' + PLIS + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (toile
         ? 'float pliR = plisR(vec2((vOs.x + vOs.z) * .8, vOs.y * 1.4)); diffuseColor.rgb *= mix(.86, 1.06, smoothstep(.2, .75, pliR));'
-        : 'float pliR = texture2D(uBruit, vec2(vOs.x + vOs.z * .7, vOs.y) * 3.1).g; float peauR = smoothstep(1.7, 2.4, diffuseColor.r / max(diffuseColor.b, .01)) * step(diffuseColor.r, .75) * step(.2, diffuseColor.r); diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.86, .8, .78), vec3(1.08, 1.05, 1.03), pliR), peauR);'));
+        : 'float pliR = texture2D(uBruit, vec2(vOs.x + vOs.z * .7, vOs.y) * 3.1).g; float peauR = smoothstep(1.7, 2.4, diffuseColor.r / max(diffuseColor.b, .01)) * step(diffuseColor.r, .75) * step(.2, diffuseColor.r);' + (m.map ? '' : 'diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.93, .9, .89), vec3(1.05, 1.03, 1.02), pliR), peauR);')));
+      if (m.userData.peau && this.level === 'haute') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = froisser(normal, texture2D(uBruit, vMapUv * 9.).a * .0001 * peauR, -vViewPosition, faceDirection);');
       if (toile) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = froisser(normal, pliR * .012, -vViewPosition, faceDirection);');
       ombrer(s, 'vec3(0.)', toile ? '' : 'reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.14, .04, .02) * peauR * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.);');
     };
-    p.customProgramCacheKey = () => (toile ? 'uni-toile' : 'uni-peau'); this.tissus.set(m, p); return p;
+    p.customProgramCacheKey = () => (toile ? 'uni-toile' : m.map ? 'uni-visage' : 'uni-peau'); this.tissus.set(m, p); return p;
   }
 
   private tissus = new WeakMap<THREE.Material, THREE.Material>();
@@ -351,7 +352,7 @@ export class Realiste {
     personnage.traverse((o) => {
       const mesh = o as THREE.Mesh, m = mesh.material as THREE.MeshStandardMaterial; if (!mesh.isMesh) return;
       if (!on) { if (m.userData.origine) mesh.material = m.userData.origine; return; }
-      if (m.userData.origine || !(m instanceof THREE.MeshStandardMaterial) || m.alphaTest || m.metalness > 0.5) return;
+      if (m.userData.origine || !(m instanceof THREE.MeshStandardMaterial) || (m.alphaTest && !m.userData.peau) || m.userData.oeil || m.metalness > 0.5) return;
       let t = this.tissus.get(m);
       if (!t) {
         if (!m.map || !m.bumpMap) { if (this.level !== 'basse') mesh.material = this.uni(m); return; }

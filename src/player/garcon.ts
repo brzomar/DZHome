@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { lerp, smoothstep } from '../core/math';
 import { canvases, hairTex } from './fabric';
-import { buildHead, hand, headGeo, joint, mat, mesh, REST, surface, type Limb, type Rig } from './rig';
+import { buildHead, hand, joint, mat, mesh, REST, surface, type Limb, type Rig } from './rig';
+import { headGeo } from './visage';
 
 const VERT = '#1f8a4c', ROUGE = '#c8202f', SAPIN = '#17493a', BLANC = '#f4f3ef', TOUR = Math.PI * 2;
 
@@ -93,7 +94,7 @@ export function garcon(): Rig {
   const vert = mat(VERT, 0.85, { side: THREE.DoubleSide }), blanc = mat(BLANC, 0.85, { side: THREE.DoubleSide }), jogging = mat(SAPIN, 0.9, { side: THREE.DoubleSide });
 
   // Cheveux courts sous la casquette.
-  mesh(headGeo(0.005, true), mat('#ffffff', 0.85, { map: hairTex('#1a1210', (x, y, z) => 0.5 + Math.min(y + 0.42 - smoothstep(-0.45, 0.35, z) * 0.75, 0.42 - z + smoothstep(0.55, 0.9, Math.abs(x)) * 0.1) * 12), alphaTest: 0.5 }), head, 0, Y);
+  mesh(headGeo(0.005, 'garcon'), mat('#ffffff', 0.85, { map: hairTex('#1a1210', (x, y, z) => 0.5 + Math.min(y + 0.42 - smoothstep(-0.45, 0.35, z) * 0.75, 0.42 - z + smoothstep(0.55, 0.9, Math.abs(x)) * 0.1) * 12), alphaTest: 0.5 }), head, 0, Y);
   mesh(surface(64, 18, (u, v) => {
     const a = u * TOUR, s = Math.sin(a), c = Math.cos(a), e = lerp(Math.PI / 2, 0, v), bord = 0.045 - 0.022 * (1 - c) / 2, r = Math.cos(e) ** 0.86;
     return [0.108 * r * s, Y + bord + (0.146 - bord) * Math.sin(e), 0.122 * r * c - 0.004];
