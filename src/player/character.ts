@@ -51,11 +51,15 @@ export class Character {
   /** Hauteur visée par la caméra au-dessus des pieds. */
   get regard() { return this.rig.regard ?? 1.52; }
 
+  /** Ombre portée du personnage ; l'ombre douce sous ses pieds la remplace quand elle est coupée. */
+  private porte = true;
+  set ombre(on: boolean) { if (on === this.porte) return; this.porte = on; this.object.traverse((o) => { if (on ? o.userData.portait : o.castShadow) { o.userData.portait = true; o.castShadow = on; } }); }
+
   setLook(look: Look) {
     this.object.clear();
     disposeRig(this.rig);
     this.rig = buildRig(look);
-    this.object.add(this.rig.root);
+    this.object.add(this.rig.root); this.porte = true;
   }
 
   teleport(x: number, y: number, z: number, yaw = this.yaw) {

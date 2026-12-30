@@ -83,6 +83,10 @@ export class Game {
   private but: { x: number; z: number; reste: number; bloque: number } | null = null;
   private readonly cible = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fe0bd', transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }));
   private image = 0;
+  /** Où les ombres fixes ont été dessinées. */
+  private readonly ombreEn = new THREE.Vector3(1e9, 0, 0);
+  /** Netteté à ne plus dépasser dans ce lieu : elle ne remonte pas après une baisse, pour éviter un va-et-vient visible. */
+  private plafond = 1;
   /** Scène intérieure en cours, et porte par laquelle on est entré. */
   dedans: { salle: Interior; lieu: Place; porte: number } | null = null;
   private passage = false;
@@ -138,7 +142,7 @@ export class Game {
     await step(0.2, 'Tracé du relief et des routes');
     this.hm = new Heightmap(this.city);
     this.scene.add(this.dehors);
-    this.simples = [buildRoads(this.hm), buildSigns(this.hm)]; this.dehors.add(buildTerrain(this.hm), ...this.simples);
+    this.dehors.add(buildTerrain(this.hm), buildRoads(this.hm), buildSigns(this.hm));
     addTerrain(this.world, this.hm);
     await step(0.45, 'Construction des monuments');
     await Promise.all(['600 92px "Reem Kufi"', '500 46px "Figtree Variable"', '600 42px "Figtree Variable"'].map((f) => document.fonts.load(f).catch(() => [])));
@@ -152,7 +156,7 @@ export class Game {
       this.dehors.add(l.group);
       await pause();
     }
-    if (this.city.relief.mer !== undefined) { const mer = buildSea(this.city.relief.mer, mats.mer); this.simples.push(mer); this.dehors.add(mer); }
+    if (this.city.relief.mer !== undefined) this.dehors.add(buildSea(this.city.relief.mer, mats.mer));
     await step(0.6, 'Construction des quartiers');
     const all = [...this.landmarks.values()];
     this.town = new Town(this.hm, (x, z, m) => this.bornes.blocked(x, z, m) || all.some((l) => l.blocked(x, z, m)));
@@ -164,10 +168,11 @@ export class Game {
     const allee = (x: number, z: number) => { const u = (x - ax) * Math.sin(vue) + (z - az) * Math.cos(vue), v = (x - ax) * Math.cos(vue) - (z - az) * Math.sin(vue); return u > 0 && u < 68 && Math.abs(v) < 13; };
     const clear = (x: number, z: number) => allee(x, z) || Math.hypot(x - d.position[0], z - d.position[1]) < 7 || (!!d.voiture && Math.hypot(x - d.voiture.position[0], z - d.voiture.position[1]) < 7);
     this.veg = new Vegetation(this.hm, (x, z, m) => (m > 1 && clear(x, z)) || this.town.blocked(x, z, Math.min(m, 1.5)) || this.bornes.blocked(x, z, Math.min(m, 1)) || all.some((l) => l.blocked(x, z, m)), all.flatMap((l) => l.trees));
+    this.veg.palmes = this.input.touch ? 0.5 : 1;
     this.dehors.add(this.veg.group);
     addTrunks(this.world, this.veg.trunks);
     await step(0.85, 'Réglage de la lumière');
-    this.sky = new Sky(this.scene, this.pmrem = new THREE.PMREMGenerator(this.renderer));
+    this.sky = new Sky(this.scene, this.pmrem = new THREE.PMREMGenerator(this.renderer), this.renderer, this.input.touch ? 512 : 1024);
     if (d.voiture) {
       const [vx, vz] = d.voiture.position;
       this.car = new Car(this.world, vx, this.hm.height(vx, vz), vz, d.voiture.cap);
@@ -230,10 +235,6 @@ export class Game {
     if (this.soirVoulu) { if (this.avantSoir === null) { this.avantSoir = this.hour; this.hour = HEURE_SOIR; } }
     else if (this.avantSoir !== null) { this.hour = this.avantSoir; this.avantSoir = null; }
   }
-  /** Ce que les reflets du sol n'ont pas besoin de montrer. */
-  private horsReflet() { const m = [...this.landmarks].filter(([l]) => l !== this.lieu).map(([, x]) => x.group as THREE.Object3D), i = this.landmarks.get(this.lieu!)!, moulures = this.town.group.getObjectByName('moulures'); return [...m, ...(this.input.touch ? (i.proches ?? []).map((x) => x.objet) : []), ...(moulures && this.input.touch ? [moulures] : []), ...this.simples]; }
-  /** Routes, enseignes et mer. */
-  private simples: THREE.Object3D[] = [];
   /** Met l'image en accord avec le réglage « Graphisme » et le lieu visité. */
   async graphisme() {
     const l = this.lieu, voulu = () => !this.save.classique && this.lieu === l;
@@ -247,19 +248,19 @@ export class Game {
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
     const r = this.save.classique ? null : this.rendu!;
-    this.soir?.retirer(); this.soir = null; this.sky.soir = 0;
-    const change = this.vrai !== r;
+    const etaitSoir = this.soir; this.soir?.retirer(); this.soir = null; this.sky.soir = 0;
+    const change = this.vrai !== r, avait = !!etaitSoir;
     if (change) this.repit = 4;
     if (!r && this.vrai) { this.vrai.retirer(); this.vrai.tisser(this.character.object, false); }
     this.vrai = r;
     if (r) { r.appliquer(l.id, this.hm.height(...l.position), [l.borne.position[0], this.hm.height(...l.borne.position) + 2.4, l.borne.position[1]]); r.tisser(this.character.object, true); }
-    if (change && this.input.touch) this.resize();
     this.sky.realiste = !!r; this.veg.ecorces(r ?? undefined); this.habiller();
     if (r) r.relever(this.renderer, this.scene, this.veg.group, ...l.position); else this.sky.alentours = null;
     if (r && this.soirVoulu) {
       if (!this.soirs.has(l.id)) this.soirs.set(l.id, new Soir(this.landmarks.get(l)!.group, this.landmarks.get(l)!.decor!.soir!, this.level));
-      this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit']));
+      this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit']), r.vitres);
     }
+    if ((change || avait !== !!this.soir) && this.input.touch) this.resize();
     laine.value = this.soir ? 1 : 0; this.habiller();
     if (this.contact) this.contact.enabled = !!r && !this.soir && !this.sansContact;
     if (r) { this.fige++; try { await r.chauffer(this.renderer, this.scene, this.cam, this.sky.ciel, !this.composer); } finally { this.fige--; } }
@@ -278,7 +279,7 @@ export class Game {
   }
 
   private resize() {
-    const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, LEVELS[this.level].ratio) * this.echelle * (this.vrai && this.input.touch ? 0.9 : 1); // un peu moins de points sur téléphone, contre bien plus de détail par point
+    const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, LEVELS[this.level].ratio) * this.echelle * (this.vrai && this.input.touch ? (this.soir ? 0.8 : 0.9) : 1); // un peu moins de points sur téléphone, contre bien plus de détail par point
     this.renderer.setPixelRatio(r); this.renderer.setSize(w, h, false);
     this.composer?.setPixelRatio(r); this.composer?.setSize(w, h);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
@@ -307,7 +308,7 @@ export class Game {
   poser(l: Place) {
     if (this.dedans) { this.dedans.salle.group.visible = false; this.vrai?.interieur(null, this.dedans.salle.group); this.dedans = null; this.sky.setIndoor(null); this.habiller(); }
     this.dehors.visible = true;
-    this.lieu = l; this.horloge();
+    this.lieu = l; this.plafond = 1; this.horloge();
     this.solidifier(l);
     this.pret = this.graphisme();
     this.aerien.vol = 0; this.sky.setHaze(); this.ombres();
@@ -564,7 +565,7 @@ export class Game {
     }
     this.veg.update(new THREE.Vector3(p.x, 0, p.z), q.detail, q.view, ciel || this.aerien.vol > 0.35);
     // Vue du ciel toujours en plein jour, pour rester lisible.
-    if (ciel) this.soir?.regler(12, p, true);
+    if (ciel) this.soir?.regler(12, p);
     const soir = !ciel && !this.dedans && this.soir ? this.soir.regler(this.hour, this.character.object.position) : null; this.sky.soir = soir?.couchant ?? 0;
     this.sky.update(ciel ? clamp(this.hour, 9.5, 15.5) : this.hour, ciel ? this.aerien.regard : p, this.elapsed);
     this.town.setNight(Math.max(this.sky.night, (soir?.lampes ?? 0) * 0.6));
@@ -582,8 +583,11 @@ export class Game {
     const haut = ciel || this.aerien.vol > 0.35;
     for (const [l, m] of this.landmarks) m.group.visible = haut || l.repere || l === this.lieu || Math.hypot(l.position[0] - p.x, l.position[1] - p.z) < q.monuments;
     for (const [l, m] of this.landmarks) for (const d of m.proches ?? []) d.objet.visible = l === this.lieu && !haut && Math.hypot(d.x - p.x, d.z - p.z) < d.portee;
-    if (soir && !haut) this.soir!.refleter(this.renderer, this.scene, this.cam, this.horsReflet());
-    if (this.image++ % (soir && this.input.touch ? 4 : q.shadowEvery) === 0) this.renderer.shadowMap.needsUpdate = true;
+    // Au couchant arrêté, sur téléphone, les ombres du décor ne changent pas : on ne les redessine qu'après quelques pas, sans à-coup régulier.
+    const fixes = !!soir && this.input.touch && this.avantSoir !== null;
+    this.character.ombre = !fixes;
+    if (fixes ? this.ombreEn.distanceToSquared(p) > 64 : this.image++ % q.shadowEvery === 0) { this.renderer.shadowMap.needsUpdate = true; this.ombreEn.copy(p); }
+    if (!fixes) this.ombreEn.set(1e9, 0, 0);
     if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.cam);
   }
 
@@ -629,12 +633,11 @@ export class Game {
       this.lourd = this.fps < 54 ? this.lourd + dt : 0;
       if (this.lourd > 1.5) { this.contact.enabled = false; this.sansContact = true; this.repit = 3; return; }
     }
-    // Puis les reflets du sol mouillé : l'image fixe des alentours les remplace.
-    if (this.soir?.miroir) { this.lourd = this.fps < 45 ? this.lourd + dt : 0; if (this.lourd > 2.5) { this.soir.miroir = false; this.lourd = 0; this.repit = 3; return; } }
     // Téléphone : la netteté s'ajuste d'abord, par petites touches, avant de changer de niveau.
     if (this.input.touch && (this.depuis += dt) > 1.5) {
-      const e = this.fps < 34 ? Math.max(0.6, this.echelle - 0.1) : this.fps < 48 ? Math.min(this.echelle, Math.max(0.75, this.echelle - 0.1)) : this.fps > 56 ? Math.min(1, this.echelle + 0.05) : this.echelle;
+      const e = this.fps < 34 ? Math.max(0.6, this.echelle - 0.1) : this.fps < 48 ? Math.min(this.echelle, Math.max(0.75, this.echelle - 0.1)) : this.fps > 56 ? Math.min(this.plafond, this.echelle + 0.05) : this.echelle;
       this.depuis = 0;
+      if (e < this.echelle) this.plafond = e;
       if (e !== this.echelle) { this.echelle = e; this.resize(); }
     }
     if (this.level === 'basse') return;

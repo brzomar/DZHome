@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { clamp, lerp, smoothstep } from '../core/math';
 import type { Interior } from '../interiors/types';
 
@@ -34,20 +35,18 @@ export class Sky {
   private envHour = -99;
   private env?: THREE.WebGLRenderTarget;
 
-  constructor(private scene: THREE.Scene, private pmrem: THREE.PMREMGenerator) {
+  constructor(private scene: THREE.Scene, private pmrem: THREE.PMREMGenerator, private renderer: THREE.WebGLRenderer, taille = 1024) {
+    this.nuages = new THREE.WebGLRenderTarget(taille, taille, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, generateMipmaps: false });
     this.u = {
       zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() },
-      sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, time: { value: 0 }, soir: { value: 0 },
+      sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, time: { value: 0 }, soir: { value: 0 }, nuages: { value: this.nuages.texture },
     };
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.u,
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
       fragmentShader: `
-        varying vec3 vDir; uniform vec3 zenith, horizon, sunCol, sunDir; uniform float night, time, soir;
+        varying vec3 vDir; uniform vec3 zenith, horizon, sunCol, sunDir; uniform float night, time, soir; uniform sampler2D nuages;
         float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-        float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-          return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
-        float fb(vec2 p){ float a = .5, s = 0.; for(int i=0;i<5;i++){ s += a*n2(p); p = mat2(1.6,1.2,-1.2,1.6)*p; a *= .5; } return s; }
         void main(){
           vec3 d = normalize(vDir); float y = max(d.y, 0.0);
           vec3 col = mix(horizon, zenith, 1.0 - pow(1.0 - y, 3.2));
@@ -62,10 +61,10 @@ export class Sky {
           col += sunCol * (pow(s, 6.0) * .16 + pow(s, 60.0) * .3) * (1.0 - night);
           col += sunCol * smoothstep(.99965, .9998, s) * mix(9.0, 1.4, night);
           if (d.y > 0.0) {
-            vec2 p = d.xz / (d.y + .16) * 1.25 + time * .004;
-            float c = fb(p + fb(p * 1.7) * .6);
+            // Nuages dessinés d'avance, vus en projection depuis le zénith ; ils tournent très lentement.
+            vec2 e = d.xz / (1.0 + d.y); float a = time * .0012; vec2 dessin = texture2D(nuages, mat2(cos(a), sin(a), -sin(a), cos(a)) * e * .5 + .5).rg; float c = dessin.r;
             float m = smoothstep(mix(.5, .4, soir), mix(.82, .62, soir), c) * smoothstep(0.0, .16, d.y);
-            float lit = fb(p + sunDir.xz * .16 + fb(p * 1.7) * .6);
+            float lit = dessin.g;
             vec3 cc = mix(mix(horizon, vec3(1.0), .55), sunCol, .3) * mix(1.12, .1, night);
             cc *= 1.0 - smoothstep(.45, .95, lit) * .38;
             // Nuages éclairés par-dessous : bords ardents, cœur mauve.
@@ -87,6 +86,23 @@ export class Sky {
     this.sun.castShadow = true;
     this.sun.shadow.bias = -0.00025;
     this.sun.shadow.normalBias = 0.06;
+  }
+
+  /** Forme et éclairage des nuages : un calcul lourd, fait une fois par heure de jeu au lieu de chaque image. */
+  private readonly nuages: THREE.WebGLRenderTarget; private nuagesA = -99;
+  private readonly peintre = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { sunDir: { value: new THREE.Vector3() } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }',
+    fragmentShader: `varying vec2 vUv; uniform vec3 sunDir;
+      float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
+      float fb(vec2 p){ float a = .5, s = 0.; for(int i=0;i<5;i++){ s += a*n2(p); p = mat2(1.6,1.2,-1.2,1.6)*p; a *= .5; } return s; }
+      void main(){ vec2 e = vUv * 2.0 - 1.0; float k = min(dot(e, e), 1.0); vec3 d = vec3(2.0 * e.x, 1.0 - k, 2.0 * e.y) / (1.0 + k);
+        vec2 p = d.xz / (d.y + .16) * 1.25; float t = fb(p * 1.7) * .6; gl_FragColor = vec4(fb(p + t), fb(p + sunDir.xz * .16 + t), 0.0, 1.0); }` }));
+  private peindre(heure: number) {
+    if (Math.abs(heure - this.nuagesA) < 1) return; this.nuagesA = heure;
+    const avant = this.renderer.getRenderTarget(); (this.peintre.material as THREE.ShaderMaterial).uniforms.sunDir.value.copy(this.dir);
+    this.renderer.setRenderTarget(this.nuages); this.peintre.render(this.renderer); this.renderer.setRenderTarget(avant);
   }
 
   private recul = 300;
@@ -145,7 +161,7 @@ export class Sky {
       this.sun.intensity *= smoothstep(0, 0.035, Math.min(dayT, 1 - dayT)) * 0.9 + 0.1;
     } else this.dir.set(-0.45, 0.62, -0.5).normalize();
     this.u.sunDir.value.copy(this.dir);
-    this.u.time.value = elapsed;
+    this.u.time.value = elapsed; if (!this.clos) this.peindre(hour);
 
     // Ombres stables : le cadre suit le joueur par pas d'un texel.
     const cam = this.sun.shadow.camera, texel = (cam.right - cam.left) / this.sun.shadow.mapSize.x;

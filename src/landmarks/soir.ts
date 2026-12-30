@@ -11,30 +11,26 @@ export interface DecorSoir {
   fenetres: Fenetre[];
   /** Têtes des lampadaires. */
   lampes: [number, number, number][];
-  /** Hauteur du sol qui reflète, et zones où le vent a laissé des feuilles : x0, z0, x1, z1. */
+  /** Hauteur du sol, et zones où le vent a laissé des feuilles : x0, z0, x1, z1. */
   sol: number; feuilles: [number, number, number, number][];
   /** Rangée de lampadaires : premier x, pas, z ; et ligne des vitrines, pour leur lueur au sol. */
   rang: [number, number, number]; vitrines: number;
 }
 /** Heure où l'on arrive, et où l'horloge s'arrête. */
 export const HEURE_SOIR = 19.2;
-/** Couchant dans le ciel, puis lampes et sol mouillé, selon l'heure. */
+/** Couchant dans le ciel, puis lampes, selon l'heure. */
 export const couchant = (h: number) => smoothstep(17.4, 18.5, h) * (1 - smoothstep(20, 20.8, h));
 const lampes = (h: number) => (h > 12 ? smoothstep(17.9, 19, h) : 1 - smoothstep(5.8, 6.8, h));
 
-/** Ambiance du soir d'un lieu : sol mouillé qui reflète la ville, fenêtres et lampadaires allumés, feuilles au sol. */
+/** Ambiance du soir d'un lieu : fenêtres et lampadaires allumés, feuilles au sol. */
 export class Soir {
   private readonly objets = new THREE.Group();
-  private readonly u = { uReflet: { value: null as THREE.Texture | null }, uMatR: { value: new THREE.Matrix4() }, uMouille: { value: 0 }, uMiroir: { value: 0 }, uLampe: { value: 0 }, uOrigine: { value: new THREE.Vector3() }, uRang: { value: new THREE.Vector4() } };
-  private readonly mouillees = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  private readonly u = { uAmbiance: { value: new THREE.Color() }, uLampe: { value: 0 }, uOrigine: { value: new THREE.Vector3() }, uRang: { value: new THREE.Vector4() } };
+  private readonly mates = new Map<THREE.Material, THREE.Material>();
   private echanges: [THREE.Mesh, THREE.Material][] = [];
   private readonly vitres: THREE.MeshBasicMaterial; private readonly halos: THREE.PointsMaterial; private readonly pied: THREE.Mesh;
-  private cible?: THREE.WebGLRenderTarget; private readonly oeil = new THREE.PerspectiveCamera(); private image = 0;
-  /** Reflets calculés en direct, sur PC seulement : les téléphones se contentent de l'image fixe des alentours, qui ne coûte rien. */
-  miroir: boolean;
 
   constructor(private readonly groupe: THREE.Group, private readonly d: DecorSoir, private readonly level: Level) {
-    this.miroir = level === 'haute';
     this.objets.name = 'realiste';
     groupe.updateMatrixWorld(true); this.u.uOrigine.value.set(0, d.sol, 0).applyMatrix4(groupe.matrixWorld); this.u.uRang.value.set(...d.rang, d.vitrines);
     const r = rng(1911);
@@ -67,73 +63,48 @@ export class Soir {
     h.computeBoundingSphere(); h.receiveShadow = true; this.objets.add(h);
   }
 
-  /** Copie mouillée d'un revêtement : plus sombre, luisant, avec des flaques dans les creux. */
-  private mouiller(de: THREE.MeshStandardMaterial) {
-    if (this.mouillees.has(de)) return this.mouillees.get(de)!;
-    const m = de.clone(), planaire = this.level === 'haute';
+  /** Copie mate d'un revêtement, sans aucun reflet : lueur des lampes et des vitrines, et lumière du ciel en une seule teinte. Bien plus légère que l'original. */
+  private matifier(de: THREE.MeshStandardMaterial) {
+    if (this.mates.has(de)) return this.mates.get(de)!;
+    const m = new THREE.MeshLambertMaterial({ color: de.color, map: de.map, normalMap: de.normalMap, normalScale: de.normalScale, vertexColors: de.vertexColors, side: de.side, transparent: de.transparent, depthWrite: de.depthWrite, polygonOffset: de.polygonOffset, polygonOffsetFactor: de.polygonOffsetFactor, polygonOffsetUnits: de.polygonOffsetUnits });
     m.onBeforeCompile = (s, r) => {
       de.onBeforeCompile(s, r); Object.assign(s.uniforms, this.u);
-      s.fragmentShader = 'uniform sampler2D uReflet; uniform mat4 uMatR; uniform float uMouille, uMiroir, uLampe; uniform vec3 uOrigine; uniform vec4 uRang;\nvec3 borner(vec3 c, float m){ return c * min(1., m / max(max(c.r, max(c.g, c.b)), 1e-4)); }\n' + s.fragmentShader
-        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-          float platR = smoothstep(.9, .98, abs(nR.y)), creuxS = ${planaire ? 'texture2D(uBruit, vMonde.xz * vec2(.034, .047) + .37).g * .8 + texture2D(uBruit, vMonde.xz * .21).r * .2' : 'texture2D(uBruit, vMonde.xz * vec2(.034, .047) + .37).g'};
-          float mouilS = platR * uMouille, flaqueS = ${planaire ? 'smoothstep(.63, .68, creuxS) * mouilS' : '0.'}; mouilS *= .55 + .45 * smoothstep(.3, .55, creuxS);
-          diffuseColor.rgb *= mix(vec3(1.), vec3(.6, .62, .66), mouilS) * (1. - flaqueS * .45);
-          roughnessFactor = mix(mix(roughnessFactor, .6, mouilS), .12, flaqueS);`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          vec3 hautS = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); normal = normalize(mix(normal, hautS, max(flaqueS * .985, mouilS * .35)));`)
-        .replace('#include <opaque_fragment>', `${planaire ? `
-          { vec3 nS = inverseTransformDirection(normal, viewMatrix), vS = normalize(cameraPosition - vMonde); vec4 cS = uMatR * vec4(vMonde.x, uOrigine.y, vMonde.z, 1.); vec2 uS = cS.xy / cS.w + nS.xz * vec2(.32, .5) * (1. - flaqueS * .7);
-            float flouS = mix(3., .4, flaqueS), etS = mix(.05, .006, flaqueS);
-            vec3 refS = ${planaire ? '(textureLod(uReflet, uS, flouS).rgb * 2. + textureLod(uReflet, uS + vec2(0., etS), flouS).rgb + textureLod(uReflet, uS - vec2(0., etS), flouS).rgb + textureLod(uReflet, uS + vec2(0., etS * 2.2), flouS + .5).rgb) * .2' : 'textureLod(uReflet, uS, flouS).rgb'};
-            refS = borner(refS, .55); float fS = .05 + .95 * pow(1. - saturate(vS.y), 3.2); outgoingLight = mix(outgoingLight, refS, mouilS * uMiroir * fS * mix(.3, .8, flaqueS)); }` : ''}
-          { vec3 lS = vMonde - uOrigine; vec2 dS = vec2(mod(lS.x - uRang.x + uRang.y * .5, uRang.y) - uRang.y * .5, lS.z - uRang.z);
+      s.fragmentShader = 'uniform float uLampe; uniform vec3 uOrigine, uAmbiance; uniform vec4 uRang;\n' + s.fragmentShader
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * uAmbiance;')
+        .replace('#include <opaque_fragment>', `{ vec3 lS = vMonde - uOrigine; vec2 dS = vec2(mod(lS.x - uRang.x + uRang.y * .5, uRang.y) - uRang.y * .5, lS.z - uRang.z);
             float lueurS = exp(-dot(dS * vec2(1., .7), dS * vec2(1., .7)) / 13.) + .75 * exp(-abs(uRang.w - lS.z) / 2.6);
             outgoingLight += diffuseColor.rgb * vec3(1., .56, .22) * lueurS * uLampe * 1.5; }
           #include <opaque_fragment>`);
-      // Le soleil ne laisse qu'une lueur douce sur le sol, jamais de tache éblouissante.
-      s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.directSpecular = borner(reflectedLight.directSpecular * mix(1., .22, platR), .16); reflectedLight.indirectSpecular = borner(reflectedLight.indirectSpecular * (1. - mouilS * uMiroir * .9), .2);');
     };
-    const cle = de.customProgramCacheKey(); m.customProgramCacheKey = () => `mouille-${cle}`;
-    this.mouillees.set(de, m); return m;
+    const cle = de.customProgramCacheKey(); m.customProgramCacheKey = () => `mat-${cle}`;
+    this.mates.set(de, m); return m;
+  }
+  /** Copie d'une vitre ou d'une façade où le soleil ne se reflète pas. */
+  private eteindre(de: THREE.MeshStandardMaterial) {
+    if (this.mates.has(de)) return this.mates.get(de)!;
+    const m = de.clone(); m.envMap = null; m.userData = {};
+    const vif = Object.getOwnPropertyDescriptor(de, 'emissiveIntensity'); if (vif?.get) Object.defineProperty(m, 'emissiveIntensity', vif);
+    m.onBeforeCompile = (s, r) => { de.onBeforeCompile(s, r); s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.directSpecular = vec3(0.); reflectedLight.indirectSpecular *= .18;'); };
+    const cle = de.customProgramCacheKey(); m.customProgramCacheKey = () => `eteint-${cle}`;
+    this.mates.set(de, m); return m;
   }
 
-  /** Installe l'ambiance ; `sols` : revêtements à mouiller, dans le lieu et dans les rues voisines. */
-  poser(monde: THREE.Object3D, sols: Set<THREE.Material>) {
+  /** Installe l'ambiance ; `sols` : revêtements à rendre mats, `vitres` : surfaces où le soleil ne doit pas se refléter. */
+  poser(monde: THREE.Object3D, sols: Set<THREE.Material>, vitres: Set<THREE.Material>) {
     if (this.objets.visible) return;
     if (!this.objets.parent) this.groupe.add(this.objets);
     this.objets.visible = true;
-    monde.traverse((o) => { const m = o as THREE.Mesh, de = m.material as THREE.MeshStandardMaterial; if (m.isMesh && sols.has(de)) { this.echanges.push([m, de]); m.material = this.mouiller(de); } });
+    monde.traverse((o) => { const m = o as THREE.Mesh, de = m.material as THREE.MeshStandardMaterial; if (m.isMesh && (sols.has(de) || vitres.has(de))) { this.echanges.push([m, de]); m.material = sols.has(de) ? this.matifier(de) : this.eteindre(de); } });
   }
-  /** Rend au lieu ses matières sèches. */
+  /** Rend au lieu ses matières. */
   retirer() { for (const [m, de] of this.echanges) m.material = de; this.echanges = []; this.objets.visible = false; }
 
-  regler(heure: number, pieds: THREE.Vector3, ciel = false) {
-    const c = couchant(heure), l = lampes(heure), nuit = heure > 12 ? smoothstep(19.9, 20.7, heure) : 1 - smoothstep(5, 6.5, heure);
-    this.u.uMouille.value = 0.35 + 0.65 * Math.max(c, nuit); this.u.uLampe.value = l; this.u.uMiroir.value = this.miroir && this.cible && !ciel ? 1 : 0;
+  regler(heure: number, pieds: THREE.Vector3) {
+    const c = couchant(heure), l = lampes(heure), jour = smoothstep(5.5, 8, heure) * (1 - smoothstep(16.5, 20.4, heure));
+    this.u.uAmbiance.value.setRGB(0.05 + jour * 0.62 + c * 0.2, 0.065 + jour * 0.66 + c * 0.115, 0.1 + jour * 0.72 + c * 0.12); this.u.uLampe.value = l;
     this.vitres.color.setScalar(l * 1.1); this.halos.opacity = clamp(l, 0, 1) * 0.75; this.objets.children[0].visible = this.objets.children[1].visible = l > 0.02;
     this.objets.worldToLocal(this.pied.position.copy(pieds)); this.pied.position.y += 0.015;
     return { couchant: c, lampes: l };
   }
 
-  /** Image de la ville vue depuis l'autre côté du sol, une fois sur deux : elle reste calée sur le sol entre deux prises. */
-  refleter(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, cacher: THREE.Object3D[]) {
-    const y = this.u.uOrigine.value.y; if (!this.miroir || cam.position.y < y + 0.05) return;
-    if (this.cible && this.image++ % 2) return;
-    const k = this.level === 'haute' ? 0.36 : 0.34, t = renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(k).floor();
-    this.cible ??= new THREE.WebGLRenderTarget(t.x, t.y, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    if (this.cible.width !== t.x || this.cible.height !== t.y) this.cible.setSize(t.x, t.y);
-    const o = this.oeil, p = new THREE.Vector3(), v = new THREE.Vector3(), h = new THREE.Vector3(0, 1, 0);
-    cam.updateMatrixWorld(); p.setFromMatrixPosition(cam.matrixWorld); cam.getWorldDirection(v); h.applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion()));
-    o.position.set(p.x, 2 * y - p.y, p.z); o.up.set(h.x, -h.y, h.z); o.lookAt(p.x + v.x, 2 * y - p.y - v.y, p.z + v.z); o.near = cam.near; o.far = cam.far; o.updateMatrixWorld();
-    o.projectionMatrix.copy(cam.projectionMatrix);
-    this.u.uMatR.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(o.projectionMatrix).multiply(o.matrixWorldInverse);
-    // Le plan de coupe suit le sol : rien de ce qui se trouve dessous ne gêne.
-    const plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y).applyMatrix4(o.matrixWorldInverse), c = new THREE.Vector4(plan.normal.x, plan.normal.y, plan.normal.z, plan.constant), e = o.projectionMatrix.elements, q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
-    c.multiplyScalar(2 / c.dot(q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w; o.projectionMatrixInverse.copy(o.projectionMatrix).invert();
-    const vus = [...cacher, ...this.echanges.map(([m]) => m), this.pied].filter((x) => x.visible); for (const x of vus) x.visible = false;
-    const s = renderer.shadowMap, maj = s.needsUpdate, avant = renderer.getRenderTarget(); s.needsUpdate = false;
-    renderer.setRenderTarget(this.cible); renderer.clear(); renderer.render(scene, o); renderer.setRenderTarget(avant);
-    s.needsUpdate = maj; for (const x of vus) x.visible = true;
-    this.u.uReflet.value = this.cible.texture; this.u.uMiroir.value = 1;
-  }
 }

@@ -167,7 +167,7 @@ export class Realiste {
       const m = de.clone(); if (k !== 'palmier') m.map = leafTex(k, true); m.roughness = this.cite === 'tlemcen' ? 1 : 0.75; m.color.set(k === 'palmier' ? '#b9c09a' : this.cite === 'tlemcen' ? '#a3ad8c' : '#ccd0bd');
       m.onBeforeCompile = (s, r) => {
         de.onBeforeCompile(s, r); s.vertexShader = MONDE.sommet(s.vertexShader);
-        s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'vec3(0., 1., 0.)', `
+        s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .15;
           #if NUM_DIR_LIGHTS > 0
             float contreR = pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.15, 1.2, .45) * directionalLights[0].color * (contreR * .6 + .02) * RECIPROCAL_PI;
           #endif`);
@@ -347,6 +347,8 @@ export class Realiste {
   }
   /** Revêtements de sol, dans ce mode : ceux du lieu, plus la chaussée et les trottoirs. */
   sols(cles: MatKey[]) { return new Set([...this.echange].filter(([de]) => ['asphalte', 'trottoir'].includes(de.userData.monde) || cles.some((k) => this.mats[k] === de)).map(([, m]) => m)); }
+  /** Vitres et façades vitrées, dans ce mode. */
+  get vitres() { return new Set([...this.echange].filter(([de]) => de.userData.monde === 'facade' || de === this.mats.carreau).map(([, m]) => m)); }
   retirer() { this.changer(this.monde, this.inverse); for (const a of this.ajouts.values()) { a.details.visible = false; for (const o of a.caches) o.visible = true; } if (this.rues) this.rues.group.visible = false; }
 
   /** Relève les volumes autour du lieu, pour ombrer rues, porches et cours. */

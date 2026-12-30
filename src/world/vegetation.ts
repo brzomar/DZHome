@@ -85,14 +85,15 @@ const KINDS: Record<Kind, (loin: boolean) => { leaf: THREE.BufferGeometry; wood:
   }),
   oranger: () => ({ leaf: foliage([[0, 1.75, 0, 0.85, 0.75]], 60, 0.62, 13), wood: trunk(1.2, 0.09, 0.07, 3, 4), radius: 0.12 }),
   buisson: (k) => ({ leaf: foliage([[0, 0.7, 0, 1.3, 0.95], [1.1, 0.5, 0.5, 0.95, 0.7], [-0.9, 0.55, -0.6, 1, 0.8]], k ? 6 : 20, k ? 1.7 : 0.95, 17), wood: trunk(0.7, 0.08, 0.05, 3, 9), radius: 0.12 }),
-  palmier: () => ({ leaf: palm(), wood: trunk(7, 0.34, 0.24, 0, 8), radius: 0.34 }),
+  palmier: (k) => ({ leaf: palm(k), wood: trunk(7, 0.34, 0.24, 0, 8), radius: 0.34 }),
 };
 
 /** Couronne de palmes retombantes : bandes courbées portant la texture d'une palme. */
-function palm() {
+function palm(loin = false) {
   const r = rng(21), geos: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 34; i++) {
-    const g = new THREE.PlaneGeometry(0.95, 3.4, 2, 6), p = g.getAttribute('position'), lift = 1.15 - (i / 34) * 1.75;
+    if (loin && i % 5 > 2) continue; // de loin, une vingtaine de palmes un peu plus larges suffisent
+    const g = new THREE.PlaneGeometry(loin ? 1.25 : 0.95, 3.4, loin ? 1 : 2, loin ? 4 : 6), p = g.getAttribute('position'), lift = 1.15 - (i / 34) * 1.75;
     for (let v = 0; v < p.count; v++) {
       const t = (p.getY(v) + 1.7) / 3.4, x = p.getX(v);
       p.setXYZ(v, x, Math.sin(lift) * t * 3.2 - t * t * 1.5 - Math.abs(x) * 0.35, Math.cos(lift) * t * 3.2 + 0.1);
@@ -101,7 +102,7 @@ function palm() {
     g.computeVertexNormals();
     const n = g.getAttribute('normal');
     for (let v = 0; v < n.count; v++) n.setXYZ(v, n.getX(v) * 0.4, 0.85, n.getZ(v) * 0.4);
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(0.62 + 0.38 * Math.max(0, 1 - i / 30)), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill((0.62 + 0.38 * Math.max(0, 1 - i / 30)) * (loin ? 0.75 : 1)), 3));
     geos.push(g);
   }
   return mergeGeometries(geos);
@@ -118,6 +119,8 @@ export class Vegetation {
   private grassAt = new THREE.Vector2(1e9, 1e9);
   private grassRadius = 0;
   private paille = '#ffffff';
+  /** Les palmes se recouvrent beaucoup : sur téléphone, leur version détaillée s'arrête plus près. */
+  palmes = 1;
 
   constructor(private hm: Heightmap, private blocked: Blocked, planted: { x: number; z: number; kind: Kind; s?: number; y?: number }[]) {
     const spots: Record<Kind, { x: number; z: number; s: number; a: number; y?: number }[]> = { buisson: [], olive: [], cypres: [], pin: [], feuillu: [], palmier: [], oranger: [] };
@@ -218,7 +221,7 @@ export class Vegetation {
       e.list.forEach((s, i) => {
         const d = Math.hypot(s.x - p.x, s.z - p.z);
         if (d > view) return;
-        const pres = d < detail, k = pres ? n++ : l++, src = i * 16;
+        const pres = d < (e.kind === 'palmier' ? detail * this.palmes : detail), k = pres ? n++ : l++, src = i * 16;
         for (const o of pres ? e.pres : e.loin) {
           (o.instanceMatrix.array as Float32Array).set(e.mats.subarray(src, src + 16), k * 16);
           if (o.instanceColor) (o.instanceColor.array as Float32Array).set(e.teintes.subarray(i * 3, i * 3 + 3), k * 3);
