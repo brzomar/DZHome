@@ -149,6 +149,6 @@ export function garcon(): Rig {
     }
     return { up, low, foot };
   };
-  root.scale.setScalar(0.75);
-  return { root, hips, chest, head, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1), drapes: [], armSwing: 1, stride: 1, holds: false, cadence: 1.22, regard: 1.22 };
+  root.scale.setScalar(0.62);
+  return { root, hips, chest, head, armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1), drapes: [], armSwing: 1, stride: 1, holds: false, cadence: 1.4, regard: 1.04 };
 }

@@ -55,7 +55,7 @@ export function buildHead(chest: THREE.Object3D, look: Look) {
   const man = look === 'homme', enfant = look === 'garcon';
   const skin = mat(man ? '#b07c56' : enfant ? '#b98560' : '#c18e68', 0.62), dark = mat('#1a1210', 0.75), white = mat('#efe9e2', 0.35), iris = mat(man ? '#2c190f' : '#3a2415', 0.12);
   const head = joint(chest, 0, man ? 0.478 : enfant ? 0.418 : 0.5), Y = 0.185;
-  if (enfant) head.scale.setScalar(1.32);
+  if (enfant) head.scale.setScalar(1.42);
   mesh(new THREE.CylinderGeometry(enfant ? 0.036 : 0.046, enfant ? 0.044 : 0.058, 0.14, 18), skin, head, 0, 0.03, -0.012);
   mesh(headGeo(0, enfant), skin, head, 0, Y);
   // Nez : arête, pointe et ailes.

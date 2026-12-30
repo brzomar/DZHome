@@ -165,7 +165,7 @@ test('on choisit sa ville sur la carte du pays, puis on en change', async ({ pag
   await expect(page).toHaveTitle(/Oran/);
   expect(await page.evaluate(() => __dz.save.look)).toBe('homme');
   // Le garçon est plus petit : la caméra vise plus bas, puis revient à hauteur d'adulte.
-  expect(await page.evaluate(() => { const g = __dz, h = [g.follow.regard]; for (const l of ['garcon', 'homme']) { g.changerLook(l); h.push(g.follow.regard); } return h; })).toEqual([1.52, 1.22, 1.52]);
+  expect(await page.evaluate(() => { const g = __dz, h = [g.follow.regard]; for (const l of ['garcon', 'homme']) { g.changerLook(l); h.push(g.follow.regard); } return h; })).toEqual([1.52, 1.04, 1.52]);
   await page.locator('#lieux [data-id=disco-maghreb]').click();
   await expect.poll(() => page.evaluate(() => !__dz.passage && __dz.lieu?.id), { timeout: 20_000 }).toBe('disco-maghreb');
   // Retour à la carte du pays : la même ville reprend là où on l'a laissée.
