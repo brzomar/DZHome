@@ -2,16 +2,17 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../core/math';
 import type { Level } from '../core/quality';
-import { brise } from '../world/vegetation';
-import { TILE, type MatKey, type Materials, type P2 } from './kit';
+import { brise, type Kind } from '../world/vegetation';
+import { TILE, type MatKey, type Materials } from './kit';
+import type { Landmark } from './types';
 import TEINTES from './teintes.json';
 
-/** Lieux qui possèdent le mode réaliste. */
-export const REALISTES = ['place-1er-novembre'];
+/** Villes qui possèdent le mode réaliste. */
+export const REALISTES = ['oran'];
 type Photo = keyof typeof TEINTES;
 /** Taille réelle, en mètres, de ce que montre chaque photo. */
-const METRES: Record<Photo, number> = { marble_01: 3.4, plastered_wall: 2.6, floor_pavement: 2.6, granite_tile_03: 2.4, asphalt_02: 4, roof_slates_02: 2.2, leafy_grass: 1.8, palm_tree_bark: 1.6, rough_linen: 1 };
-interface Recette { photo?: Photo; teinte: string; relief?: number; rugueux?: number; metal?: number; /** Salissures en bas des murs et coulures, de 0 à 1. */ sale?: number; /** Reflète la place autour de lui. */ miroir?: number }
+const METRES: Record<Photo, number> = { marble_01: 3.4, plastered_wall: 2.6, floor_pavement: 2.6, granite_tile_03: 2.4, asphalt_02: 4, roof_slates_02: 2.2, leafy_grass: 1.8, palm_tree_bark: 1.6, rough_linen: 1, red_brick: 1.4, rock_face_03: 4, stone_wall: 2.4, wood_planks: 1.5, clay_roof_tiles_02: 2.5, rocky_trail: 2.4, pine_bark: 2, painted_metal_shutter: 1.4, patterned_cobblestone: 5 };
+interface Recette { photo?: Photo; teinte: string; relief?: number; rugueux?: number; metal?: number; /** Salissures en bas des murs et coulures, de 0 à 1. */ sale?: number; /** Garde le motif dessiné, trop particulier pour une photo. */ motif?: boolean; /** Reprend de la photo le relief seul. */ trame?: boolean; /** Reflète la place autour de lui. */ miroir?: number }
 /** Teinte moyenne voulue pour chaque matière, relevée sur les photos de la place. */
 const RECETTES: Partial<Record<MatKey, Recette>> = {
   pierreBlonde: { photo: 'marble_01', teinte: '#d6b685', relief: 1.1, rugueux: 1.5, sale: 0.8 }, pierreBlanche: { photo: 'plastered_wall', teinte: '#dfcfae', relief: 0.9, sale: 0.9 },
@@ -19,8 +20,16 @@ const RECETTES: Partial<Record<MatKey, Recette>> = {
   beton: { photo: 'plastered_wall', teinte: '#a9a59b', relief: 1, sale: 0.6 }, betonSombre: { photo: 'plastered_wall', teinte: '#6f6b63', relief: 1, sale: 0.3 }, sable: { photo: 'plastered_wall', teinte: '#ceb07c', sale: 0.5 }, dome: { photo: 'plastered_wall', teinte: '#c08a45', relief: 0.7, sale: 0.5 },
   paveGris: { photo: 'floor_pavement', teinte: '#a08f7c', relief: 1, sale: 0.9 }, dallePale: { photo: 'granite_tile_03', teinte: '#a89c8b', relief: 0.9, sale: 0.9 }, granit: { photo: 'granite_tile_03', teinte: '#989089', relief: 0.8, sale: 0.7 },
   marbre: { photo: 'marble_01', teinte: '#d3c9b6', relief: 0.8, sale: 0.7 }, marbreRouge: { photo: 'marble_01', teinte: '#a9684c', relief: 0.4, rugueux: 0.7 }, bitume: { photo: 'asphalt_02', teinte: '#605d59', relief: 1, sale: 0.6 }, ardoise: { photo: 'roof_slates_02', teinte: '#56606a', relief: 1.2, sale: 0.4 }, gazon: { photo: 'leafy_grass', teinte: '#465f25', relief: 1.2 },
+  // Santa Cruz, front de mer, arènes, Disco Maghreb, la Bastille et la cathédrale.
+  murPeche: { photo: 'plastered_wall', teinte: '#d9ac82', sale: 0.8 }, creme: { photo: 'plastered_wall', teinte: '#dcc294', sale: 0.8 }, ocre: { photo: 'plastered_wall', teinte: '#cb9a66', sale: 0.8 }, murDeco: { photo: 'plastered_wall', teinte: '#ddd8cc', relief: 0.8, sale: 0.9 }, murDecoGris: { photo: 'plastered_wall', teinte: '#bdb9b0', relief: 0.8, sale: 0.9 },
+  murCitron: { photo: 'plastered_wall', teinte: '#d9be45', sale: 0.8 }, murSafran: { photo: 'plastered_wall', teinte: '#dca544', sale: 0.8 }, roseVif: { photo: 'plastered_wall', teinte: '#a5696e', sale: 0.8 }, rosePale: { photo: 'plastered_wall', teinte: '#c99b98', sale: 0.8 }, bandeVerte: { photo: 'plastered_wall', teinte: '#3a6b57', sale: 0.6 }, ocreRouge: { photo: 'plastered_wall', teinte: '#a4624f', sale: 0.8 }, gradinRouge: { photo: 'plastered_wall', teinte: '#ad8172', sale: 0.7 }, zinc: { photo: 'plastered_wall', teinte: '#8a96a0', relief: 0.4, metal: 0.35, rugueux: 0.75, sale: 0.7 },
+  gres: { photo: 'marble_01', teinte: '#c69f6d', relief: 1.3, rugueux: 1.6, sale: 0.9 }, briqueJaune: { photo: 'red_brick', teinte: '#c29a58', relief: 1.1, sale: 0.6 }, brique: { photo: 'red_brick', teinte: '#a2563b', relief: 0.9, sale: 0.5 }, moellon: { photo: 'stone_wall', teinte: '#a07c56', relief: 1.2, sale: 0.6 }, opus: { photo: 'stone_wall', teinte: '#a99c88', relief: 1, sale: 0.4 }, roche: { photo: 'rock_face_03', teinte: '#a48a6c', relief: 1.4 }, tuile: { photo: 'clay_roof_tiles_02', teinte: '#a8613f', relief: 1.2, sale: 0.4 },
+  bois: { photo: 'wood_planks', teinte: '#7a5233', relief: 0.8, sale: 0.2 }, brun: { photo: 'wood_planks', teinte: '#523628', relief: 0.8, sale: 0.3 }, rideau: { photo: 'painted_metal_shutter', teinte: '#93928c', metal: 0.3, sale: 0.8 }, rideauUse: { photo: 'painted_metal_shutter', teinte: '#7b7164', metal: 0.2, sale: 1 }, dalle: { motif: true, teinte: '#ffffff', sale: 0.7 }, paveRose: { photo: 'floor_pavement', teinte: '#ab8172', sale: 0.7 },
+  tomette: { motif: true, teinte: '#ffffff', sale: 0.6 }, carrelage: { motif: true, teinte: '#ffffff', rugueux: 0.6, sale: 1 }, paveBleu: { motif: true, teinte: '#ffffff', rugueux: 0.45, sale: 0.8 }, paveJaune: { motif: true, teinte: '#ffffff', rugueux: 0.45, sale: 0.8 }, bronze: { motif: true, teinte: '#ffffff', rugueux: 0.4, metal: 0.7, miroir: 1 },
+  volet: { teinte: '#54788a', rugueux: 0.65, sale: 0.7 }, voletGris: { teinte: '#737069', rugueux: 0.7, sale: 0.8 }, bleuPorte: { teinte: '#36506a', rugueux: 0.55, sale: 0.5 }, rouge: { teinte: '#94392a', rugueux: 0.6, sale: 0.6 }, jaune: { teinte: '#cf9b28', rugueux: 0.45, sale: 0.4 }, azur: { teinte: '#3a739e', rugueux: 0.5, sale: 0.5 }, cobalt: { teinte: '#1f3266', rugueux: 0.18, miroir: 0.7 }, fonte: { teinte: '#1c4336', rugueux: 0.45, metal: 0.5, sale: 0.4 }, laiton: { teinte: '#b98a3f', rugueux: 0.3, metal: 0.95, miroir: 1 }, sardine: { teinte: '#aab7bf', rugueux: 0.2, metal: 0.7, miroir: 1 }, mer: { teinte: '#14506f', rugueux: 0.22, miroir: 0.7 },
+  toileRouge: { photo: 'rough_linen', trame: true, teinte: '#ab3e2b', relief: 0.6, sale: 0.5 }, toileVerte: { photo: 'rough_linen', trame: true, teinte: '#2b6e4e', relief: 0.6, sale: 0.5 }, toileBleue: { photo: 'rough_linen', trame: true, teinte: '#2c628f', relief: 0.6, sale: 0.5 }, toileJaune: { photo: 'rough_linen', trame: true, teinte: '#cc9d38', relief: 0.6, sale: 0.5 }, toileBlanche: { photo: 'rough_linen', trame: true, teinte: '#ddd7c9', relief: 0.6, sale: 0.6 }, bache: { photo: 'rough_linen', trame: true, teinte: '#70404a', relief: 0.6, sale: 0.5 },
   lion: { teinte: '#33463a', rugueux: 0.42, metal: 0.85, sale: 0.5, miroir: 1 }, bronzeNoir: { teinte: '#343b37', rugueux: 0.42, metal: 0.8, sale: 0.4, miroir: 1 }, or: { teinte: '#c9933f', rugueux: 0.34, metal: 0.9, miroir: 1 }, fer: { teinte: '#5a5c5c', rugueux: 0.42, metal: 0.8, sale: 0.3 }, mat: { teinte: '#87929a', rugueux: 0.45, metal: 0.55, sale: 0.4 },
-  carreau: { teinte: '#1f2c33', rugueux: 0.07, metal: 0.1, miroir: 1.3 }, faienceVerte: { teinte: '#ffffff', rugueux: 0.18, miroir: 0.7 }, eau: { teinte: '#0f2b2a', rugueux: 0.03, miroir: 1.5 }, rougeUse: { teinte: '#9a3129', rugueux: 0.75, sale: 0.9 }, blanc: { teinte: '#ddd8ca', rugueux: 0.8, sale: 0.8 }, boisRouge: { teinte: '#6b3022', rugueux: 0.6, sale: 0.6 },
+  carreau: { teinte: '#1f2c33', rugueux: 0.07, metal: 0.1, miroir: 1.3 }, faienceVerte: { motif: true, teinte: '#ffffff', rugueux: 0.18, miroir: 0.7 }, eau: { teinte: '#0f2b2a', rugueux: 0.03, miroir: 1.5 }, rougeUse: { teinte: '#9a3129', rugueux: 0.75, sale: 0.9 }, blanc: { teinte: '#ddd8ca', rugueux: 0.8, sale: 0.8 }, boisRouge: { teinte: '#6b3022', rugueux: 0.6, sale: 0.6 },
 };
 
 /** Petite image de nuages répétable : bien moins coûteuse qu'un bruit calculé pour chaque point. */
@@ -33,18 +42,41 @@ function bruit() {
   nuages = new THREE.DataTexture(d, N, N); nuages.wrapS = nuages.wrapT = THREE.RepeatWrapping; nuages.magFilter = THREE.LinearFilter; nuages.minFilter = THREE.LinearMipmapLinearFilter; nuages.generateMipmaps = true; nuages.needsUpdate = true; return nuages;
 }
 /** Usure : teinte jamais tout à fait égale, pied des murs sali, coulures verticales. */
-function user(m: THREE.Material, sale: number, sol: number) {
+const sol = { value: 0 }, dehors = { value: 1 };
+const MONDE = { sommet: (s: string) => 'varying vec3 vMonde;\n' + s.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 mondeR = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n mondeR = instanceMatrix * mondeR;\n#endif\n vMonde = (modelMatrix * mondeR).xyz;') };
+function user(m: THREE.Material, sale: number, facade?: { photo: THREE.Texture; moyenne: number[] }) {
   m.onBeforeCompile = (s) => {
-    s.uniforms.uSale = { value: sale }; s.uniforms.uSol = { value: sol }; s.uniforms.uBruit = { value: bruit() };
-    s.vertexShader = 'varying vec3 vMonde;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vMonde = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    s.fragmentShader = `varying vec3 vMonde; uniform float uSale, uSol; uniform sampler2D uBruit;\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 nR = normalize(cross(dFdx(vMonde), dFdy(vMonde))); float mur = smoothstep(.35, .8, 1. - abs(nR.y)), hR0 = vMonde.y - uSol;
-      float tR = vMonde.x + vMonde.z; vec2 pR = mix(vMonde.xz, vec2(tR, vMonde.y), step(.5, mur)); float gR = texture2D(uBruit, pR * .11).r * .6 + texture2D(uBruit, pR * .73).g * .4;
-      float pied = smoothstep(1.5, .0, hR0 + gR * 1.4 - .3) * mur, coule = smoothstep(.55, .85, texture2D(uBruit, vec2(tR * .42, vMonde.y * .028)).b) * mur;
+    s.uniforms.uSale = { value: sale }; s.uniforms.uSol = sol; s.uniforms.uDehors = dehors; s.uniforms.uBruit = { value: bruit() };
+    if (facade) { s.uniforms.uEnduit = { value: facade.photo }; s.uniforms.uMoyenne = { value: new THREE.Vector3(...facade.moyenne) }; }
+    s.vertexShader = MONDE.sommet(s.vertexShader);
+    s.fragmentShader = `varying vec3 vMonde; uniform float uSale, uSol, uDehors; uniform sampler2D uBruit;${facade ? ' uniform sampler2D uEnduit; uniform vec3 uMoyenne; float vitreR = 0.;' : ''}\n` + s.fragmentShader.replace('#include <color_fragment>', `${facade ? 'float clairR = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); vitreR = smoothstep(.07, .035, clairR) * step(diffuseColor.r, diffuseColor.b);' : ''}
+      #include <color_fragment>
+      vec3 nR = normalize(cross(dFdx(vMonde), dFdy(vMonde))); float mur = smoothstep(.35, .8, 1. - abs(nR.y)), hR0 = vMonde.y - uSol, saleR = uSale * uDehors;
+      float tR = abs(nR.x) > abs(nR.z) ? vMonde.z : vMonde.x; vec2 pR = mix(vMonde.xz, vec2(tR, vMonde.y), step(.5, mur)); float gR = texture2D(uBruit, pR * .11).r * .6 + texture2D(uBruit, pR * .73).g * .4;
+      float pied = ${facade ? '0.' : 'smoothstep(1.5, .0, hR0 + gR * 1.4 - .3) * smoothstep(-2.5, -.8, hR0) * mur'}, coule = smoothstep(.55, .85, texture2D(uBruit, vec2((vMonde.x + vMonde.z) * .42, vMonde.y * .028)).b) * mur;
       float tache = smoothstep(.52, .72, gR) * (1. - mur);
-      diffuseColor.rgb *= mix(1., .8 + gR * .4, .35 + uSale * .4) * (1. - uSale * vec3(.4, .43, .47) * pied) * (1. - uSale * vec3(.17, .19, .22) * coule) * (1. - uSale * .2 * tache);`);
+      ${facade ? 'diffuseColor.rgb *= mix(vec3(1.), texture2D(uEnduit, pR / 2.6).rgb / uMoyenne, .85 * (1. - vitreR)) * .9;' : ''}
+      diffuseColor.rgb *= mix(1., .8 + gR * .4, .35 + saleR * .4) * (1. - saleR * vec3(.4, .43, .47) * pied) * (1. - saleR * vec3(.17, .19, .22) * coule) * (1. - saleR * .2 * tache);`);
+    if (facade) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .12, vitreR);');
   };
-  m.customProgramCacheKey = () => 'usure';
+  m.customProgramCacheKey = () => (facade ? 'usure-facade' : 'usure');
+}
+/** Sol naturel : photo de terre à deux échelles, et roche projetée sur les pentes, sans étirement. */
+function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: THREE.Texture | null) {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uRoche = { value: roche }; if (relief) s.uniforms.uRelief = { value: relief }; s.uniforms.uMS = { value: new THREE.Vector3(...TEINTES.rocky_trail) }; s.uniforms.uMR = { value: new THREE.Vector3(...TEINTES.rock_face_03) };
+    s.vertexShader = 'varying vec3 vPente;\n' + MONDE.sommet(s.vertexShader).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vPente = objectNormal;');
+    s.fragmentShader = `varying vec3 vMonde, vPente; uniform sampler2D uRoche;${relief ? ' uniform sampler2D uRelief;' : ''} uniform vec3 uMS, uMR; float rocR; vec2 axeR;
+      vec4 parois(sampler2D t, float e){ return texture2D(t, vec2(vMonde.z, vMonde.y) / e) * axeR.x + texture2D(t, vec2(vMonde.x, vMonde.y) / e) * axeR.y; }\n` + s.fragmentShader.replace('#include <map_fragment>', `
+      vec3 nP = normalize(vPente); rocR = smoothstep(.1, .3, 1. - nP.y); axeR = pow(abs(nP.xz), vec2(3.)); axeR /= axeR.x + axeR.y + 1e-4;
+      vec3 terreR = texture2D(map, vMapUv).rgb / uMS; terreR = mix(terreR, vec3(1.), smoothstep(25., 120., -(viewMatrix * vec4(vMonde, 1.)).z) * .6) * mix(vec3(1.), texture2D(map, vMapUv.yx * .061 + .31).rgb / uMS, .6);
+      vec3 rocheR = mix(vec3(1.), parois(uRoche, 4.).rgb / uMR, .75) * mix(vec3(1.), parois(uRoche, 46.).rgb / uMR, .7);
+      diffuseColor.rgb *= mix(terreR, rocheR, rocR) * .56;`); if (relief) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `vec3 lisseR = normal;
+      #include <normal_fragment_maps>
+      vec2 bR = (parois(uRelief, 4.).xy * 2. - 1.) * 1.1 + (parois(uRelief, 46.).xy * 2. - 1.) * 1.2;
+      normal = normalize(mix(normal, lisseR + (viewMatrix * vec4(bR.x * axeR.y, bR.y, bR.x * axeR.x, 0.)).xyz, rocR));`);
+  };
+  m.customProgramCacheKey = () => (relief ? 'terrain' : 'terrain-leger');
 }
 const lineaire = (c: string) => new THREE.Color(c);
 /** Copie d'une matière simple vers une matière vernie ou textile. */
@@ -52,100 +84,172 @@ function physique(m: THREE.MeshStandardMaterial, o: THREE.MeshPhysicalMaterialPa
   const p = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(p, m); p.defines = { STANDARD: '', PHYSICAL: '' }; p.setValues(o); return p;
 }
 
-export interface Decor { /** Pelouses, en coordonnées locales, et leur hauteur. */ pelouses: P2[][]; hauteur: number; /** Arêtes de marches à arrondir : repère, puis largeur, hauteur et avancée. */ marches: { m: THREE.Matrix4; l: number; y: number; z: number }[]; /** Point d'où l'on capte les reflets, en local. */ reflets: [number, number, number] }
+export interface Decor { /** Arêtes de marches à arrondir, en marbre : repère, puis largeur, hauteur et avancée. */ marches?: { m: THREE.Matrix4; l: number; y: number; z: number }[]; /** Point d'où l'on capte les reflets, en local ; par défaut, devant la borne du lieu. */ reflets?: [number, number, number] }
+interface Ajout { details: THREE.Group; reflets?: THREE.Vector3 }
 
-/** Mode réaliste d'un lieu : seconde série de matières, échangée d'un coup avec l'originale, qui n'est jamais modifiée. */
+/** Mode réaliste d'une ville : seconde série de matières, échangée d'un coup avec l'originale, qui n'est jamais modifiée. */
 export class Realiste {
   private echange = new Map<THREE.Material, THREE.Material>();
-  private miroirs: THREE.MeshStandardMaterial[] = [];
-  /** Herbe et nez de marche, propres à ce mode. */
-  private details = new THREE.Group(); private herbeLoin = 22; private reflet?: THREE.WebGLRenderTarget; private heure = -99; private trame!: THREE.Texture;
-  private pret?: Promise<void>;
-  ecorce!: THREE.MeshStandardMaterial;
-  actif = false;
-  constructor(private groupe: THREE.Group, private decor: Decor, private mats: Materials, private sol: number, private level: Level) {}
+  private inverse = new Map<THREE.Material, THREE.Material>();
+  private miroirs = new Set<THREE.MeshStandardMaterial>();
+  /** Herbe et nez de marche, propres à ce mode, lieu par lieu. */
+  private ajouts = new Map<string, Ajout>();
+  private prets = new Map<string, Promise<void>>();
+  private photos = new Map<string, Promise<THREE.Texture>>();
+  private troncs: Partial<Record<Photo, THREE.MeshStandardMaterial>> = {};
+  private reflet?: THREE.WebGLRenderTarget; private heure = -99; private trame!: THREE.Texture; private oeil = new THREE.Vector3(); private lieu = '';
+  constructor(private monde: THREE.Object3D, private mats: Materials, private level: Level) {}
 
-  /** Télécharge les photos et prépare les matières, une seule fois ; un échec permet de réessayer. */
-  preparer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera) { return this.pret ??= this.construire(renderer, scene, cam).catch((e) => { this.pret = undefined; this.echange.clear(); this.miroirs = []; throw e; }); }
+  ecorce = (k: Kind) => this.troncs[k === 'palmier' ? 'palm_tree_bark' : 'pine_bark'];
 
-  private async construire(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera) {
-    const l = this.level, tailles = { diff: l === 'haute' ? 2048 : l === 'moyenne' ? 1024 : 512, nor: l === 'basse' ? 512 : 1024, arm: l === 'haute' ? 1024 : 512 }, chargeur = new THREE.TextureLoader(), photos = new Map<string, Promise<THREE.Texture>>();
-    const photo = (id: Photo, carte: keyof typeof tailles) => {
-      const u = `${import.meta.env.BASE_URL}matieres/${id}-${carte}-${tailles[carte]}.webp`;
-      if (!photos.has(u)) photos.set(u, chargeur.loadAsync(u).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = l === 'basse' ? 2 : 4; if (carte === 'diff') t.colorSpace = THREE.SRGBColorSpace; return t; }));
-      return photos.get(u)!;
-    };
-    const regler = async (m: THREE.MeshStandardMaterial, id: Photo, teinte: string, repete: number, relief: number) => {
-      const [map, normalMap, arm] = await Promise.all([photo(id, 'diff'), photo(id, 'nor'), l === 'basse' ? null : photo(id, 'arm')]), pose = (t: THREE.Texture) => { const c = t.clone(); c.repeat.setScalar(repete); return c; }, moyenne = TEINTES[id], c = lineaire(teinte);
-      m.color.setRGB(c.r / moyenne[0], c.g / moyenne[1], c.b / moyenne[2]); m.map = pose(map); m.normalMap = pose(normalMap); m.normalScale.setScalar(relief); m.bumpMap = null;
-      if (arm) { m.roughnessMap = pose(arm); m.roughness = 1; }
-    };
-    await Promise.all((Object.entries(RECETTES) as [MatKey, Recette][]).map(async ([cle, r]) => {
-      const de = this.mats[cle] as THREE.MeshStandardMaterial, m = de.clone(); m.envMapIntensity = 1;
-      if (r.photo) await regler(m, r.photo, r.teinte, (TILE[cle] ?? 1) / METRES[r.photo], r.relief ?? 1); else if (cle !== 'faienceVerte') m.color.copy(lineaire(r.teinte));
-      if (r.rugueux !== undefined) m.roughness = r.photo && l !== 'basse' ? r.rugueux : Math.min(1, r.rugueux); if (r.metal !== undefined) m.metalness = r.metal;
-      if (r.miroir) { m.envMapIntensity = r.miroir; this.miroirs.push(m); }
-      if (cle !== 'eau') user(m, r.sale ?? 0.2, this.sol);
-      this.echange.set(de, m);
-    }));
-    // Carrosserie du tramway : peinture vernie qui reflète la place.
-    this.groupe.traverse((o) => { const m = (o as THREE.Mesh).material; if (m instanceof THREE.MeshStandardMaterial && m.map && m.roughnessMap && !this.echange.has(m)) { const p = physique(m, { clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 1 }); this.miroirs.push(p); this.echange.set(m, p); } });
-    this.ecorce = new THREE.MeshStandardMaterial({ roughness: 1 }); await regler(this.ecorce, 'palm_tree_bark', '#7b6b58', 1, 1.6); for (const t of [this.ecorce.map, this.ecorce.normalMap, this.ecorce.roughnessMap]) t?.repeat.set(1.4, 4.4);
-    this.arrondir(this.echange.get(this.mats.marbre)!);
-    this.details.name = 'realiste'; this.details.visible = false; this.groupe.add(this.details);
-    this.trame = await photo('rough_linen', 'nor');
-    if (l !== 'basse') this.semer(l === 'haute' ? 14 : 6); if (l === 'moyenne') this.herbeLoin = 13;
+  /** Télécharge les photos qui manquent pour ce lieu, une seule fois ; un échec permet de réessayer. */
+  preparer(id: string, lieu: Landmark, salle: MatKey[], renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera) {
+    if (!this.prets.has(id)) this.prets.set(id, this.construire(id, lieu, salle, renderer, scene, cam).catch((e) => { this.prets.delete(id); throw e; }));
+    return this.prets.get(id)!;
+  }
+
+  /** `large` : photo vue de près ou de loin sur de grandes surfaces ; les autres se contentent d'une taille moyenne. */
+  private photo(id: Photo, carte: 'diff' | 'nor' | 'arm', large = true) {
+    const l = this.level, t = carte === 'diff' ? (l === 'haute' && large ? 2048 : l === 'basse' ? 512 : 1024) : carte === 'nor' ? (l === 'basse' || !large ? 512 : 1024) : l === 'haute' ? 1024 : 512;
+    const u = `${import.meta.env.BASE_URL}matieres/${id}-${carte}-${t}.webp`;
+    if (!this.photos.has(u)) this.photos.set(u, new THREE.TextureLoader().loadAsync(u).then((x) => { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = l === 'basse' ? 2 : 4; if (carte === 'diff') x.colorSpace = THREE.SRGBColorSpace; return x; }, (e) => { this.photos.delete(u); throw e; }));
+    return this.photos.get(u)!;
+  }
+
+  private async regler(m: THREE.MeshStandardMaterial, id: Photo, teinte: string, repete: number, relief: number, large = true) {
+    const [map, normalMap, arm] = await Promise.all([this.photo(id, 'diff', large), this.photo(id, 'nor', large), this.level === 'basse' ? null : this.photo(id, 'arm')]), pose = (t: THREE.Texture) => { const c = t.clone(); c.repeat.setScalar(repete); return c; }, moyenne = TEINTES[id], c = lineaire(teinte);
+    m.color.setRGB(c.r / moyenne[0], c.g / moyenne[1], c.b / moyenne[2]); m.map = pose(map); m.normalMap = pose(normalMap); m.normalScale.setScalar(relief); m.bumpMap = null;
+    if (arm) { m.roughnessMap = pose(arm); m.roughness = 1; }
+  }
+
+  private poser(de: THREE.Material, m: THREE.Material) { this.echange.set(de, m); this.inverse.set(m, de); }
+
+  /** Matière d'un monument, selon sa recette. */
+  private async matiere(cle: MatKey, r: Recette) {
+    const de = this.mats[cle] as THREE.MeshStandardMaterial, m = de.clone(), detaillee = this.level !== 'basse'; m.envMapIntensity = 1;
+    if (r.photo && r.trame && this.level !== 'haute') m.color.copy(lineaire(r.teinte));
+    else if (r.photo && r.trame) { m.color.copy(lineaire(r.teinte)); const n = (await this.photo(r.photo, 'nor')).clone(); n.repeat.setScalar(1.6); m.normalMap = n; m.normalScale.setScalar(r.relief ?? 1); }
+    else if (r.photo) await this.regler(m, r.photo, r.teinte, (TILE[cle] ?? 1) / METRES[r.photo], r.relief ?? 1);
+    else if (!r.motif) m.color.copy(lineaire(r.teinte));
+    if (r.rugueux !== undefined) m.roughness = r.photo && detaillee ? r.rugueux : Math.min(1, r.rugueux); if (r.metal !== undefined) m.metalness = r.metal;
+    if (r.miroir) { m.envMapIntensity = r.miroir; this.miroirs.add(m); }
+    // Sur téléphone, seules les grandes surfaces reçoivent l'usure.
+    if (cle !== 'eau' && cle !== 'mer' && (this.level === 'haute' || (r.photo && !r.trame) || r.motif)) user(m, r.sale ?? 0.2);
+    this.poser(de, m);
+  }
+
+  /** Immeubles, chaussées et terrain, communs à toute la ville. */
+  private async decorer(de: THREE.MeshStandardMaterial) {
+    const m = de.clone(), k = de.userData.monde as string; m.userData = {};
+    if (k === 'facade') {
+      Object.defineProperty(m, 'emissiveIntensity', { get: () => de.emissiveIntensity, set: () => {} });
+      user(m, 0.7, { photo: await this.photo('plastered_wall', 'diff'), moyenne: TEINTES.plastered_wall });
+    } else if (k === 'terrain') {
+      const [map, normalMap, roche, relief] = await Promise.all([this.photo('rocky_trail', 'diff', false), this.photo('rocky_trail', 'nor', false), this.photo('rock_face_03', 'diff', false), this.level === 'haute' ? this.photo('rock_face_03', 'nor', false) : null]);
+      m.map = map.clone(); m.normalMap = normalMap.clone(); for (const t of [m.map, m.normalMap]) t.repeat.setScalar(7 / METRES.rocky_trail); m.bumpMap = null; terrain(m, roche, relief);
+    } else {
+      const [id, teinte, taille] = ({ asphalte: ['asphalt_02', '#63605c', 5], trottoir: ['floor_pavement', '#aa9b86', 5], pave: ['patterned_cobblestone', '#8d8172', 5], terre: ['rocky_trail', '#b39a78', 5], toit: ['clay_roof_tiles_02', '#a8613f', 2.6] } as Record<string, [Photo, string, number]>)[k];
+      await this.regler(m, id, teinte, taille / METRES[id], 1, id !== 'rocky_trail' && id !== 'clay_roof_tiles_02'); user(m, 0.5);
+    }
+    this.poser(de, m);
+  }
+
+  private async tronc(id: 'palm_tree_bark' | 'pine_bark') {
+    if (this.troncs[id]) return;
+    const m = new THREE.MeshStandardMaterial({ roughness: 1 }); await this.regler(m, id, id === 'pine_bark' ? '#6e5746' : '#7b6b58', 1, 1.6, false);
+    for (const t of [m.map, m.normalMap, m.roughnessMap]) t?.repeat.set(1.4, 4.4); this.troncs[id] = m;
+  }
+
+  private async construire(id: string, lieu: Landmark, salle: MatKey[], renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera) {
+    const avant = new Set(this.echange.values()), noms = new Map(Object.entries(this.mats).map(([k, m]) => [m as THREE.Material, k as MatKey])), vues = new Set<THREE.Material>(salle.map((k) => this.mats[k])), monde = new Set<THREE.MeshStandardMaterial>(), taches: Promise<unknown>[] = [];
+    lieu.group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material; if (m && !Array.isArray(m)) vues.add(this.inverse.get(m) ?? m); });
+    this.monde.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; if (m?.userData?.monde) monde.add(m); });
+    for (const m of monde) if (!this.echange.has(m)) taches.push(this.decorer(m));
+    if (!this.echange.has(this.mats.mer)) vues.add(this.mats.mer);
+    for (const m of vues) {
+      const cle = noms.get(m), r = cle && RECETTES[cle];
+      if (this.echange.has(m)) continue;
+      if (r) taches.push(this.matiere(cle, r));
+      // Carrosserie du tramway : peinture vernie qui reflète la place.
+      else if (!cle && m instanceof THREE.MeshStandardMaterial && m.map && m.roughnessMap) { const p = physique(m, { clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 1 }); this.miroirs.add(p); this.poser(m, p); }
+    }
+    for (const t of new Set(lieu.trees.map((a) => a.kind))) taches.push(this.tronc(t === 'palmier' ? 'palm_tree_bark' : 'pine_bark'));
+    taches.push(this.photo('rough_linen', 'nor').then((t) => { this.trame = t; }));
+    await Promise.all(taches);
+    const details = new THREE.Group(), d = lieu.decor; details.name = 'realiste'; details.visible = false;
+    if (d?.marches) this.arrondir(details, d.marches);
+    if (this.level !== 'basse') this.semer(details, lieu.group, this.level === 'haute' ? 14 : 6);
+    lieu.group.add(details); lieu.group.updateMatrixWorld(true);
+    this.ajouts.set(id, { details, reflets: d?.reflets && new THREE.Vector3(...d.reflets).applyMatrix4(lieu.group.matrixWorld) });
     // Les shaders se compilent avant l'échange : l'image ne se fige pas.
-    const essai = new THREE.Group(), g = new THREE.BoxGeometry(); for (const m of [...this.echange.values(), this.ecorce]) { const o = new THREE.Mesh(g, m); o.receiveShadow = true; essai.add(o); }
+    const essai = new THREE.Group(), g = new THREE.BoxGeometry(); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(72).fill(1), 3));
+    for (const m of [...this.echange.values(), ...Object.values(this.troncs)]) if (!avant.has(m)) { const o = new THREE.Mesh(g, m); o.receiveShadow = true; essai.add(o); }
     await renderer.compileAsync(essai, cam, scene); g.dispose();
   }
 
   /** Nez de marche arrondis, posés sur les arêtes vives. */
-  private arrondir(pierre: THREE.Material) {
-    const t = TILE.marbre ?? 1, g = mergeGeometries(this.decor.marches.map(({ m, l, y, z }) => {
+  private arrondir(details: THREE.Group, marches: NonNullable<Decor['marches']>) {
+    const t = TILE.marbre ?? 1, g = mergeGeometries(marches.map(({ m, l, y, z }) => {
       const c = new THREE.CylinderGeometry(0.045, 0.045, l, 8, 1).rotateZ(Math.PI / 2), p = c.getAttribute('position'), uv = c.getAttribute('uv');
       for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + y * 7) / t, (p.getY(i) + p.getZ(i)) / t);
       return c.translate(0, y - 0.035, z + 0.02).applyMatrix4(m);
     }));
-    const o = new THREE.Mesh(g, pierre); o.receiveShadow = true; this.details.add(o);
+    const o = new THREE.Mesh(g, this.echange.get(this.mats.marbre)!); o.receiveShadow = true; details.add(o);
   }
 
-  /** Brins d'herbe sur les pelouses, `d` touffes par mètre carré. */
-  private semer(d: number) {
-    const r = rng(303), pos: number[] = [], nor: number[] = [], col: number[] = [], places = new Map<string, number[]>();
+  /** Brins d'herbe sur toutes les pelouses du lieu, `d` touffes par mètre carré, rangés par carrés de 5 m. */
+  private semer(details: THREE.Group, groupe: THREE.Group, d: number) {
+    const r = rng(303), pos: number[] = [], nor: number[] = [], col: number[] = [], places = new Map<string, number[]>(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+    groupe.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh || (this.inverse.get(m.material as THREE.Material) ?? m.material) !== this.mats.gazon) return;
+      const p = m.geometry.getAttribute('position');
+      for (let i = 0; i < p.count; i += 3) {
+        a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); n.crossVectors(b, c); const aire = n.length() / 2;
+        if (aire < 1e-4 || n.y / (aire * 2) < 0.7) continue;
+        for (let k = Math.floor(aire * d + r()); k > 0; k--) { let u = r(), v = r(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const x = a.x + b.x * u + c.x * v, y = a.y + b.y * u + c.y * v, z = a.z + b.z * u + c.z * v, cle = `${Math.floor(x / 5)} ${Math.floor(z / 5)}`; (places.get(cle) ?? places.set(cle, []).get(cle)!).push(x, y, z); }
+      }
+    });
+    if (!places.size) return;
     for (let i = 0; i < 16; i++) { const a = r() * 6.28, e = r() * 0.17, x = Math.cos(a) * e, z = Math.sin(a) * e, h = 0.07 + r() * 0.13, w = 0.005 + r() * 0.005, t = r() * 6.28, dx = Math.cos(t) * w, dz = Math.sin(t) * w; pos.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + (r() - 0.5) * 0.12, h, z + (r() - 0.5) * 0.12); for (let k = 0; k < 3; k++) { nor.push(0, 1, 0); const c = k === 2 ? 1.5 : 0.6; col.push(c * (0.9 + r() * 0.25), c, c * 0.8); } }
-    for (const p of this.decor.pelouses) {
-      const xs = p.map((q) => q[0]), zs = p.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), n = (x1 - x0) * (z1 - z0) * d;
-      const dedans = (x: number, z: number) => { let k = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) k = !k; return k; };
-      for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (!dedans(x, z)) continue; const k = `${Math.floor(x / 5)} ${Math.floor(z / 5)}`; (places.get(k) ?? places.set(k, []).get(k)!).push(x, z); }
-    }
     const g = new THREE.BufferGeometry(); for (const [k, v] of [['position', pos], ['normal', nor], ['color', col]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3));
     const m = new THREE.MeshStandardMaterial({ color: '#557428', vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }); brise(m, 'position.y * .1');
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
     for (const p of places.values()) {
-      const h = new THREE.InstancedMesh(g, m, p.length / 2);
-      for (let i = 0; i < p.length; i += 2) h.setMatrixAt(i / 2, M.compose(new THREE.Vector3(p[i], this.decor.hauteur, p[i + 1]), q.setFromAxisAngle(Y, r() * 6.28), new THREE.Vector3(1, 0.7 + r() * 0.8, 1)));
-      h.computeBoundingSphere(); h.receiveShadow = true; h.visible = false; this.details.add(h);
+      const h = new THREE.InstancedMesh(g, m, p.length / 3);
+      for (let i = 0; i < p.length; i += 3) h.setMatrixAt(i / 3, M.compose(new THREE.Vector3(p[i], p[i + 1], p[i + 2]), q.setFromAxisAngle(Y, r() * 6.28), new THREE.Vector3(1, 0.7 + r() * 0.8, 1)));
+      h.computeBoundingSphere(); h.receiveShadow = true; h.visible = false; details.add(h);
     }
   }
 
   /** Ne garde que l'herbe proche de la caméra. */
-  suivre(oeil: THREE.Vector3) { const p = this.groupe.worldToLocal(oeil.clone()); for (const h of this.details.children) if (h instanceof THREE.InstancedMesh) h.visible = h.boundingSphere!.center.distanceTo(p) < this.herbeLoin + 3.5; }
-
-  appliquer(on: boolean) {
-    if (on === this.actif) return;
-    this.actif = on; const inverse = new Map([...this.echange].map(([a, b]) => [b, a])), table = on ? this.echange : inverse;
-    this.groupe.traverse((o) => { const m = o as THREE.Mesh, v = m.isMesh && table.get(m.material as THREE.Material); if (v) m.material = v; });
-    this.details.visible = on;
-    if (on) this.heure = -99;
+  suivre(oeil: THREE.Vector3) {
+    const a = this.ajouts.get(this.lieu); if (!a) return;
+    const p = a.details.worldToLocal(oeil.clone()), loin = (this.level === 'haute' ? 22 : 13) + 3.5;
+    for (const h of a.details.children) if (h instanceof THREE.InstancedMesh) h.visible = h.boundingSphere!.center.distanceTo(p) < loin;
   }
 
-  /** Capte la place tout autour du bassin, pour les vitres, le bronze, l'eau et la rame. */
+  private changer(o: THREE.Object3D, table: Map<THREE.Material, THREE.Material>) { o.traverse((x) => { const m = x as THREE.Mesh, v = m.isMesh && table.get(m.material as THREE.Material); if (v) m.material = v; }); }
+
+  /** Affiche le mode sur toute la ville, réglé pour un lieu : altitude du sol et point de reflet. */
+  appliquer(id: string, y: number, oeil: [number, number, number]) {
+    this.changer(this.monde, this.echange);
+    this.lieu = id; sol.value = y; this.oeil.copy(this.ajouts.get(id)!.reflets ?? this.oeil.set(...oeil)); this.heure = -99;
+    for (const [k, a] of this.ajouts) a.details.visible = k === id;
+  }
+  retirer() { this.changer(this.monde, this.inverse); for (const a of this.ajouts.values()) a.details.visible = false; }
+
+  /** Habille la salle où l'on entre, sans salissures ; rend ses matières d'origine à celle que l'on quitte. */
+  interieur(salle: THREE.Object3D | null, quittee?: THREE.Object3D) {
+    dehors.value = salle ? 0 : 1;
+    if (salle) this.changer(salle, this.echange); if (quittee) this.changer(quittee, this.inverse);
+  }
+
+  /** Capte les alentours, pour les vitres, le bronze, l'eau et la rame. */
   refleter(pmrem: THREE.PMREMGenerator, scene: THREE.Scene, heure: number) {
     if (Math.abs(heure - this.heure) < (this.level === 'haute' ? 1 : 2.5)) return;
-    this.heure = heure; const p = new THREE.Vector3(...this.decor.reflets).applyMatrix4(this.groupe.matrixWorld);
+    this.heure = heure;
     for (const m of this.miroirs) m.envMap = null;
-    const r = pmrem.fromScene(scene, 0, 0.3, 900, { size: this.level === 'haute' ? 256 : 128, position: p });
+    const r = pmrem.fromScene(scene, 0, 0.3, 900, { size: this.level === 'haute' ? 256 : 128, position: this.oeil });
     for (const m of this.miroirs) { m.envMap = r.texture; m.needsUpdate = true; } this.reflet?.dispose(); this.reflet = r;
   }
 

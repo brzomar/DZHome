@@ -1,6 +1,6 @@
 /** Photos de matières du mode réaliste (Poly Haven, licence CC0) : téléchargées dans un dossier temporaire, puis réduites en WebP dans public/matieres. Usage : node scripts/matieres.mjs <dossier temporaire> */
 import { chromium } from '@playwright/test'; import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { join } from 'node:path';
-const MATIERES = ['marble_01', 'plastered_wall', 'floor_pavement', 'granite_tile_03', 'asphalt_02', 'roof_slates_02', 'leafy_grass', 'palm_tree_bark', 'rough_linen'];
+const MATIERES = ['marble_01', 'plastered_wall', 'floor_pavement', 'granite_tile_03', 'asphalt_02', 'roof_slates_02', 'leafy_grass', 'palm_tree_bark', 'rough_linen', 'red_brick', 'rock_face_03', 'stone_wall', 'wood_planks', 'clay_roof_tiles_02', 'rocky_trail', 'pine_bark', 'painted_metal_shutter', 'patterned_cobblestone'];
 /** Fichiers produits : carte, taille, qualité. La couleur porte l'essentiel du détail, elle seule existe en 2048. */
 const SORTIES = [['diff', 2048, 0.7], ['diff', 1024, 0.74], ['diff', 512, 0.76], ['nor', 1024, 0.78], ['nor', 512, 0.8], ['arm', 1024, 0.62], ['arm', 512, 0.66]], CLES = { diff: 'Diffuse', nor: 'nor_gl', arm: 'arm' };
 const brut = process.argv[2], dest = 'public/matieres'; if (!brut) throw new Error('Indiquer un dossier temporaire'); mkdirSync(brut, { recursive: true }); mkdirSync(dest, { recursive: true });

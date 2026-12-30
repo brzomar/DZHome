@@ -42,7 +42,7 @@ export class Town {
   private readonly globes = new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffc77a', emissiveIntensity: 0, roughness: 0.4 });
 
   constructor(private hm: Heightmap, private taken: Blocked) {
-    this.walls = new THREE.MeshStandardMaterial({ ...facadeTex(), vertexColors: true, roughness: 0.95, emissive: '#ffffff', emissiveIntensity: 0 });
+    this.walls = new THREE.MeshStandardMaterial({ ...facadeTex(), vertexColors: true, roughness: 0.95, emissive: '#ffffff', emissiveIntensity: 0, userData: { monde: 'facade' } });
     this.place();
     this.buildHouses();
     this.lamps();
@@ -188,7 +188,7 @@ export class Town {
       co.forEach(([ax, az], i) => { const [bx, bz] = co[(i + 1) % 4]; solid.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y0, az, bx, y1, bz, ax, y1, az); });
       solid.push(co[0][0], y1, co[0][1], co[1][0], y1, co[1][1], co[2][0], y1, co[2][1], co[0][0], y1, co[0][1], co[2][0], y1, co[2][1], co[3][0], y1, co[3][1]);
     }
-    const tiles = new THREE.MeshStandardMaterial({ ...tileTex(), bumpScale: 5, vertexColors: true, roughness: 0.95 });
+    const tiles = new THREE.MeshStandardMaterial({ ...tileTex(), bumpScale: 5, vertexColors: true, roughness: 0.95, userData: { monde: 'toit' } });
     for (const { wall, tile } of bins.values()) { this.group.add(wall.mesh(this.walls)); if (tile.pos.length) this.group.add(tile.mesh(tiles)); }
     this.vertices = new Float32Array(solid);
   }

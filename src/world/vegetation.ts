@@ -166,14 +166,18 @@ export class Vegetation {
     }
   }
 
-  private origine?: { palmes: THREE.BufferGeometry; bois: THREE.Material; fournies: THREE.BufferGeometry };
-  /** Palmiers plus fournis au tronc d'écorce véritable ; sans argument, retour à l'original. */
-  palmiers(ecorce?: THREE.Material) {
-    const e = this.especes.find((x) => x.kind === 'palmier');
-    if (!e || (!ecorce && !this.origine)) return;
-    const [feuilles, tronc] = e.pres;
-    this.origine ??= { palmes: feuilles.geometry, bois: tronc.material as THREE.Material, fournies: mergeGeometries([feuilles.geometry, feuilles.geometry.clone().rotateY(0.55).translate(0, 0.12, 0)]) };
-    feuilles.geometry = ecorce ? this.origine.fournies : this.origine.palmes; tronc.material = ecorce ?? this.origine.bois; if (e.loin[1]) e.loin[1].material = tronc.material;
+  private origine?: { palmes?: THREE.BufferGeometry; fournies?: THREE.BufferGeometry; bois: THREE.Material };
+  /** Écorces véritables et palmes plus fournies ; sans argument, retour à l'original. */
+  ecorces(de?: (k: Kind) => THREE.Material | undefined) {
+    if (!de && !this.origine) return;
+    for (const e of this.especes) {
+      const [feuilles, tronc] = e.pres, o = this.origine ??= { bois: tronc.material as THREE.Material };
+      if (e.kind === 'palmier') {
+        o.palmes ??= feuilles.geometry; o.fournies ??= mergeGeometries([o.palmes, o.palmes.clone().rotateY(0.55).translate(0, 0.12, 0)]);
+        feuilles.geometry = de?.(e.kind) ? o.fournies : o.palmes;
+      }
+      tronc.material = de?.(e.kind) ?? o.bois; if (e.loin[1]) e.loin[1].material = tronc.material;
+    }
   }
 
   setGrass(count: number, radius: number) {

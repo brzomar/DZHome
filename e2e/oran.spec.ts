@@ -247,32 +247,55 @@ test('les lieux où l’on peut entrer sont signalés', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('le graphisme réaliste est facultatif, réversible et limité à la place', async ({ page }) => {
+test('le graphisme réaliste est facultatif, réversible et suit le visiteur dans Oran', async ({ page }) => {
   const photos: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/matieres/')) photos.push(r.url()); });
-  const errors = await start(page, 'place-1er-novembre');
-  const matieres = () => page.evaluate(() => { const m: string[] = []; __dz.landmarks.get(__dz.lieu).group.traverse((o: any) => { if (o.isMesh && o.parent.name !== 'realiste') m.push(o.material.uuid); }); return m; });
+  // Le repère « Entrer » de la cathédrale naît à la première visite : on y passe avant de relever l'état de départ.
+  const errors = await start(page, 'sacre-coeur');
+  await expect.poll(() => page.evaluate(() => __dz.entrees.size)).toBeGreaterThan(0);
+  await poser(page, 'place-1er-novembre');
+  // Matières de toute la ville : monuments, immeubles, chaussées, terrain et arbres.
+  const matieres = () => page.evaluate(() => { const m: string[] = []; __dz.dehors.traverse((o: any) => { if (o.isMesh && o.parent.name !== 'realiste') m.push(o.material.uuid); }); return m; });
   const lumiere = () => page.evaluate(() => [__dz.renderer.toneMappingExposure, __dz.scene.environmentIntensity]);
+  const actif = () => page.evaluate(() => !!__dz.vrai && __dz.vrai.lieu === __dz.lieu.id);
+  const choisir = (v: string) => page.locator('#graphisme').evaluate((s: HTMLSelectElement, k) => { s.value = k; s.dispatchEvent(new Event('change')); }, v);
   const avant = await matieres(), clair = await lumiere();
   expect(await page.locator('#graphisme').inputValue()).toBe('classique');
   expect(photos).toEqual([]);
-  const choisir = (v: string) => page.locator('#graphisme').evaluate((s: HTMLSelectElement, k) => { s.value = k; s.dispatchEvent(new Event('change')); }, v);
-  const actif = () => page.evaluate(() => !!__dz.vrai);
   await choisir('realiste');
   await expect.poll(actif, { timeout: 40_000 }).toBe(true);
   expect(photos.length).toBeGreaterThan(8);
-  const apres = await matieres();
-  expect(apres.filter((m) => avant.includes(m)).length).toBeLessThan(avant.length / 2);
-  // Un autre lieu garde ses matières et sa lumière, puis la place retrouve le mode choisi.
-  await poser(page, 'santa-cruz');
-  await expect.poll(actif).toBe(false);
-  await expect.poll(lumiere).toEqual(clair);
-  await poser(page, 'place-1er-novembre');
-  await expect.poll(actif).toBe(true);
+  // Chaque lieu de la ville reçoit ses matières en arrivant.
+  for (const id of await page.evaluate(() => __dz.city.lieux.map((l: any) => l.id))) {
+    await poser(page, id);
+    await expect.poll(actif, { message: id, timeout: 30_000 }).toBe(true);
+  }
+  expect((await matieres()).filter((m, k) => m === avant[k]).length).toBeLessThan(avant.length / 2);
+  // La salle de la cathédrale aussi, puis elle est rendue intacte.
+  await poser(page, 'sacre-coeur');
+  await page.evaluate(() => __dz.entrer(__dz.lieu, 0));
+  const bois = () => page.evaluate(() => { let n = 0; __dz.salles.get('sacre-coeur').group.traverse((o: any) => { if (o.material === __dz.mats.bois) n++; }); return n; });
+  expect(await bois()).toBe(0);
+  expect((await lumiere())[0]).toBe(clair[0]);
+  await page.evaluate(() => __dz.sortir());
+  expect(await bois()).toBeGreaterThan(0);
   await choisir('classique');
-  await expect.poll(actif).toBe(false);
+  await expect.poll(() => page.evaluate(() => !!__dz.vrai)).toBe(false);
   expect(await matieres()).toEqual(avant);
-  expect(await page.evaluate(() => __dz.landmarks.get(__dz.lieu).group.getObjectByName('realiste').visible)).toBe(false);
+  await expect.poll(lumiere).toEqual(clair);
   expect(await page.evaluate(() => JSON.parse(localStorage.dzhome).realiste)).toBe(false);
   expect(errors).toEqual([]);
+});
+
+test('à Tlemcen, le réglage réaliste ne change encore rien', async ({ page }) => {
+  const photos: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/matieres/')) photos.push(r.url()); });
+  await page.addInitScript(() => { localStorage.dzhome ??= JSON.stringify({ version: 1, ville: 'tlemcen', realiste: true }); });
+  await page.goto('/');
+  await page.locator('#accueil [data-ville=tlemcen]').click();
+  await page.locator('#lieux [data-id=mansourah]').click();
+  await expect.poll(() => page.evaluate(() => !__dz.passage && __dz.lieu?.id), { timeout: 20_000 }).toBe('mansourah');
+  expect(await page.locator('#graphisme-note').textContent()).toContain('qu’à Oran');
+  expect(await page.evaluate(() => !!__dz.vrai)).toBe(false);
+  expect(photos).toEqual([]);
 });

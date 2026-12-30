@@ -22,7 +22,7 @@ function groundColor(relief: Relief, x: number, z: number, slope: number, road: 
 
 function groundMaterial() {
   const { map, bumpMap } = groundTex();
-  const mat = new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 1.6, vertexColors: true, roughness: 1 });
+  const mat = new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 1.6, vertexColors: true, roughness: 1, userData: { monde: 'terrain' } });
   // Second échantillonnage à grande échelle pour casser la répétition.
   mat.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `
@@ -118,11 +118,11 @@ export function buildRoads(hm: Heightmap) {
   const group = new THREE.Group();
   const { map, bumpMap } = asphaltTex();
   const depth = (k: number) => ({ polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k }), base = depth(4);
-  const asphalt = new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 1, roughness: 0.92, ...base });
+  const asphalt = new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 1, roughness: 0.92, userData: { monde: 'asphalte' }, ...base });
   const cob = cobbleTex();
-  const cobble = new THREE.MeshStandardMaterial({ ...cob, bumpScale: 2, roughness: 0.95, ...depth(3) });
-  const pav = pavingTex(false), trottoir = new THREE.MeshStandardMaterial({ ...pav, color: '#cfc0a8', bumpScale: 1, roughness: 0.95, ...depth(2) });
-  const dirt = new THREE.MeshStandardMaterial({ map: groundTex().map, color: '#cdb189', roughness: 1, transparent: true, depthWrite: false, vertexColors: true, ...base });
+  const cobble = new THREE.MeshStandardMaterial({ ...cob, bumpScale: 2, roughness: 0.95, userData: { monde: 'pave' }, ...depth(3) });
+  const pav = pavingTex(false), trottoir = new THREE.MeshStandardMaterial({ ...pav, color: '#cfc0a8', bumpScale: 1, roughness: 0.95, userData: { monde: 'trottoir' }, ...depth(2) });
+  const dirt = new THREE.MeshStandardMaterial({ map: groundTex().map, color: '#cdb189', roughness: 1, transparent: true, depthWrite: false, vertexColors: true, userData: { monde: 'terre' }, ...base });
   const paint = new THREE.MeshStandardMaterial({ color: '#d9d3c4', roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
 
   hm.roads.forEach(({ road, pts }, ri) => {

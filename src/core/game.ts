@@ -215,25 +215,34 @@ export class Game {
   private contact?: Occlusion; private sansContact = false; private lourd = 0;
   /** Secondes pendant lesquelles la fluidité n'est pas jugée, après un changement de décor. */
   private repit = 0;
-  /** Mode réaliste affiché en ce moment, et ceux déjà préparés. */
+  /** Mode réaliste de la ville : préparé une fois, puis complété lieu par lieu. */
+  private rendu?: Realiste;
+  /** Le mode, tant qu'il est affiché. */
   private vrai: Realiste | null = null;
-  private realistes = new Map<Place, Realiste>();
   /** Met l'image en accord avec le réglage « Graphisme » et le lieu visité. */
   async graphisme() {
-    const l = this.lieu, voulu = () => this.save.realiste && !!this.lieu && this.lieu === l && REALISTES.includes(this.lieu.id);
-    let r: Realiste | null = null;
-    if (l && voulu()) {
-      const m = this.landmarks.get(l)!;
-      r = this.realistes.get(l) ?? new Realiste(m.group, m.decor!, this.mats, this.hm.height(...l.position), this.level); this.realistes.set(l, r);
+    const l = this.lieu, voulu = () => this.save.realiste && this.lieu === l;
+    if (!l) return;
+    if (!REALISTES.includes(this.city.id)) { this.ui.noteGraphisme(this.save.realiste ? 'Le mode réaliste n’existe pour l’instant qu’à Oran.' : undefined); return; }
+    if (this.save.realiste) {
+      const r = this.rendu ??= new Realiste(this.dehors, this.mats, this.level);
       this.ui.noteGraphisme('Chargement des matières…');
-      try { await r.preparer(this.renderer, this.scene, this.cam); } catch { this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
+      try { await r.preparer(l.id, this.landmarks.get(l)!, l.id in this.interieurs ? ['bois', 'dalle', 'laiton'] : [], this.renderer, this.scene, this.cam); } catch { if (voulu()) this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
       if (!voulu()) { if (this.lieu === l) this.ui.noteGraphisme(); return; }
-      this.ui.noteGraphisme('Mode réaliste affiché sur la place.');
+      this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
-    if (this.vrai && this.vrai !== r) { this.vrai.appliquer(false); this.vrai.tisser(this.character.object, false); }
+    const r = this.save.realiste ? this.rendu! : null;
     if (this.vrai !== r) this.repit = 4;
-    this.vrai = r; r?.appliquer(true); r?.tisser(this.character.object, true);
-    this.sky.realiste = !!r; this.renderer.toneMappingExposure = r ? 1.38 : 1.55; this.veg.palmiers(r?.ecorce); if (this.contact) this.contact.enabled = !!r && !this.sansContact;
+    if (!r && this.vrai) { this.vrai.retirer(); this.vrai.tisser(this.character.object, false); }
+    this.vrai = r;
+    if (r) { r.appliquer(l.id, this.hm.height(...l.position), [l.borne.position[0], this.hm.height(...l.borne.position) + 2.4, l.borne.position[1]]); r.tisser(this.character.object, true); }
+    this.sky.realiste = !!r; this.veg.ecorces(r?.ecorce); this.habiller();
+    if (this.contact) this.contact.enabled = !!r && !this.sansContact;
+  }
+  /** Accorde l'exposition, et la salle visitée, au mode affiché. */
+  private habiller() {
+    this.vrai?.interieur(this.dedans?.salle.group ?? null);
+    this.renderer.toneMappingExposure = this.vrai && !this.dedans ? 1.38 : 1.55;
   }
 
   /** Ombres serrées autour du visiteur, ou étendues à toute la ville vue du ciel. */
@@ -270,7 +279,7 @@ export class Game {
 
   /** Installe le visiteur à l'entrée d'un lieu, face au monument et près de sa borne. */
   poser(l: Place) {
-    if (this.dedans) { this.dedans.salle.group.visible = false; this.dedans = null; this.sky.setIndoor(null); }
+    if (this.dedans) { this.dedans.salle.group.visible = false; this.vrai?.interieur(null, this.dedans.salle.group); this.dedans = null; this.sky.setIndoor(null); this.habiller(); }
     this.dehors.visible = true;
     this.lieu = l;
     this.solidifier(l);
@@ -473,7 +482,7 @@ export class Game {
       const salle = this.salle(lieu.id), s = salle.seuils[porte];
       this.dedans = { salle, lieu, porte };
       this.limiter();
-      this.dehors.visible = false; salle.group.visible = true;
+      this.dehors.visible = false; salle.group.visible = true; this.habiller();
       this.sky.setIndoor(salle.air);
       this.character.teleport(s.arrivee.x, s.arrivee.y, s.arrivee.z, s.cap);
       this.follow.reset(s.cap);
@@ -486,7 +495,7 @@ export class Game {
     return this.fondu(() => {
       this.dedans = null;
       this.limiter();
-      this.dehors.visible = true; salle.group.visible = false;
+      this.dehors.visible = true; this.vrai?.interieur(null, salle.group); salle.group.visible = false; this.habiller();
       this.sky.setIndoor(null);
       this.character.teleport(o.position.x + Math.sin(o.cap) * 1.6, o.position.y + 0.1, o.position.z + Math.cos(o.cap) * 1.6, o.cap);
       this.follow.reset(o.cap);
