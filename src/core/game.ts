@@ -169,7 +169,7 @@ export class Game {
     this.cible.visible = false; this.cible.renderOrder = 5;
     this.scene.add(this.character.object, this.cible);
     this.follow = new FollowCamera(this.cam, this.world);
-    this.follow.tactile = this.input.touch;
+    this.follow.tactile = this.input.touch; this.follow.regard = this.character.regard;
     this.follow.reset(d.cap);
     this.aerien = new Aerien(this.city.lieux.map((l) => new THREE.Vector3(l.position[0], this.hm.height(...l.position), l.position[1])));
     this.ui.buildMap(this.hm, all.flatMap((l) => l.plan) as Vec2[][], this.town.outlines());
@@ -224,7 +224,7 @@ export class Game {
     if (this.lieu) this.resume(); else this.ouvrirCarte();
   }
 
-  changerLook(l: Game['save']['look']) { this.save.look = l; store(this.save); this.character?.setLook(l); }
+  changerLook(l: Game['save']['look']) { this.save.look = l; store(this.save); if (this.character) { this.character.setLook(l); this.follow.regard = this.character.regard; } }
   /** Avant d'ouvrir une autre ville : la progression est déjà enregistrée, le monde s'arrête. */
   quitter() { this.renderer.setAnimationLoop(null); this.ambiance.pause(true); }
 

@@ -3,7 +3,7 @@ import { rng } from '../core/math';
 import { anisotropie, finesse, toile } from '../core/toile';
 
 type Ctx = CanvasRenderingContext2D;
-function canvases(w: number, h: number, draw: (c: Ctx, b: Ctx) => void) {
+export function canvases(w: number, h: number, draw: (c: Ctx, b: Ctx) => void) {
   const a = toile(w, h), b = toile(w, h);
   draw(a.getContext('2d')!, b.getContext('2d')!);
   const t = (cv: HTMLCanvasElement) => { const x = new THREE.CanvasTexture(cv); x.anisotropy = anisotropie(); x.wrapS = x.wrapT = THREE.RepeatWrapping; return x; };

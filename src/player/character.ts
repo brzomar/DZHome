@@ -48,6 +48,9 @@ export class Character {
     this.object.add(this.rig.root);
   }
 
+  /** Hauteur visée par la caméra au-dessus des pieds. */
+  get regard() { return this.rig.regard ?? 1.52; }
+
   setLook(look: Look) {
     this.object.clear();
     disposeRig(this.rig);
@@ -92,7 +95,7 @@ export class Character {
     this.object.rotation.y = this.yaw;
     const r = this.rig, v = this.speed, run = clamp((v - 3.6) / 3.4, 0, 1), amt = clamp(v / 2.2, 0, 1);
     this.air = damp(this.air, this.grounded ? 0 : 1, 12, dt);
-    this.phase += dt * (v * (1.95 - run * 0.62)) / Math.sqrt(r.stride);
+    this.phase += dt * (v * (1.95 - run * 0.62)) / Math.sqrt(r.stride) * (r.cadence ?? 1);
     const p = this.phase, a = amt * (1 - this.air), S = Math.sin(p), sw = (0.6 + run * 0.16) * a * r.stride, breath = Math.sin(performance.now() / 900) * 0.02;
     const leg = (l: Rig['legL'], q: number) => {
       const sin = Math.sin(q), lift = Math.max(0, Math.cos(q));

@@ -24,7 +24,7 @@ export function parseSave(raw: string | null): Save {
     if (!v || v.version !== 1) return d;
     return {
       version: 1,
-      look: v.look === 'homme' ? 'homme' : 'femme',
+      look: (['femme', 'homme', 'garcon'] as const).find((l) => l === v.look) ?? 'femme',
       qualite: (['auto', 'basse', 'moyenne', 'haute'] as const).find((q) => q === v.qualite) ?? 'auto',
       sensibilite: typeof v.sensibilite === 'number' && v.sensibilite >= 0.3 && v.sensibilite <= 2.5 ? v.sensibilite : 1,
       ville: typeof v.ville === 'string' ? v.ville : 'tlemcen',

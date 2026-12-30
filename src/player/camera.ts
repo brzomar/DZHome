@@ -10,6 +10,8 @@ export class FollowCamera {
   private focus = new THREE.Vector3(); private first = true;
   /** Cadrage tactile : personnage centré et remonté, au-dessus du joystick. */
   tactile = false;
+  /** Hauteur visée au-dessus des pieds du visiteur. */
+  regard = 1.52;
   constructor(readonly cam: THREE.PerspectiveCamera, private world: RAPIER.World) {}
 
   reset(yaw: number) { this.yaw = yaw; this.pitch = 0.06; this.first = true; }
@@ -29,7 +31,7 @@ export class FollowCamera {
       this.yaw += wrapAngle(car.yaw + back - this.yaw) * (1 - Math.exp(-2.6 * dt));
       this.pitch = damp(this.pitch, 0.13, 1.4, dt);
     }
-    const want = new THREE.Vector3(target.x, target.y + (car ? 1.05 : 1.52), target.z);
+    const want = new THREE.Vector3(target.x, target.y + (car ? 1.05 : this.regard), target.z);
     if (this.first || this.focus.distanceTo(want) > 12) this.focus.copy(want);
     else { this.focus.x = want.x; this.focus.z = want.z; this.focus.y = damp(this.focus.y, want.y, 14, dt); }
 

@@ -67,6 +67,8 @@ describe('contenu', () => {
 describe('sauvegarde', () => {
   it('résiste aux données invalides', () => {
     expect(parseSave('{oups').look).toBe('femme');
+    expect(parseSave('{"version":1,"look":"garcon"}').look).toBe('garcon');
+    expect(parseSave('{"version":1,"look":"robot"}').look).toBe('femme');
     expect(parseSave('{"version":1}').son).toBe(false);
     expect(parseSave('{"version":1}').ville).toBe('tlemcen');
     expect(parseSave('{"version":1,"ville":"oran"}').ville).toBe('oran');

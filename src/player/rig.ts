@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { lerp, smoothstep } from '../core/math';
 import { Drape, type Ring } from './drape';
 import { assembler } from './assemblage';
+import { garcon } from './garcon';
 import { aadjarTex, checheTex, drapTex, hairTex, haikTex, kachabiaTex } from './fabric';
 
-export type Look = 'femme' | 'homme';
+export type Look = 'femme' | 'homme' | 'garcon';
 
 export interface Limb { up: THREE.Group; low: THREE.Group }
 export interface Rig {
@@ -17,24 +18,28 @@ export interface Rig {
   stride: number;
   /** Bras droit replié, main retenant le tissu. */
   holds: boolean;
+  /** Rythme des pas : plus rapide pour de petites jambes. */
+  cadence?: number;
+  /** Hauteur visée par la caméra, si ce n'est pas celle d'un adulte. */
+  regard?: number;
 }
 
 /** Position debout du buste et de la tête, pour déformer le tissu par rapport au repos. */
 export const REST = { hips: 0.93, chest: 1.01, head: 1.51 };
 
-const mat = (color: string, roughness = 0.9, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
-const mesh = (g: THREE.BufferGeometry, m: THREE.Material, p: THREE.Object3D, x = 0, y = 0, z = 0) => {
+export const mat = (color: string, roughness = 0.9, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+export const mesh = (g: THREE.BufferGeometry, m: THREE.Material, p: THREE.Object3D, x = 0, y = 0, z = 0) => {
   const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o;
 };
-const joint = (p: THREE.Object3D, x: number, y: number, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); p.add(o); return o; };
+export const joint = (p: THREE.Object3D, x: number, y: number, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); p.add(o); return o; };
 
 /** Tête sculptée à partir d'une sphère ; `inflate` en tire une coque pour cheveux et barbe. */
-function headGeo(inflate = 0) {
+export function headGeo(inflate = 0, enfant = false) {
   const g = new THREE.SphereGeometry(1, 56, 44), p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const jaw = smoothstep(0, -0.95, y), face = smoothstep(0.1, 0.9, z);
-    let X = x * (0.094 - jaw * 0.026), Y = y * 0.123, Z = z * (0.106 - jaw * 0.012) + jaw * 0.014 * face;
+    const jaw = smoothstep(0, -0.95, y) * (enfant ? 0.35 : 1), face = smoothstep(0.1, 0.9, z);
+    let X = x * (0.094 - jaw * 0.026), Y = y * (enfant && y < 0 ? 0.114 : 0.123), Z = z * (0.106 - jaw * 0.012) + jaw * 0.014 * face;
     Z += face * 0.006 * Math.exp(-(((y - 0.3) / 0.16) ** 2));                                 // arcade
     Z -= 0.012 * Math.exp(-(((y - 0.1) / 0.13) ** 2) - (((Math.abs(x) - 0.4) / 0.2) ** 2)) * face; // orbites
     X += Math.sign(x) * 0.004 * Math.exp(-(((y + 0.18) / 0.2) ** 2)) * face;                    // pommettes
@@ -46,29 +51,37 @@ function headGeo(inflate = 0) {
   return g;
 }
 
-function buildHead(chest: THREE.Object3D, man: boolean) {
-  const skin = mat(man ? '#b07c56' : '#c18e68', 0.62), dark = mat('#1a1210', 0.75), white = mat('#efe9e2', 0.35), iris = mat(man ? '#2c190f' : '#3a2415', 0.12);
-  const head = joint(chest, 0, man ? 0.478 : 0.5), Y = 0.185;
-  mesh(new THREE.CylinderGeometry(0.046, 0.058, 0.14, 18), skin, head, 0, 0.03, -0.012);
-  mesh(headGeo(), skin, head, 0, Y);
+export function buildHead(chest: THREE.Object3D, look: Look) {
+  const man = look === 'homme', enfant = look === 'garcon';
+  const skin = mat(man ? '#b07c56' : enfant ? '#b98560' : '#c18e68', 0.62), dark = mat('#1a1210', 0.75), white = mat('#efe9e2', 0.35), iris = mat(man ? '#2c190f' : '#3a2415', 0.12);
+  const head = joint(chest, 0, man ? 0.478 : enfant ? 0.418 : 0.5), Y = 0.185;
+  if (enfant) head.scale.setScalar(1.32);
+  mesh(new THREE.CylinderGeometry(enfant ? 0.036 : 0.046, enfant ? 0.044 : 0.058, 0.14, 18), skin, head, 0, 0.03, -0.012);
+  mesh(headGeo(0, enfant), skin, head, 0, Y);
   // Nez : arête, pointe et ailes.
   mesh(new THREE.CapsuleGeometry(0.0095, 0.034, 4, 12).rotateX(-0.3), skin, head, 0, Y + 0.002, 0.106);
   mesh(new THREE.SphereGeometry(0.0145, 14, 10).scale(1, 0.85, 1), skin, head, 0, Y - 0.022, 0.114);
-  const lips = mat(man ? '#90553f' : '#a8584a', 0.55);
-  mesh(new THREE.CapsuleGeometry(0.0048, 0.03, 4, 10).rotateZ(Math.PI / 2), lips, head, 0, Y - 0.0555, 0.1015);
-  mesh(new THREE.CapsuleGeometry(0.0056, 0.023, 4, 10).rotateZ(Math.PI / 2), lips, head, 0, Y - 0.064, 0.1005);
+  const lips = mat(man ? '#90553f' : enfant ? '#a2634f' : '#a8584a', 0.55);
+  if (enfant) { // léger sourire, qui suit l'arrondi du visage
+    const sourire = new THREE.CatmullRomCurve3([-1, -0.5, 0, 0.5, 1].map((t) => new THREE.Vector3(t * 0.021, Y - 0.062 + t * t * 0.0065, 0.0945 - t * t * 0.005)));
+    mesh(new THREE.TubeGeometry(sourire, 20, 0.0026, 8), lips, head);
+    mesh(new THREE.CapsuleGeometry(0.0032, 0.014, 4, 10).rotateZ(Math.PI / 2), lips, head, 0, Y - 0.0665, 0.0925);
+  } else {
+    mesh(new THREE.CapsuleGeometry(0.0048, 0.03, 4, 10).rotateZ(Math.PI / 2), lips, head, 0, Y - 0.0555, 0.1015);
+    mesh(new THREE.CapsuleGeometry(0.0056, 0.023, 4, 10).rotateZ(Math.PI / 2), lips, head, 0, Y - 0.064, 0.1005);
+  }
   for (const k of [-1, 1]) {
     mesh(new THREE.SphereGeometry(0.0148, 18, 14).scale(1.12, man ? 0.6 : 0.82, 0.7), white, head, k * 0.035, Y + 0.016, 0.0875);
-    mesh(new THREE.SphereGeometry(0.0092, 16, 12).scale(1, 1, 0.55), iris, head, k * 0.0345, Y + 0.0155, 0.0962);
+    mesh(new THREE.SphereGeometry(enfant ? 0.0112 : 0.0092, 16, 12).scale(1, 1, 0.55), iris, head, k * 0.0345, Y + (enfant ? 0.0145 : 0.0155), enfant ? 0.0955 : 0.0962);
     // Paupière et trait de cils.
     mesh(new THREE.SphereGeometry(0.0158, 16, 8, 0, 6.29, 0, 0.92).scale(1.12, 0.86, 0.74), skin, head, k * 0.035, Y + 0.0172, 0.0872);
-    mesh(new THREE.BoxGeometry(0.031, man ? 0.0022 : 0.0036, 0.004), dark, head, k * 0.035, Y + (man ? 0.0212 : 0.0272), man ? 0.0985 : 0.0972);
+    mesh(new THREE.BoxGeometry(0.031, man || enfant ? 0.0022 : 0.0036, 0.004), dark, head, k * 0.035, Y + (man ? 0.0212 : 0.0272), man ? 0.0985 : 0.0972);
     if (man) { // regard posé : paupières plus fermées
       mesh(new THREE.SphereGeometry(0.0162, 16, 8, 0, 6.29, 0, 1.22).scale(1.14, 0.86, 0.76), skin, head, k * 0.035, Y + 0.0155, 0.0872);
       mesh(new THREE.SphereGeometry(0.016, 16, 8, 0, 6.29, 1.98, 1.17).scale(1.14, 0.86, 0.76), skin, head, k * 0.035, Y + 0.0155, 0.0872);
     }
     const brow = mesh(new THREE.CapsuleGeometry(man ? 0.0036 : 0.0032, 0.028, 4, 8).rotateZ(Math.PI / 2), dark, head, k * 0.036, Y + 0.045, 0.0985);
-    brow.rotation.set(0, k * 0.35, k * 0.05);
+    brow.rotation.set(0, k * 0.35, k * (enfant ? -0.12 : 0.05));
     mesh(new THREE.SphereGeometry(0.021, 14, 12).scale(0.42, 1.2, 0.8), skin, head, k * 0.094, Y - 0.002, -0.006);
   }
   return { head, skin, Y };
@@ -91,7 +104,7 @@ function buildLegs(hips: THREE.Object3D, cloth: THREE.Material, shoe: THREE.Mate
   return { legL: leg(1), legR: leg(-1) };
 }
 
-function hand(p: THREE.Object3D, skin: THREE.Material, k: number) {
+export function hand(p: THREE.Object3D, skin: THREE.Material, k: number) {
   const h = joint(p, 0, 0);
   mesh(new THREE.SphereGeometry(0.035, 16, 12).scale(0.52, 1.1, 0.95), skin, h, 0, -0.03);
   for (let i = 0; i < 4; i++) mesh(new THREE.CapsuleGeometry(0.0078, 0.042, 4, 8), skin, h, 0, -0.086 + Math.abs(i - 1.4) * 0.004, 0.022 - i * 0.0155).rotation.z = k * 0.12;
@@ -100,7 +113,7 @@ function hand(p: THREE.Object3D, skin: THREE.Material, k: number) {
 }
 
 /** Surface paramétrée : `f` donne le point pour u (tour) et v (descente) entre 0 et 1. */
-function surface(nu: number, nv: number, f: (u: number, v: number) => [number, number, number]) {
+export function surface(nu: number, nv: number, f: (u: number, v: number) => [number, number, number]) {
   const g = new THREE.PlaneGeometry(1, 1, nu, nv), p = g.getAttribute('position');
   for (let i = 0; i < p.count; i++) p.setXYZ(i, ...f(p.getX(i) + 0.5, 0.5 - p.getY(i)));
   g.computeVertexNormals();
@@ -135,7 +148,7 @@ function man(): Rig {
   const lining = mat('#d9cdb2', 0.95, { side: THREE.DoubleSide }), shirt = mat('#eeebe3', 0.9), cord = mat('#94734a', 0.85);
   const robe = mat('#ffffff', 0.95, { ...kachabiaTex(), bumpScale: 1.4, side: THREE.DoubleSide });
   const root = new THREE.Group(), hips = joint(root, 0, REST.hips), chest = joint(hips, 0, 0.08);
-  const { head, skin, Y } = buildHead(chest, true);
+  const { head, skin, Y } = buildHead(chest, 'homme');
   // Barbe fournie et taillée, extraite du volume de la tête.
   mesh(headGeo(0.0075), mat('#ffffff', 0.85, { map: hairTex('#2a1c14', (x, y, z) => {
     if (z < -0.02) return 0;
@@ -208,7 +221,7 @@ function man(): Rig {
 
 function woman(): Rig {
   const root = new THREE.Group(), hips = joint(root, 0, REST.hips), chest = joint(hips, 0, 0.08);
-  const { head, skin, Y } = buildHead(chest, false);
+  const { head, skin, Y } = buildHead(chest, 'femme');
   const silk = (lace: boolean) => mat('#ffffff', 0.62, { ...haikTex(lace), bumpScale: 0.4, side: THREE.DoubleSide });
   mesh(headGeo(0.006), mat('#ffffff', 0.85, { map: hairTex('#151011', (_x, y, z) => 0.5 + (y - 0.5 + Math.max(0, -z) * 1.2) * 12), alphaTest: 0.5 }), head, 0, Y);
 
@@ -277,7 +290,7 @@ function woman(): Rig {
   return { root, hips, chest, head, armL: arm(1), armR: arm(-1), ...buildLegs(hips, mat('#efe8d8'), mat('#191516', 0.35), skin, true), drapes: [lower, upper], armSwing: 0.28, stride: 0.66, holds: true };
 }
 
-export const buildRig = (look: Look): Rig => assembler(look === 'femme' ? woman() : man());
+export const buildRig = (look: Look): Rig => assembler(look === 'femme' ? woman() : look === 'garcon' ? garcon() : man());
 
 /** Libère les géométries, matières et textures d'une tenue remplacée. */
 export function disposeRig(r: Rig) {
