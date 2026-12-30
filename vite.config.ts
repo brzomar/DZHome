@@ -7,7 +7,7 @@ function horsConnexion(): Plugin {
   return {
     name: 'hors-connexion', apply: 'build',
     generateBundle(_o, bundle) {
-      const publics = readdirSync('public'), fichiers = [...Object.keys(bundle).filter((f) => f !== 'index.html'), ...publics].sort();
+      const publics = readdirSync('public', { withFileTypes: true }).filter((f) => f.isFile()).map((f) => f.name) /* les photos de matières ne se chargent qu'à la demande */, fichiers = [...Object.keys(bundle).filter((f) => f !== 'index.html'), ...publics].sort();
       const h = createHash('sha256').update(JSON.stringify(Object.keys(bundle).sort()));
       for (const f of ['index.html', ...publics.map((p) => `public/${p}`), 'src/sw.js']) h.update(readFileSync(f));
       const source = readFileSync('src/sw.js', 'utf8').replace('__VERSION__', h.digest('hex').slice(0, 12)).replace('[/* __FICHIERS__ */]', JSON.stringify(['./', ...fichiers]));

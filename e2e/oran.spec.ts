@@ -246,3 +246,33 @@ test('les lieux où l’on peut entrer sont signalés', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Cathédrale du Sacré-Cœur.*On peut entrer/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('le graphisme réaliste est facultatif, réversible et limité à la place', async ({ page }) => {
+  const photos: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/matieres/')) photos.push(r.url()); });
+  const errors = await start(page, 'place-1er-novembre');
+  const matieres = () => page.evaluate(() => { const m: string[] = []; __dz.landmarks.get(__dz.lieu).group.traverse((o: any) => { if (o.isMesh && o.parent.name !== 'realiste') m.push(o.material.uuid); }); return m; });
+  const lumiere = () => page.evaluate(() => [__dz.renderer.toneMappingExposure, __dz.scene.environmentIntensity]);
+  const avant = await matieres(), clair = await lumiere();
+  expect(await page.locator('#graphisme').inputValue()).toBe('classique');
+  expect(photos).toEqual([]);
+  const choisir = (v: string) => page.locator('#graphisme').evaluate((s: HTMLSelectElement, k) => { s.value = k; s.dispatchEvent(new Event('change')); }, v);
+  const actif = () => page.evaluate(() => !!__dz.vrai);
+  await choisir('realiste');
+  await expect.poll(actif, { timeout: 40_000 }).toBe(true);
+  expect(photos.length).toBeGreaterThan(8);
+  const apres = await matieres();
+  expect(apres.filter((m) => avant.includes(m)).length).toBeLessThan(avant.length / 2);
+  // Un autre lieu garde ses matières et sa lumière, puis la place retrouve le mode choisi.
+  await poser(page, 'santa-cruz');
+  await expect.poll(actif).toBe(false);
+  await expect.poll(lumiere).toEqual(clair);
+  await poser(page, 'place-1er-novembre');
+  await expect.poll(actif).toBe(true);
+  await choisir('classique');
+  await expect.poll(actif).toBe(false);
+  expect(await matieres()).toEqual(avant);
+  expect(await page.evaluate(() => __dz.landmarks.get(__dz.lieu).group.getObjectByName('realiste').visible)).toBe(false);
+  expect(await page.evaluate(() => JSON.parse(localStorage.dzhome).realiste)).toBe(false);
+  expect(errors).toEqual([]);
+});

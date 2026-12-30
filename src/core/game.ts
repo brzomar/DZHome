@@ -28,6 +28,8 @@ import { Aerien } from './aerien';
 import { Ambiance } from './ambiance';
 import { Input, type Action } from './input';
 import { addTerrain, addTrimesh, addTrunks, GROUPS } from './physics';
+import { Occlusion } from './occlusion';
+import { Realiste, REALISTES } from '../landmarks/realiste';
 import { detect, LEVELS, lower, type Level } from './quality';
 import { finesse } from './toile';
 import { clamp, wrapAngle } from './math';
@@ -105,6 +107,7 @@ export class Game {
       close: () => this.resume(),
       action: (a) => this.action(a),
       quality: (q) => { this.save.qualite = q; store(this.save); this.setLevel(q === 'auto' ? detect(this.input.touch) : q); },
+      graphisme: (on) => { this.save.realiste = on; store(this.save); void this.graphisme(); },
       sensitivity: (v) => { this.save.sensibilite = v; this.input.sensitivity = v; store(this.save); },
       hour: (h) => { this.hour = h; },
       son: (on) => { this.save.son = on; store(this.save); this.ambiance.activer(on); },
@@ -162,7 +165,7 @@ export class Game {
     this.dehors.add(this.veg.group);
     addTrunks(this.world, this.veg.trunks);
     await step(0.85, 'Réglage de la lumière');
-    this.sky = new Sky(this.scene, new THREE.PMREMGenerator(this.renderer));
+    this.sky = new Sky(this.scene, this.pmrem = new THREE.PMREMGenerator(this.renderer));
     if (d.voiture) {
       const [vx, vz] = d.voiture.position;
       this.car = new Car(this.world, vx, this.hm.height(vx, vz), vz, d.voiture.cap);
@@ -198,13 +201,39 @@ export class Game {
     this.composer?.dispose();
     this.composer = undefined;
     if (q.post) {
-      this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+      this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) }));
       this.composer.addPass(new RenderPass(this.scene, this.cam));
+      this.contact = new Occlusion(this.cam); this.contact.enabled = !!this.vrai && !this.sansContact; this.composer.addPass(this.contact);
       this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.5, 1.6));
       this.composer.addPass(new OutputPass());
     }
     this.slow = 0; this.echelle = 1;
     this.resize();
+  }
+
+  private pmrem!: THREE.PMREMGenerator;
+  private contact?: Occlusion; private sansContact = false; private lourd = 0;
+  /** Secondes pendant lesquelles la fluidité n'est pas jugée, après un changement de décor. */
+  private repit = 0;
+  /** Mode réaliste affiché en ce moment, et ceux déjà préparés. */
+  private vrai: Realiste | null = null;
+  private realistes = new Map<Place, Realiste>();
+  /** Met l'image en accord avec le réglage « Graphisme » et le lieu visité. */
+  async graphisme() {
+    const l = this.lieu, voulu = () => this.save.realiste && !!this.lieu && this.lieu === l && REALISTES.includes(this.lieu.id);
+    let r: Realiste | null = null;
+    if (l && voulu()) {
+      const m = this.landmarks.get(l)!;
+      r = this.realistes.get(l) ?? new Realiste(m.group, m.decor!, this.mats, this.hm.height(...l.position), this.level); this.realistes.set(l, r);
+      this.ui.noteGraphisme('Chargement des matières…');
+      try { await r.preparer(this.renderer, this.scene, this.cam); } catch { this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
+      if (!voulu()) { if (this.lieu === l) this.ui.noteGraphisme(); return; }
+      this.ui.noteGraphisme('Mode réaliste affiché sur la place.');
+    } else this.ui.noteGraphisme();
+    if (this.vrai && this.vrai !== r) { this.vrai.appliquer(false); this.vrai.tisser(this.character.object, false); }
+    if (this.vrai !== r) this.repit = 4;
+    this.vrai = r; r?.appliquer(true); r?.tisser(this.character.object, true);
+    this.sky.realiste = !!r; this.renderer.toneMappingExposure = r ? 1.38 : 1.55; this.veg.palmiers(r?.ecorce); if (this.contact) this.contact.enabled = !!r && !this.sansContact;
   }
 
   /** Ombres serrées autour du visiteur, ou étendues à toute la ville vue du ciel. */
@@ -228,7 +257,7 @@ export class Game {
     if (this.lieu) this.resume(); else this.ouvrirCarte();
   }
 
-  changerLook(l: Game['save']['look']) { this.save.look = l; store(this.save); if (this.character) { this.character.setLook(l); this.follow.regard = this.character.regard; } }
+  changerLook(l: Game['save']['look']) { this.save.look = l; store(this.save); if (this.character) { this.character.setLook(l); this.follow.regard = this.character.regard; this.vrai?.tisser(this.character.object, true); } }
   /** Avant d'ouvrir une autre ville : la progression est déjà enregistrée, le monde s'arrête. */
   quitter() { this.renderer.setAnimationLoop(null); this.ambiance.pause(true); }
 
@@ -245,6 +274,7 @@ export class Game {
     this.dehors.visible = true;
     this.lieu = l;
     this.solidifier(l);
+    void this.graphisme();
     this.aerien.vol = 0; this.sky.setHaze(); this.ombres();
     const { position: [bx, bz], cap } = l.borne, [px, pz] = l.position, sn = Math.sin(cap), cs = Math.cos(cap);
     const k = (px - bx) * cs - (pz - bz) * sn > 0 ? 2.2 : -2.2, x = bx + sn * 4.6 + cs * k, z = bz + cs * 4.6 - sn * k;
@@ -509,6 +539,7 @@ export class Game {
     const ici = this.lieu && this.landmarks.get(this.lieu);
     if (!this.dedans) for (const l of this.landmarks.values()) l.anime?.(this.elapsed, l === ici ? this.character.position : null);
     this.rames();
+    if (!this.dedans && !ciel && this.vrai) { this.vrai.suivre(this.cam.position); this.vrai.refleter(this.pmrem, this.scene, this.hour); }
     this.signaler();
     this.ecouter(dt);
     const haut = ciel || this.aerien.vol > 0.35;
@@ -554,7 +585,12 @@ export class Game {
   /** En mode automatique, réduit la qualité si l'affichage ralentit durablement. */
   private adapt(dt: number, playing: boolean) {
     this.fps += (1 / Math.max(dt, 0.004) - this.fps) * 0.04;
-    if (!playing) return;
+    if (!playing || (this.repit -= dt) > 0) return;
+    // Les ombres de contact sont l'effet le plus lourd : elles partent les premières.
+    if (this.contact?.enabled) {
+      this.lourd = this.fps < 54 ? this.lourd + dt : 0;
+      if (this.lourd > 1.5) { this.contact.enabled = false; this.sansContact = true; this.repit = 3; return; }
+    }
     // Téléphone : la netteté s'ajuste d'abord, par petites touches, avant de changer de niveau.
     if (this.input.touch && (this.depuis += dt) > 1.5) {
       const e = this.fps < 34 ? Math.max(0.6, this.echelle - 0.1) : this.fps > 54 ? Math.min(1, this.echelle + 0.05) : this.echelle;

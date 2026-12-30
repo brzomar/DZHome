@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { Place } from '../data/types';
 import type { Heightmap } from '../world/heightmap';
 import type { Materials } from './kit';
+import type { Decor } from './realiste';
 import type { Kind } from '../world/vegetation';
 
 /** Véhicule articulé en circulation, en coordonnées monde. */
@@ -30,6 +31,8 @@ export interface Landmark {
   anime?: (t: number, visiteur?: THREE.Vector3 | null) => void;
   /** Rame en circulation, que le visiteur ne peut pas traverser. */
   rame?: Rame;
+  /** Ce qu'il faut au mode réaliste, pour les lieux qui l'ont. */
+  decor?: Decor;
   portes: { position: THREE.Vector3; cap: number }[];
 }
 export type LandmarkFactory = (place: Place, hm: Heightmap, mats: Materials) => Landmark;

@@ -22,6 +22,8 @@ function sway(mat: THREE.Material, amp: string, nearFade = false) {
   };
 }
 
+export { sway as brise };
+
 /** Feuillage : cartes de feuilles réparties sur des masses arrondies. */
 function foliage(blobs: [number, number, number, number, number][], cards: number, size: number, seed: number) {
   const r = rng(seed), geos: THREE.BufferGeometry[] = [], q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -110,7 +112,7 @@ export interface TreeSpot { x: number; y: number; z: number; r: number }
 export class Vegetation {
   readonly group = new THREE.Group();
   readonly trunks: TreeSpot[] = [];
-  private especes: { list: { x: number; z: number }[]; mats: Float32Array; teintes: Float32Array; pres: THREE.InstancedMesh[]; loin: THREE.InstancedMesh[] }[] = [];
+  private especes: { kind: Kind; list: { x: number; z: number }[]; mats: Float32Array; teintes: Float32Array; pres: THREE.InstancedMesh[]; loin: THREE.InstancedMesh[] }[] = [];
   private rangeEn = { x: 1e9, z: 1e9, cle: '' };
   private grass?: THREE.InstancedMesh;
   private grassAt = new THREE.Vector2(1e9, 1e9);
@@ -160,8 +162,18 @@ export class Vegetation {
         this.group.add(o);
         return o;
       };
-      this.especes.push({ list, mats, teintes, pres: [lot(leaf, mat, true, true), lot(wood, bark, false, true)], loin: [lot(KINDS[kind](true).leaf, mat, true, false), ...(kind === 'buisson' ? [] : [lot(futLoin, bark, false, false)])] });
+      this.especes.push({ kind, list, mats, teintes, pres: [lot(leaf, mat, true, true), lot(wood, bark, false, true)], loin: [lot(KINDS[kind](true).leaf, mat, true, false), ...(kind === 'buisson' ? [] : [lot(futLoin, bark, false, false)])] });
     }
+  }
+
+  private origine?: { palmes: THREE.BufferGeometry; bois: THREE.Material; fournies: THREE.BufferGeometry };
+  /** Palmiers plus fournis au tronc d'écorce véritable ; sans argument, retour à l'original. */
+  palmiers(ecorce?: THREE.Material) {
+    const e = this.especes.find((x) => x.kind === 'palmier');
+    if (!e || (!ecorce && !this.origine)) return;
+    const [feuilles, tronc] = e.pres;
+    this.origine ??= { palmes: feuilles.geometry, bois: tronc.material as THREE.Material, fournies: mergeGeometries([feuilles.geometry, feuilles.geometry.clone().rotateY(0.55).translate(0, 0.12, 0)]) };
+    feuilles.geometry = ecorce ? this.origine.fournies : this.origine.palmes; tronc.material = ecorce ?? this.origine.bois; if (e.loin[1]) e.loin[1].material = tronc.material;
   }
 
   setGrass(count: number, radius: number) {

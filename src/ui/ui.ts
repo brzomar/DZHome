@@ -10,6 +10,7 @@ export interface UIEvents {
   close(): void;
   action(a: 'interagir' | 'voiture' | 'carte' | 'menu'): void;
   quality(q: QualityChoice): void;
+  graphisme: (on: boolean) => void;
   sensitivity(v: number): void;
   hour(h: number): void;
   son(on: boolean): void;
@@ -70,10 +71,12 @@ export class UI {
         <label>Heure de la journée <output id="heure-val"></output><input id="heure" type="range" min="0" max="23.9" step="0.1"></label>
         <label>Sensibilité de la caméra<input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
         <label>Qualité graphique<select id="qualite"><option value="auto">Automatique</option><option value="basse">Basse</option><option value="moyenne">Moyenne</option><option value="haute">Haute</option></select></label>
+        <label>Graphisme<select id="graphisme" aria-describedby="graphisme-note"><option value="classique">Classique</option><option value="realiste">Réaliste (essai)</option></select></label>
+        <p id="graphisme-note" class="note" role="status"></p>
         <dl class="touches"><div><dt>Marcher</dt><dd>ZQSD ou flèches</dd></div><div><dt>Courir</dt><dd>Maj</dd></div>${city.depart.voiture ? '<div><dt>Frein à main</dt><dd>Espace</dd></div><div><dt>Voiture</dt><dd>F</dd></div>' : ''}<div><dt>Lire l’affiche, entrer</dt><dd>E</dd></div><div><dt>Changer de lieu</dt><dd>M</dd></div></dl>
         <button class="discret" data-partager aria-haspopup="dialog">Partager DZHome</button>
         <button id="retour" class="discret">Retour à l’accueil</button>
-        <p class="credit">Carte de l’Algérie : contour Natural Earth, relief Terrain Tiles (SRTM, GMTED2010, ETOPO1).</p>
+        <p class="credit">Carte de l’Algérie : contour Natural Earth, relief Terrain Tiles (SRTM, GMTED2010, ETOPO1). Photos de matières : Poly Haven (CC0).</p>
       </div>
     </section>`;
 
@@ -84,6 +87,7 @@ export class UI {
     el('#mini').addEventListener('click', () => ev.action('carte'));
     el('#btn-menu').addEventListener('click', () => ev.action('menu'));
     el('#retour').addEventListener('click', () => ev.home());
+    const g = el<HTMLSelectElement>('#graphisme'); g.value = save.realiste ? 'realiste' : 'classique'; g.addEventListener('change', () => ev.graphisme(g.value === 'realiste')); this.noteGraphisme();
     const q = el<HTMLSelectElement>('#qualite'); q.value = save.qualite; q.addEventListener('change', () => ev.quality(q.value as QualityChoice));
     const s = el<HTMLInputElement>('#sens'); s.value = String(save.sensibilite); s.addEventListener('input', () => ev.sensitivity(+s.value));
     const h = el<HTMLInputElement>('#heure'); h.addEventListener('input', () => { ev.hour(+h.value); this.setHour(+h.value); });
@@ -165,6 +169,7 @@ export class UI {
   }
 
   progress(p: number, label: string) { el('.barre i').style.transform = `scaleX(${p})`; el('#etape').textContent = label; }
+  noteGraphisme(t = 'Essai limité à la Place du 1er Novembre, à Oran.') { el('#graphisme-note').textContent = t; }
   /** Le nom du lieu est affiché en grand. */
   get titreVisible() { return el('#banniere').classList.contains('visible'); }
   /** Le visiteur a compris comment marcher. */

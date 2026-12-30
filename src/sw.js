@@ -27,5 +27,10 @@ self.addEventListener('fetch', (e) => {
     })());
     return;
   }
+  if (u.pathname.includes('/matieres/')) {
+    // Photos du mode réaliste : gardées après la première visite, dans une réserve qui survit aux mises à jour.
+    e.respondWith(caches.open('matieres-1').then(async (c) => (await c.match(e.request)) ?? fetch(e.request).then((r) => { if (r.ok) void c.put(e.request, r.clone()); return r; })));
+    return;
+  }
   e.respondWith(caches.match(e.request, LIBRE).then((r) => r ?? fetch(e.request)));
 });

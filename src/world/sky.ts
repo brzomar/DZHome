@@ -22,6 +22,9 @@ export class Sky {
   readonly fog = new THREE.Fog('#fff', 250, 4600);
   readonly dir = new THREE.Vector3(0, 1, 0);
   night = 0;
+  /** Lumière du mode réaliste : ciel et sol éclairent par leurs reflets, le soleil tranche davantage. */
+  private vrai = false;
+  set realiste(on: boolean) { if (on === this.vrai) return; this.vrai = on; this.envHour = -99; this.sun.shadow.radius = on ? 2.2 : 1; }
   /** Ambiance d'une scène fermée ; `null` à l'extérieur. */
   private clos: Interior['air'] | null = null;
   private readonly dome: THREE.Mesh;
@@ -91,11 +94,12 @@ export class Sky {
     c.updateProjectionMatrix();
   }
 
+  private get reflets() { return this.vrai ? 0.62 : 0.28; }
   setIndoor(a: Interior['air'] | null) {
     this.clos = a;
     this.dome.visible = this.sun.visible = !a;
     this.fog.near = a?.pres ?? this.brume[0]; this.fog.far = a?.loin ?? this.brume[1];
-    this.scene.environmentIntensity = a?.reflets ?? 0.28;
+    this.scene.environmentIntensity = a?.reflets ?? this.reflets;
   }
 
   update(hour: number, focus: THREE.Vector3, elapsed: number) {
@@ -109,6 +113,7 @@ export class Sky {
     this.hemi.color.copy(this.u.zenith.value).lerp(this.u.horizon.value, 0.55);
     mix(this.hemi.groundColor, 'ground');
     this.hemi.intensity = lerp(a.ambI, b.ambI, t) * 0.72;
+    if (this.vrai) { this.hemi.intensity *= lerp(0.2, 0.75, this.night); this.sun.intensity *= lerp(1.6, 1, this.night); }
     this.fog.color.copy(this.u.horizon.value).lerp(this.u.zenith.value, 0.12);
     this.night = this.u.night.value = 1 - smoothstep(5.2, 6.6, hour) * (1 - smoothstep(19.3, 20.4, hour));
 
@@ -135,9 +140,10 @@ export class Sky {
       this.envHour = hour;
       const s = new THREE.Scene();
       s.add(new THREE.Mesh(this.dome.geometry, this.dome.material));
+      if (this.vrai) { const sol = new THREE.Mesh(new THREE.CircleGeometry(0.98, 24).rotateX(-Math.PI / 2).translate(0, -0.04, 0), new THREE.MeshBasicMaterial({ color: this.hemi.groundColor.clone().multiplyScalar(1 - this.night * 0.7) })); s.add(sol); }
       const next = this.pmrem.fromScene(s, 0, 0.1, 10);
       this.scene.environment = next.texture;
-      this.scene.environmentIntensity = 0.28;
+      this.scene.environmentIntensity = this.reflets;
       this.env?.dispose();
       this.env = next;
     }

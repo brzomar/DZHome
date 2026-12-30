@@ -11,9 +11,11 @@ export interface Save {
   visites: string[];
   commence: boolean;
   son: boolean;
+  /** Mode réaliste, à l'essai sur un lieu. */
+  realiste: boolean;
 }
 export const KEY = 'dzhome';
-export const defaults = (): Save => ({ version: 1, look: 'femme', qualite: 'auto', sensibilite: 1, ville: 'tlemcen', visites: [], commence: false, son: false });
+export const defaults = (): Save => ({ version: 1, look: 'femme', qualite: 'auto', sensibilite: 1, ville: 'tlemcen', visites: [], commence: false, son: false, realiste: false });
 
 /** Relit une sauvegarde en ignorant toute valeur invalide. */
 export function parseSave(raw: string | null): Save {
@@ -31,6 +33,7 @@ export function parseSave(raw: string | null): Save {
       visites: Array.isArray(v.visites) ? [...new Set(v.visites.filter((x) => typeof x === 'string'))] : [],
       commence: v.commence === true,
       son: v.son === true,
+      realiste: v.realiste === true,
     };
   } catch { return d; }
 }
