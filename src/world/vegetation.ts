@@ -117,6 +117,7 @@ export class Vegetation {
   private grass?: THREE.InstancedMesh;
   private grassAt = new THREE.Vector2(1e9, 1e9);
   private grassRadius = 0;
+  private paille = '#ffffff';
 
   constructor(private hm: Heightmap, private blocked: Blocked, planted: { x: number; z: number; kind: Kind; s?: number; y?: number }[]) {
     const spots: Record<Kind, { x: number; z: number; s: number; a: number; y?: number }[]> = { buisson: [], olive: [], cypres: [], pin: [], feuillu: [], palmier: [], oranger: [] };
@@ -168,7 +169,8 @@ export class Vegetation {
 
   private origine?: { bois: THREE.Material; plus: Map<Kind, { avant: THREE.BufferGeometry; apres: THREE.BufferGeometry; feuille: THREE.MeshStandardMaterial }> };
   /** Écorces véritables et palmes plus fournies ; sans argument, retour à l'original. */
-  ecorces(r?: { ecorce: (k: Kind) => THREE.Material | undefined; feuillage: (k: Kind, m: THREE.MeshStandardMaterial) => THREE.Material; richesse: number }) {
+  ecorces(r?: { ecorce: (k: Kind) => THREE.Material | undefined; feuillage: (k: Kind, m: THREE.MeshStandardMaterial) => THREE.Material; richesse: number; paille: string }) {
+    this.paille = r?.paille ?? '#ffffff'; if (this.grass) (this.grass.material as THREE.MeshStandardMaterial).color.set(this.paille);
     const de = r?.ecorce;
     if (!de && !this.origine) return;
     for (const e of this.especes) {
@@ -202,6 +204,7 @@ export class Vegetation {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 });
     sway(mat, 'position.y * .1', true);
     this.grass = new THREE.InstancedMesh(g, mat, count);
+    mat.color.set(this.paille);
     this.grass.frustumCulled = false;
     this.grass.receiveShadow = true;
     this.group.add(this.grass);

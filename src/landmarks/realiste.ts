@@ -12,11 +12,11 @@ import type { Landmark } from './types';
 import TEINTES from './teintes.json';
 
 /** Villes qui possèdent le mode réaliste. */
-export const REALISTES = ['oran'];
+export const REALISTES = ['oran', 'tlemcen'];
 type Photo = keyof typeof TEINTES;
 /** Taille réelle, en mètres, de ce que montre chaque photo. */
-const METRES: Record<Photo, number> = { marble_01: 3.4, plastered_wall: 2.6, floor_pavement: 2.6, granite_tile_03: 2.4, asphalt_02: 4, roof_slates_02: 2.2, leafy_grass: 1.8, palm_tree_bark: 1.6, rough_linen: 1, red_brick: 1.4, rock_face_03: 4, stone_wall: 2.4, wood_planks: 1.5, clay_roof_tiles_02: 2.5, rocky_trail: 2.4, pine_bark: 2, painted_metal_shutter: 1.4, patterned_cobblestone: 5 };
-interface Recette { photo?: Photo; teinte: string; relief?: number; rugueux?: number; metal?: number; /** Salissures en bas des murs et coulures, de 0 à 1. */ sale?: number; /** Garde le motif dessiné, trop particulier pour une photo. */ motif?: boolean; /** Reprend de la photo le relief seul. */ trame?: boolean; /** Reflète la place autour de lui. */ miroir?: number }
+const METRES: Record<Photo, number> = { marble_01: 3.4, sandstone_cracks: 2, plastered_wall: 2.6, floor_pavement: 2.6, granite_tile_03: 2.4, asphalt_02: 4, roof_slates_02: 2.2, leafy_grass: 1.8, palm_tree_bark: 1.6, rough_linen: 1, red_brick: 1.4, rock_face_03: 4, stone_wall: 2.4, wood_planks: 1.5, clay_roof_tiles_02: 2.5, rocky_trail: 2.4, pine_bark: 2, painted_metal_shutter: 1.4, patterned_cobblestone: 5 };
+interface Recette { photo?: Photo; teinte: string; relief?: number; rugueux?: number; metal?: number; /** Salissures en bas des murs et coulures, de 0 à 1. */ sale?: number; /** Garde le motif dessiné, trop particulier pour une photo. */ motif?: boolean; /** Photo qui donne son grain à un motif dessiné. */ grain?: Photo; /** Reprend de la photo le relief seul. */ trame?: boolean; /** Reflète la place autour de lui. */ miroir?: number }
 /** Teinte moyenne voulue pour chaque matière, relevée sur les photos de la place. */
 const RECETTES: Partial<Record<MatKey, Recette>> = {
   pierreBlonde: { photo: 'marble_01', teinte: '#d6b685', relief: 1.1, rugueux: 1.5, sale: 0.8 }, pierreBlanche: { photo: 'plastered_wall', teinte: '#dfcfae', relief: 0.9, sale: 0.9 },
@@ -24,6 +24,11 @@ const RECETTES: Partial<Record<MatKey, Recette>> = {
   beton: { photo: 'plastered_wall', teinte: '#a9a59b', relief: 1, sale: 0.6 }, betonSombre: { photo: 'plastered_wall', teinte: '#6f6b63', relief: 1, sale: 0.3 }, sable: { photo: 'plastered_wall', teinte: '#ceb07c', sale: 0.5 }, dome: { photo: 'plastered_wall', teinte: '#c08a45', relief: 0.7, sale: 0.5 },
   paveGris: { photo: 'floor_pavement', teinte: '#a08f7c', relief: 1, sale: 0.9 }, dallePale: { photo: 'granite_tile_03', teinte: '#a89c8b', relief: 0.9, sale: 0.9 }, granit: { photo: 'granite_tile_03', teinte: '#989089', relief: 0.8, sale: 0.7 },
   marbre: { photo: 'marble_01', teinte: '#d3c9b6', relief: 0.8, sale: 0.7 }, marbreRouge: { photo: 'marble_01', teinte: '#a9684c', relief: 0.4, rugueux: 0.7 }, bitume: { photo: 'asphalt_02', teinte: '#605d59', relief: 1, sale: 0.6 }, ardoise: { photo: 'roof_slates_02', teinte: '#56606a', relief: 1.2, sale: 0.4 }, gazon: { photo: 'leafy_grass', teinte: '#465f25', relief: 1.2 },
+  // Tlemcen : pisé, pierre taillée, stuc sculpté, faïences et parois rocheuses.
+  pise: { motif: true, teinte: '#dfe4e6', grain: 'sandstone_cracks', sale: 1 }, pierre: { motif: true, teinte: '#e6e8e8', grain: 'sandstone_cracks', sale: 0.9 }, sculpte: { motif: true, teinte: '#dfe2e2', grain: 'sandstone_cracks', sale: 0.7 }, stuc: { motif: true, teinte: '#e6dfd2', grain: 'plastered_wall', sale: 0.5 }, stucOcre: { motif: true, teinte: '#e6dccb', grain: 'plastered_wall', sale: 0.5 },
+  enduit: { photo: 'plastered_wall', teinte: '#bd9d72', relief: 1, sale: 0.9 }, zellige: { motif: true, teinte: '#e9e6de', rugueux: 0.16, miroir: 0.8, sale: 0.3 }, rosace: { motif: true, teinte: '#e9e6de', rugueux: 0.16, miroir: 0.8, sale: 0.3 }, turquoise: { teinte: '#3f9a7e', rugueux: 0.16, miroir: 0.8, sale: 0.4 }, vernis: { motif: true, teinte: '#d9ddd6', rugueux: 0.24, miroir: 0.8, sale: 0.5 },
+  damier: { motif: true, teinte: '#cbbfb0', grain: 'granite_tile_03', sale: 0.7 }, tapis: { motif: true, teinte: '#f0e8e2', grain: 'rough_linen', rugueux: 1 }, vitre: { teinte: '#1d3b50', rugueux: 0.06, metal: 0.15, miroir: 1.4 },
+  travertin: { photo: 'rock_face_03', teinte: '#b39a7c', relief: 1.1 }, falaise: { photo: 'rock_face_03', teinte: '#a68061', relief: 1.4 }, humide: { photo: 'rock_face_03', teinte: '#5d5a4e', relief: 1.5, rugueux: 0.6 }, grotte: { photo: 'rock_face_03', teinte: '#b3a591', relief: 0.65 },
   // Santa Cruz, front de mer, arènes, Disco Maghreb, la Bastille et la cathédrale.
   murPeche: { photo: 'plastered_wall', teinte: '#d9ac82', sale: 0.8 }, creme: { photo: 'plastered_wall', teinte: '#dcc294', sale: 0.8 }, ocre: { photo: 'plastered_wall', teinte: '#cb9a66', sale: 0.8 }, murDeco: { photo: 'plastered_wall', teinte: '#ddd8cc', relief: 0.8, sale: 0.9 }, murDecoGris: { photo: 'plastered_wall', teinte: '#bdb9b0', relief: 0.8, sale: 0.9 },
   murCitron: { photo: 'plastered_wall', teinte: '#d9be45', sale: 0.8 }, murSafran: { photo: 'plastered_wall', teinte: '#dca544', sale: 0.8 }, roseVif: { photo: 'plastered_wall', teinte: '#a5696e', sale: 0.8 }, rosePale: { photo: 'plastered_wall', teinte: '#c99b98', sale: 0.8 }, bandeVerte: { photo: 'plastered_wall', teinte: '#3a6b57', sale: 0.6 }, ocreRouge: { photo: 'plastered_wall', teinte: '#a4624f', sale: 0.8 }, gradinRouge: { photo: 'plastered_wall', teinte: '#ad8172', sale: 0.7 }, zinc: { photo: 'plastered_wall', teinte: '#8a96a0', relief: 0.4, metal: 0.35, rugueux: 0.75, sale: 0.7 },
@@ -34,6 +39,14 @@ const RECETTES: Partial<Record<MatKey, Recette>> = {
   toileRouge: { photo: 'rough_linen', trame: true, teinte: '#ab3e2b', relief: 0.6, sale: 0.5 }, toileVerte: { photo: 'rough_linen', trame: true, teinte: '#2b6e4e', relief: 0.6, sale: 0.5 }, toileBleue: { photo: 'rough_linen', trame: true, teinte: '#2c628f', relief: 0.6, sale: 0.5 }, toileJaune: { photo: 'rough_linen', trame: true, teinte: '#cc9d38', relief: 0.6, sale: 0.5 }, toileBlanche: { photo: 'rough_linen', trame: true, teinte: '#ddd7c9', relief: 0.6, sale: 0.6 }, bache: { photo: 'rough_linen', trame: true, teinte: '#70404a', relief: 0.6, sale: 0.5 },
   lion: { teinte: '#33463a', rugueux: 0.42, metal: 0.85, sale: 0.5, miroir: 1 }, bronzeNoir: { teinte: '#343b37', rugueux: 0.42, metal: 0.8, sale: 0.4, miroir: 1 }, or: { teinte: '#c9933f', rugueux: 0.34, metal: 0.9, miroir: 1 }, fer: { teinte: '#5a5c5c', rugueux: 0.42, metal: 0.8, sale: 0.3 }, mat: { teinte: '#87929a', rugueux: 0.45, metal: 0.55, sale: 0.4 },
   carreau: { teinte: '#1f2c33', rugueux: 0.07, metal: 0.1, miroir: 1.3 }, faienceVerte: { motif: true, teinte: '#ffffff', rugueux: 0.18, miroir: 0.7 }, eau: { teinte: '#0f2b2a', rugueux: 0.03, miroir: 1.5 }, rougeUse: { teinte: '#9a3129', rugueux: 0.75, sale: 0.9 }, blanc: { teinte: '#ddd8ca', rugueux: 0.8, sale: 0.8 }, boisRouge: { teinte: '#6b3022', rugueux: 0.6, sale: 0.6 },
+};
+
+/** Réglages propres à une ville, quand la même matière n'y a pas la même couleur. */
+const PAR_VILLE: Record<string, Partial<Record<MatKey, Partial<Recette> & { teinte: string }>>> = {
+  tlemcen: {
+    brique: { teinte: '#a87c5e', sale: 0.7 }, chaux: { teinte: '#ddd5c4' }, creme: { teinte: '#d3b98c' }, ocre: { teinte: '#c08f5e' }, marbre: { teinte: '#cfc4ae' }, tuile: { teinte: '#a35f3e' }, roche: { teinte: '#9a8468' },
+    dalle: { teinte: '#cdc3b2', grain: 'granite_tile_03' }, cobalt: { teinte: '#22376f' }, bois: { teinte: '#6d4529' }, eau: { teinte: '#1c4a4a' }, buis: { teinte: '#26361a', rugueux: 1 },
+  },
 };
 
 /** Petite image de nuages répétable : bien moins coûteuse qu'un bruit calculé pour chaque point. */
@@ -50,12 +63,13 @@ const sol = { value: 0 }, dehors = { value: 1 };
 /** Sur téléphone, l'usure se contente d'une lecture de moins. */
 let leger = false;
 const MONDE = { sommet: (s: string) => 'varying vec3 vMonde;\n' + s.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 mondeR = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n mondeR = instanceMatrix * mondeR;\n#endif\n vMonde = (modelMatrix * mondeR).xyz;') };
-function user(m: THREE.Material, sale: number, facade?: { photo: THREE.Texture; moyenne: number[] }, vitre = false) {
+function user(m: THREE.Material, sale: number, facade?: { photo: THREE.Texture; moyenne: number[] }, vitre = false, grain?: { photo: THREE.Texture; moyenne: number[]; metres: number }) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uSale = { value: sale }; s.uniforms.uSol = sol; s.uniforms.uDehors = dehors; s.uniforms.uBruit = { value: bruit() };
+    if (grain) { s.uniforms.uEnduit = { value: grain.photo }; s.uniforms.uMoyenne = { value: new THREE.Vector3(...grain.moyenne) }; }
     if (facade) { s.uniforms.uEnduit = { value: facade.photo }; s.uniforms.uMoyenne = { value: new THREE.Vector3(...facade.moyenne) }; }
     s.vertexShader = facade ? 'varying vec3 vMurR;\n' + MONDE.sommet(s.vertexShader).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vMurR = objectNormal;') : MONDE.sommet(s.vertexShader);
-    s.fragmentShader = `varying vec3 vMonde; uniform float uSale, uSol, uDehors; uniform sampler2D uBruit;${facade ? ' uniform sampler2D uEnduit; uniform vec3 uMoyenne; float vitreR = 0.; varying vec3 vMurR; uniform vec3 uSoleil;' : ''}\n` + s.fragmentShader.replace('#include <color_fragment>', `${facade ? 'if (revR > .5) diffuseColor.rgb = vec3(.8, .77, .7); float clairR = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); vitreR = smoothstep(.07, .035, clairR) * step(diffuseColor.r, diffuseColor.b);' : ''}
+    s.fragmentShader = `varying vec3 vMonde; uniform float uSale, uSol, uDehors; uniform sampler2D uBruit;${facade ? ' uniform sampler2D uEnduit; uniform vec3 uMoyenne; float vitreR = 0.; varying vec3 vMurR; uniform vec3 uSoleil;' : grain ? ' uniform sampler2D uEnduit; uniform vec3 uMoyenne; float grainR;\n' + PLIS : ''}\n` + s.fragmentShader.replace('#include <color_fragment>', `${facade ? 'if (revR > .5) diffuseColor.rgb = vec3(.8, .77, .7); float clairR = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); vitreR = smoothstep(.07, .035, clairR) * step(diffuseColor.r, diffuseColor.b);' : ''}
       #include <color_fragment>
       vec3 nR = normalize(cross(dFdx(vMonde), dFdy(vMonde))); float mur = smoothstep(.35, .8, 1. - abs(nR.y)), hR0 = vMonde.y - uSol, saleR = uSale * uDehors;
       float tR = abs(nR.x) > abs(nR.z) ? vMonde.z : vMonde.x; vec2 pR = mix(vMonde.xz, vec2(tR, vMonde.y), step(.5, mur)); float gR = texture2D(uBruit, pR * .11).r${leger ? '' : ' * .6 + texture2D(uBruit, pR * .73).g * .4'};
@@ -63,14 +77,16 @@ function user(m: THREE.Material, sale: number, facade?: { photo: THREE.Texture; 
       float tache = smoothstep(.52, .72, gR) * (1. - mur);
       ${facade ? 'diffuseColor.rgb *= mix(vec3(1.), texture2D(uEnduit, pR / 2.6).rgb / uMoyenne, .85 * (1. - vitreR)) * .9; float etageR = step(float(ranR), 1.) * mur * (1. - revR); diffuseColor.rgb *= 1. + etageR * (smoothstep(246., 248., posR.y) * .1 - smoothstep(7., 0., posR.y) * .3);' : ''}
       ${vitre ? RIDEAUX : ''}
+      ${grain ? `vec3 phR = texture2D(uEnduit, pR / ${grain.metres.toFixed(2)}).rgb / uMoyenne; grainR = dot(phR, vec3(.333)); diffuseColor.rgb *= mix(vec3(1.), mix(vec3(grainR), phR, .5), .8);` : ''}
       diffuseColor.rgb *= mix(1., .8 + gR * .4, .35 + saleR * .4) * (1. - saleR * vec3(.4, .43, .47) * pied) * (1. - saleR * vec3(.17, .19, .22) * coule) * (1. - saleR * .2 * tache);`);
     if (facade) {
       s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `${EMBRASURE}\n vec4 texR = textureGrad(map, mapR, dFdx(vMapUv), dFdy(vMapUv)); diffuseColor *= texR;`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .06, vitreR);');
     }
+    if (grain && !leger) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = froisser(normal, grainR * .008 * smoothstep(16., 3., length(vViewPosition)), -vViewPosition, faceDirection);');
     ombrer(s, 'nR', facade ? 'reflectedLight.directDiffuse *= 1. - ombR * .95; reflectedLight.directSpecular *= 1. - ombR; reflectedLight.indirectDiffuse *= 1. - max(revR * .35, step(.1, creuxR) * step(1., length(mapR - vMapUv) * 1e5) * .3);' : '');
   };
-  m.customProgramCacheKey = () => (facade ? 'usure-facade' : vitre ? 'usure-vitre' : 'usure');
+  m.customProgramCacheKey = () => (facade ? 'usure-facade' : vitre ? 'usure-vitre' : grain ? `grain${grain.metres}` : 'usure');
 }
 /** Plis d'une étoffe qui tombe : d'abord serrés et discrets, ils s'ouvrent vers l'ourlet ; rien sur la patte de devant. */
 const TOMBE = `float tombeR(vec2 u){ float w = textureLod(uBruit, vec2(u.x * 2., u.y * .35), 0.).r, k = sin(u.x * 62.83 + w * 9.) * .5 + .5; return mix(.5, pow(k, .7), smoothstep(.95, .25, u.y) * smoothstep(.015, .08, min(u.x, 1. - u.x)) * (.35 + w * .9)); }`;
@@ -117,7 +133,7 @@ export class Realiste {
   private troncs: Partial<Record<Photo, THREE.MeshStandardMaterial>> = {};
   private rues?: Rues;
   private reflet?: THREE.WebGLRenderTarget; private heure = -99; private trame!: THREE.Texture; private oeil = new THREE.Vector3(); private lieu = '';
-  constructor(private monde: THREE.Object3D, private mats: Materials, private level: Level, private ville: Town) { leger = level !== 'haute'; }
+  constructor(private monde: THREE.Object3D, private mats: Materials, private level: Level, private ville: Town, private cite: string) { leger = level !== 'haute'; }
 
   ecorce = (k: Kind) => this.troncs[k === 'palmier' ? 'palm_tree_bark' : 'pine_bark'];
 
@@ -145,7 +161,7 @@ export class Realiste {
   private feuilles = new Map<THREE.Material, THREE.Material>();
   feuillage = (k: Kind, de: THREE.MeshStandardMaterial) => {
     if (!this.feuilles.has(de)) {
-      const m = de.clone(); if (k !== 'palmier') m.map = leafTex(k, true); m.roughness = 0.75; m.color.set(k === 'palmier' ? '#b9c09a' : '#ccd0bd');
+      const m = de.clone(); if (k !== 'palmier') m.map = leafTex(k, true); m.roughness = this.cite === 'tlemcen' ? 1 : 0.75; m.color.set(k === 'palmier' ? '#b9c09a' : this.cite === 'tlemcen' ? '#a3ad8c' : '#ccd0bd');
       m.onBeforeCompile = (s, r) => {
         de.onBeforeCompile(s, r); s.vertexShader = MONDE.sommet(s.vertexShader);
         s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'vec3(0., 1., 0.)', `
@@ -157,6 +173,8 @@ export class Realiste {
     }
     return this.feuilles.get(de)!;
   };
+  /** Teinte des touffes sauvages : moins blondes sur les prairies de Tlemcen. */
+  get paille() { return this.cite === 'tlemcen' ? '#a9ad78' : '#ffffff'; }
   get richesse() { return this.level === 'haute' ? 2 : 0; }
 
   private poser(de: THREE.Material, m: THREE.Material) { this.echange.set(de, m); this.inverse.set(m, de); }
@@ -168,10 +186,13 @@ export class Realiste {
     else if (r.photo && r.trame) { m.color.copy(lineaire(r.teinte)); const n = (await this.photo(r.photo, 'nor')).clone(); n.repeat.setScalar(1.6); m.normalMap = n; m.normalScale.setScalar(r.relief ?? 1); }
     else if (r.photo) await this.regler(m, r.photo, r.teinte, (TILE[cle] ?? 1) / METRES[r.photo], r.relief ?? 1);
     else if (!r.motif) m.color.copy(lineaire(r.teinte));
+    else m.color.multiply(lineaire(r.teinte));
+    // Les grands dallages couvrent l'écran : leur grain est réservé au PC.
+    const grain = r.grain && (this.level === 'haute' || (this.level === 'moyenne' && cle !== 'dalle' && cle !== 'damier')) ? { photo: await this.photo(r.grain, 'diff', false), moyenne: TEINTES[r.grain], metres: METRES[r.grain] } : undefined;
     if (r.rugueux !== undefined) m.roughness = r.photo && detaillee ? r.rugueux : Math.min(1, r.rugueux); if (r.metal !== undefined) m.metalness = r.metal;
     if (r.miroir) { m.envMapIntensity = r.miroir; this.miroirs.add(m); }
     // Sur téléphone, seules les grandes surfaces reçoivent l'usure.
-    if (cle !== 'eau' && cle !== 'mer' && (this.level === 'haute' || (r.photo && !r.trame) || r.motif || cle === 'carreau')) user(m, r.sale ?? 0.2, undefined, cle === 'carreau');
+    if (cle !== 'eau' && cle !== 'mer' && (this.level === 'haute' || (r.photo && !r.trame) || r.motif || cle === 'carreau')) user(m, r.sale ?? 0.2, undefined, cle === 'carreau', grain);
     this.poser(de, m);
   }
 
@@ -204,9 +225,9 @@ export class Realiste {
     for (const m of monde) if (!this.echange.has(m)) taches.push(this.decorer(m));
     if (!this.echange.has(this.mats.mer)) vues.add(this.mats.mer);
     for (const m of vues) {
-      const cle = noms.get(m), r = cle && RECETTES[cle];
+      const cle = noms.get(m), b = cle && RECETTES[cle], pv = cle && PAR_VILLE[this.cite]?.[cle], r: Recette | undefined = pv ? { ...b, ...pv } : b || undefined;
       if (this.echange.has(m)) continue;
-      if (r) taches.push(this.matiere(cle, r));
+      if (cle && r) taches.push(this.matiere(cle, r));
       // Carrosserie du tramway : peinture vernie qui reflète la place.
       else if (!cle && m instanceof THREE.MeshStandardMaterial && m.map && m.roughnessMap) { const p = physique(m, { clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 1 }); this.miroirs.add(p); this.poser(m, p); }
     }
@@ -254,12 +275,13 @@ export class Realiste {
   private buissonner(details: THREE.Group, groupe: THREE.Group, caches: THREE.Object3D[]) {
     const r = rng(77), M = new THREE.Matrix4(), ms: THREE.Matrix4[] = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), d = { haute: 9, moyenne: 3.5, basse: 2.5 }[this.level];
     groupe.traverse((o) => {
-      const m = o as THREE.Mesh; if (!m.isMesh || (this.inverse.get(m.material as THREE.Material) ?? m.material) !== this.mats.broussaille) return;
-      caches.push(m);
+      const m = o as THREE.Mesh; if (!m.isMesh || (this.inverse.get(m.material as THREE.Material) ?? m.material) !== this.mats.broussaille && (m.material !== this.mats.buis || this.cite !== 'tlemcen')) return;
+      // Le buis taillé garde sa forme, sous de petites feuilles serrées.
+      const buis = m.material === this.mats.buis, D = buis ? d * (this.level === 'haute' ? 2.6 : 1) : d, T = buis ? (this.level === 'haute' ? 0.38 : 0.6) : 1; if (!buis) caches.push(m);
       const p = m.geometry.getAttribute('position'), ix = m.geometry.index, I = (i: number) => (ix ? ix.getX(i) : i), N = ix ? ix.count : p.count;
       for (let i = 0; i < N; i += 3) {
         a.fromBufferAttribute(p, I(i)); b.fromBufferAttribute(p, I(i + 1)).sub(a); c.fromBufferAttribute(p, I(i + 2)).sub(a); n.crossVectors(b, c); const aire = n.length() / 2; if (aire < 1e-5) continue; n.normalize(); if (n.y < -0.35) continue;
-        for (let k = Math.floor(aire * d + r()); k > 0; k--) { let u = r(), v = r(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const t = 0.75 + r() * 0.7; ms.push(M.compose(a.clone().addScaledVector(b, u).addScaledVector(c, v), q.setFromUnitVectors(Y, n).multiply(new THREE.Quaternion().setFromAxisAngle(Y, r() * 6.28)), new THREE.Vector3(t, t, t)).clone()); }
+        for (let k = Math.floor(aire * D + r()); k > 0; k--) { let u = r(), v = r(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const t = (0.75 + r() * 0.7) * T; ms.push(M.compose(a.clone().addScaledVector(b, u).addScaledVector(c, v), q.setFromUnitVectors(Y, n).multiply(new THREE.Quaternion().setFromAxisAngle(Y, r() * 6.28)), new THREE.Vector3(t, t, t)).clone()); }
       }
     });
     if (!ms.length) return;

@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import type { City, Place, Vec2 } from '../data/types';
 import { Bornes } from '../world/bornes';
 import { LANDMARKS } from '../landmarks';
-import { createMaterials, type Materials } from '../landmarks/kit';
+import { createMaterials, type Materials, type MatKey } from '../landmarks/kit';
 import type { Landmark } from '../landmarks/types';
 import { grotte } from '../interiors/grotte';
 import { bibliotheque } from '../interiors/bibliotheque';
@@ -66,9 +66,9 @@ export class Game {
   private town!: Town;
   private salles = new Map<string, Interior>();
   /** Scènes intérieures : construites à la première entrée, pour ne pas retarder le démarrage. */
-  private readonly interieurs: Record<string, { invite: string; faire: (m: Materials) => Interior; /** Portes signalées, si ce n'est pas la première seule. */ signalees?: number[] }> = {
-    'grande-mosquee': { invite: 'Entrer dans la salle de prière', faire: sallePriere, signalees: [0, 3] }, 'beni-add': { invite: 'Entrer dans la grotte', faire: grotte },
-    'sacre-coeur': { invite: 'Entrer dans la bibliothèque', faire: bibliotheque },
+  private readonly interieurs: Record<string, { invite: string; faire: (m: Materials) => Interior; /** Matières de la salle à préparer en mode réaliste. */ matieres: MatKey[]; /** Portes signalées, si ce n'est pas la première seule. */ signalees?: number[] }> = {
+    'grande-mosquee': { invite: 'Entrer dans la salle de prière', faire: sallePriere, matieres: ['creme', 'tapis', 'chaux', 'bois', 'sculpte', 'stuc', 'fer', 'marbre', 'laiton'], signalees: [0, 3] }, 'beni-add': { invite: 'Entrer dans la grotte', faire: grotte, matieres: ['travertin', 'grotte', 'pierre', 'chaux', 'eau'] },
+    'sacre-coeur': { invite: 'Entrer dans la bibliothèque', faire: bibliotheque, matieres: ['bois', 'dalle', 'laiton'] },
   };
   private solides = new Set<Place>();
   private caisses?: RAPIER.RigidBody[];
@@ -223,11 +223,11 @@ export class Game {
   async graphisme() {
     const l = this.lieu, voulu = () => this.save.realiste && this.lieu === l;
     if (!l) return;
-    if (!REALISTES.includes(this.city.id)) { this.ui.noteGraphisme(this.save.realiste ? 'Le mode réaliste n’existe pour l’instant qu’à Oran.' : undefined); return; }
+    if (!REALISTES.includes(this.city.id)) { this.ui.noteGraphisme(this.save.realiste ? 'Le mode réaliste n’existe pas encore dans cette ville.' : undefined); return; }
     if (this.save.realiste) {
-      const r = this.rendu ??= new Realiste(this.dehors, this.mats, this.level, this.town);
+      const r = this.rendu ??= new Realiste(this.dehors, this.mats, this.level, this.town, this.city.id);
       this.ui.noteGraphisme('Chargement des matières…');
-      try { await r.preparer(l.id, this.landmarks.get(l)!, l.id in this.interieurs ? ['bois', 'dalle', 'laiton'] : [], this.renderer, this.scene, this.cam); } catch { if (voulu()) this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
+      try { await r.preparer(l.id, this.landmarks.get(l)!, this.interieurs[l.id]?.matieres ?? [], this.renderer, this.scene, this.cam); } catch { if (voulu()) this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
       if (!voulu()) { if (this.lieu === l) this.ui.noteGraphisme(); return; }
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();

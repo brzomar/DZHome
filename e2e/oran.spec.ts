@@ -293,15 +293,31 @@ test('le graphisme réaliste est facultatif, réversible et suit le visiteur dan
   expect(errors).toEqual([]);
 });
 
-test('à Tlemcen, le réglage réaliste ne change encore rien', async ({ page }) => {
-  const photos: string[] = [];
-  page.on('request', (r) => { if (r.url().includes('/matieres/')) photos.push(r.url()); });
+test('le graphisme réaliste habille aussi Tlemcen, jusque dans la mosquée et la grotte', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => { localStorage.dzhome ??= JSON.stringify({ version: 1, ville: 'tlemcen', realiste: true }); });
   await page.goto('/');
   await page.locator('#accueil [data-ville=tlemcen]').click();
   await page.locator('#lieux [data-id=mansourah]').click();
-  await expect.poll(() => page.evaluate(() => !__dz.passage && __dz.lieu?.id), { timeout: 20_000 }).toBe('mansourah');
-  expect(await page.locator('#graphisme-note').textContent()).toContain('qu’à Oran');
-  expect(await page.evaluate(() => !!__dz.vrai)).toBe(false);
-  expect(photos).toEqual([]);
+  const actif = () => page.evaluate(() => !!__dz.vrai && __dz.vrai.lieu === __dz.lieu.id);
+  await expect.poll(actif, { timeout: 40_000 }).toBe(true);
+  // Matières dessinées encore présentes sur le lieu ou dans la salle : aucune des principales ne doit rester.
+  const restes = (salle: boolean) => page.evaluate((s) => {
+    const g = s ? __dz.salles.get(__dz.lieu.id).group : __dz.landmarks.get(__dz.lieu).group, n = new Map(Object.entries(__dz.mats).map(([k, m]) => [m, k])), r = new Set<string>();
+    g.traverse((o: any) => { const k = n.get(o.material) as string; if (['pise', 'pierre', 'brique', 'chaux', 'creme', 'zellige', 'tapis', 'grotte', 'dalle', 'falaise'].includes(k)) r.add(k); }); return [...r];
+  }, salle);
+  for (const id of await page.evaluate(() => __dz.city.lieux.map((l: any) => l.id))) {
+    await poser(page, id);
+    await expect.poll(actif, { message: id, timeout: 30_000 }).toBe(true);
+    expect(await restes(false), id).toEqual([]);
+    if (id !== 'grande-mosquee' && id !== 'beni-add') continue;
+    await page.evaluate(() => __dz.entrer(__dz.lieu, 0));
+    expect(await restes(true), id).toEqual([]);
+    await page.evaluate(() => __dz.sortir());
+  }
+  await page.locator('#graphisme').evaluate((s: HTMLSelectElement) => { s.value = 'classique'; s.dispatchEvent(new Event('change')); });
+  await expect.poll(() => page.evaluate(() => !!__dz.vrai)).toBe(false);
+  expect(await restes(false)).toContain('dalle');
+  expect(errors).toEqual([]);
 });

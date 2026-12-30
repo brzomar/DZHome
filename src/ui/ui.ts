@@ -169,7 +169,7 @@ export class UI {
   }
 
   progress(p: number, label: string) { el('.barre i').style.transform = `scaleX(${p})`; el('#etape').textContent = label; }
-  noteGraphisme(t = 'Le mode réaliste existe pour l’instant à Oran.') { el('#graphisme-note').textContent = t; }
+  noteGraphisme(t = 'Le mode réaliste existe à Oran et à Tlemcen.') { el('#graphisme-note').textContent = t; }
   /** Le nom du lieu est affiché en grand. */
   get titreVisible() { return el('#banniere').classList.contains('visible'); }
   /** Le visiteur a compris comment marcher. */
