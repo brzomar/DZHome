@@ -63,6 +63,7 @@ export const tlemcen: City = {
       position: [0, -72], cap: 0, rayon: 66, plateforme: 60, raccord: 40,
       borne: { position: [6, -9], cap: 0 },
       zone: [-46, -44, 46, 71],
+      interieur: true,
       resume: 'Derrière de longs murs blancs, une forêt d’arcs et une coupole si finement ajourée qu’elle laisse passer le jour.',
       histoire: [
         'La mosquée remonte aux Almoravides. L’inscription du mihrab porte la date de 1136, sous l’émir Ali ben Youssef. L’historien Georges Marçais la croyait plus ancienne, et lisait dans cette date celle d’un embellissement.',
@@ -205,6 +206,7 @@ export const tlemcen: City = {
       position: [310, 74], cap: 0, rayon: 50, plateforme: 24, raccord: 14,
       borne: { position: [315.5, 38], cap: Math.PI },
       zone: [-26, -45, 26, 20],
+      interieur: true,
       resume: 'Sous la colline d’Aïn Fezza, des salles tapissées de stalactites où il fait 13 °C toute l’année.',
       histoire: [
         'L’eau de pluie, légèrement acide, s’infiltre dans le calcaire et le dissout. Elle a creusé ici des galeries, puis de vastes salles.',

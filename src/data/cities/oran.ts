@@ -199,6 +199,7 @@ export const oran: City = {
       position: [21, 83], cap: 0, rayon: 50, plateforme: 5, raccord: 5,
       borne: { position: [26.6, 114], cap: 0 },
       zone: [-31, -3.6, 31, 58],
+      interieur: true,
       resume: 'Deux tours de brique, un arc géant couvert de mosaïques et, à l’intérieur, des tables de lecture.',
       histoire: [
         'Le chantier commence en 1903 sur les plans d’Albert Ballu, dans un style romano-byzantin. Quand les voûtes s’affaissent, on appelle les frères Perret, pionniers du béton armé, pour consolider l’édifice.',

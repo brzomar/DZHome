@@ -22,6 +22,7 @@ import { buildSigns } from '../world/signs';
 import { buildRoads, buildSea, buildTerrain } from '../world/terrain';
 import { Town } from '../world/town';
 import { Vegetation, wind } from '../world/vegetation';
+import { RepereEntree } from '../ui/entree';
 import { UI } from '../ui/ui';
 import { Aerien } from './aerien';
 import { Ambiance } from './ambiance';
@@ -63,13 +64,14 @@ export class Game {
   private town!: Town;
   private salles = new Map<string, Interior>();
   /** Scènes intérieures : construites à la première entrée, pour ne pas retarder le démarrage. */
-  private readonly interieurs: Record<string, { invite: string; faire: (m: Materials) => Interior }> = {
-    'grande-mosquee': { invite: 'Entrer dans la salle de prière', faire: sallePriere }, 'beni-add': { invite: 'Entrer dans la grotte', faire: grotte },
+  private readonly interieurs: Record<string, { invite: string; faire: (m: Materials) => Interior; /** Portes signalées, si ce n'est pas la première seule. */ signalees?: number[] }> = {
+    'grande-mosquee': { invite: 'Entrer dans la salle de prière', faire: sallePriere, signalees: [0, 3] }, 'beni-add': { invite: 'Entrer dans la grotte', faire: grotte },
     'sacre-coeur': { invite: 'Entrer dans la bibliothèque', faire: bibliotheque },
   };
   private solides = new Set<Place>();
   private caisses?: RAPIER.RigidBody[];
   private coups = 0;
+  private entrees = new Map<Place, RepereEntree[]>();
   /** Part de la densité de pixels réellement utilisée, ajustée à la vitesse du téléphone. */
   private echelle = 1;
   private depuis = 0;
@@ -266,6 +268,15 @@ export class Game {
     if (!r) return;
     this.caisses ??= r.caisses.map((c) => { const corps = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); this.world.createCollider(RAPIER.ColliderDesc.cuboid(c.l + 0.2, 1.65, 1.3).setCollisionGroups(GROUPS.decor), corps); return corps; });
     r.caisses.forEach((c, i) => { const q = this.caisses![i]; q.setTranslation({ x: c.x, y: c.visible ? c.y + 1.7 : -500, z: c.z }, true); q.setRotation({ x: 0, y: Math.sin(c.cap / 2), z: 0, w: Math.cos(c.cap / 2) }, true); });
+  }
+
+  private portesSignalees(l: Place) { const i = this.interieurs[l.id], o = this.landmarks.get(l)!.portes; return i ? (i.signalees ?? [0]).map((k) => o[k]) : []; }
+  /** Panneau « Entrer » devant la porte la plus proche, à pied et au sol seulement. */
+  private signaler() {
+    const l = this.lieu;
+    if (l && !this.entrees.has(l)) { const r = this.portesSignalees(l).map((o) => new RepereEntree(o)); this.entrees.set(l, r); r.forEach((x) => this.dehors.add(x.objet)); }
+    const p = this.character.position, titre = this.ui.titreVisible;
+    for (const [k, r] of this.entrees) for (const x of r) { x.objet.visible = k === l && !r.some((y) => y.loin(p) < x.loin(p)) && this.ui.screen === 'jeu' && this.aerien.vol < 0.35; if (x.objet.visible) x.animer(this.calm ? 0 : this.elapsed, this.cam, p, titre); }
   }
 
   private salle(id: string) {
@@ -498,6 +509,7 @@ export class Game {
     const ici = this.lieu && this.landmarks.get(this.lieu);
     if (!this.dedans) for (const l of this.landmarks.values()) l.anime?.(this.elapsed, l === ici ? this.character.position : null);
     this.rames();
+    this.signaler();
     this.ecouter(dt);
     const haut = ciel || this.aerien.vol > 0.35;
     for (const [l, m] of this.landmarks) m.group.visible = haut || l.repere || l === this.lieu || Math.hypot(l.position[0] - p.x, l.position[1] - p.z) < q.monuments;
@@ -536,7 +548,7 @@ export class Game {
     }
     this.ui.prompts(list);
     this.ui.speed(this.driving && this.car ? Math.abs(this.car.speed) * 3.6 : null);
-    this.ui.drawMini(p.x, p.z, this.follow.yaw, this.capActeur(), this.driving || !this.car ? null : [this.car.position.x, this.car.position.z], this.driving ? 0.55 : 1.3, this.lieu && !this.dedans ? this.coins(this.lieu) : null, this.lieu && !this.dedans ? this.lieu.borne.position : null);
+    this.ui.drawMini(p.x, p.z, this.follow.yaw, this.capActeur(), this.driving || !this.car ? null : [this.car.position.x, this.car.position.z], this.driving ? 0.55 : 1.3, this.lieu && !this.dedans ? this.coins(this.lieu) : null, this.lieu && !this.dedans ? this.lieu.borne.position : null, this.lieu && !this.dedans ? this.portesSignalees(this.lieu).map((o): Vec2 => [o.position.x, o.position.z]) : []);
   }
 
   /** En mode automatique, réduit la qualité si l'affichage ralentit durablement. */

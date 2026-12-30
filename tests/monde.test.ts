@@ -50,6 +50,9 @@ describe.each(VILLES.map((v) => [v.nom, v] as const))('terrain de %s', (_nom, vi
 });
 
 describe('contenu', () => {
+  it('signale les lieux où l’on peut entrer', () => {
+    expect(VILLES.flatMap((v) => v.lieux.filter((l) => l.interieur).map((l) => l.id)).sort()).toEqual(['beni-add', 'grande-mosquee', 'sacre-coeur']);
+  });
   it('chaque lieu a son propre identifiant', () => {
     const ids = VILLES.flatMap((v) => v.lieux.map((l) => l.id));
     expect(new Set(ids).size).toBe(ids.length);

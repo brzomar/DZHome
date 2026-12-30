@@ -20,6 +20,7 @@ export interface UIEvents {
   home(): void;
 }
 
+import { dessinePorte, PORTE } from './entree';
 const LOZENGE = '<svg class="losange" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l4.5 5.6L22 12l-5.500 5.400L12 23l-4.500-5.600L2 12l5.500-5.400z"/></svg>';
 
 export class UI {
@@ -54,7 +55,7 @@ export class UI {
 
     <section id="carte" class="ecran" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="carte-titre" hidden>
       <div class="carte-zone" aria-hidden="true"></div>
-      <div id="etiquettes" aria-hidden="true">${city.lieux.map((l) => `<button tabindex="-1" data-id="${l.id}">${LOZENGE}<strong>${l.nom}</strong></button>`).join('')}</div>
+      <div id="etiquettes" aria-hidden="true">${city.lieux.map((l) => `<button tabindex="-1" data-id="${l.id}">${LOZENGE}<strong>${l.nom}${l.interieur ? PORTE : ''}</strong></button>`).join('')}</div>
       <div class="carte-panneau"><h2 id="carte-titre">Où voulez-vous aller ?</h2><ol id="lieux" aria-label="Lieux à visiter"></ol><button id="autre-ville">Changer de ville</button></div>
       <button class="fermer">Fermer</button>
       <div class="carte-outils"><button data-zoom="0.75" aria-label="Zoomer">+</button><button data-zoom="1.33" aria-label="Dézoomer">−</button><button data-cadrer>Tout voir</button></div>
@@ -108,7 +109,7 @@ export class UI {
     el('#carte').classList.toggle('premier', !ici);
     el('#lieux').innerHTML = this.city.lieux.map((l) => {
       const vu = visites.includes(l.id);
-      return `<li class="${vu ? 'vu' : ''}"><button data-id="${l.id}"${l.id === ici ? ' aria-current="location"' : ''}>${LOZENGE}<strong>${l.nom}</strong><em>${l.id === ici ? 'Vous êtes ici' : vu ? 'Visité' : 'À découvrir'}</em><span>${l.sousTitre}</span></button></li>`;
+      return `<li class="${vu ? 'vu' : ''}"><button data-id="${l.id}"${l.id === ici ? ' aria-current="location"' : ''}>${LOZENGE}<strong>${l.nom}</strong><em>${l.id === ici ? 'Vous êtes ici' : vu ? 'Visité' : 'À découvrir'}</em><span>${l.sousTitre}</span>${l.interieur ? `<span class="entrer">${PORTE}On peut entrer à l’intérieur</span>` : ''}</button></li>`;
     }).join('');
     el('#lieux').onclick = (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-id]'); if (b) this.ev.voyager(b.dataset.id!); };
     document.querySelectorAll<HTMLElement>('#etiquettes [data-id]').forEach((b) => b.classList.toggle('choisi', b.dataset.id === ici));
@@ -164,6 +165,8 @@ export class UI {
   }
 
   progress(p: number, label: string) { el('.barre i').style.transform = `scaleX(${p})`; el('#etape').textContent = label; }
+  /** Le nom du lieu est affiché en grand. */
+  get titreVisible() { return el('#banniere').classList.contains('visible'); }
   /** Le visiteur a compris comment marcher. */
   finDemo() {
     if (!el('#pad').classList.contains('demo')) return;
@@ -255,7 +258,7 @@ export class UI {
     c.fillStyle = '#fff'; c.strokeStyle = '#0e2f33'; c.lineWidth = r * 0.22; c.stroke(); c.fill(); c.restore();
   }
 
-  drawMini(px: number, pz: number, camYaw: number, yaw: number, car: Vec2 | null, scale: number, zone: Vec2[] | null, borne: Vec2 | null) {
+  drawMini(px: number, pz: number, camYaw: number, yaw: number, car: Vec2 | null, scale: number, zone: Vec2[] | null, borne: Vec2 | null, portes: Vec2[]) {
     const c = this.mini, S = 360, [w, d] = this.city.taille;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#1c4648'; c.fillRect(0, 0, S, S);
     const rot = camYaw - Math.PI;
@@ -278,6 +281,7 @@ export class UI {
     // Borne d'information du lieu : pastille blanche marquée d'un « i ».
     c.font = '700 17px "Figtree Variable", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     if (borne) { const [x, y] = at(...borne, false); c.beginPath(); c.arc(x, y, 11, 0, 7); c.fillStyle = '#fff'; c.fill(); c.fillStyle = '#0e2f33'; c.fillText('i', x, y + 1); }
+    for (const p of portes) { const [x, y] = at(...p, false); c.beginPath(); c.roundRect(x - 14, y - 14, 28, 28, 7); c.fillStyle = '#e39a3b'; c.fill(); dessinePorte(c, x, y - 0.5, 21, '#0e2f33'); }
     if (car) { const [x, y] = at(...car, true); c.beginPath(); c.arc(x, y, 9, 0, 7); c.fillStyle = '#5fb596'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke(); }
     this.arrow(c, S / 2, S * 0.6, rot - yaw + Math.PI, 17);
     const [nx, ny] = [Math.sin(rot) * 1, -Math.cos(rot)];

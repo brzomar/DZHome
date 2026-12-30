@@ -232,3 +232,17 @@ test('le tramway s’arrête devant le visiteur, repart et ne le traverse jamais
   expect(r.dehors).toBeGreaterThan(0.2); expect(r.hors).toBeLessThan(6); expect(r.retour).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('les lieux où l’on peut entrer sont signalés', async ({ page }) => {
+  const errors = await start(page, 'sacre-coeur');
+  const r = await page.evaluate(async () => {
+    const g = __dz, vus: Record<string, unknown> = {};
+    for (const l of g.city.lieux) { g.poser(l); await new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(k))); vus[l.id] = [!!l.interieur, l.id in g.interieurs, (g.entrees.get(l) ?? []).filter((e: any) => e.objet.visible).length]; }
+    return vus;
+  });
+  for (const [id, v] of Object.entries(r)) expect(v, id).toEqual(id === 'sacre-coeur' ? [true, true, 1] : [false, false, 0]);
+  await page.keyboard.press('m');
+  await expect(page.locator('#lieux .entrer')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /Cathédrale du Sacré-Cœur.*On peut entrer/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});

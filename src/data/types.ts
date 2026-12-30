@@ -42,6 +42,8 @@ export interface Place {
   borne: { position: Vec2; cap: number };
   /** Emprise où l'on se promène, dans le repère du monument : x0, z0, x1, z1. */
   zone: [number, number, number, number];
+  /** On peut entrer : le lieu a une scène intérieure. */
+  interieur?: true;
   resume: string;
   histoire: string[];
   reperes: Repere[];
