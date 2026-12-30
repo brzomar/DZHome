@@ -168,7 +168,7 @@ export class Game {
     const allee = (x: number, z: number) => { const u = (x - ax) * Math.sin(vue) + (z - az) * Math.cos(vue), v = (x - ax) * Math.cos(vue) - (z - az) * Math.sin(vue); return u > 0 && u < 68 && Math.abs(v) < 13; };
     const clear = (x: number, z: number) => allee(x, z) || Math.hypot(x - d.position[0], z - d.position[1]) < 7 || (!!d.voiture && Math.hypot(x - d.voiture.position[0], z - d.voiture.position[1]) < 7);
     this.veg = new Vegetation(this.hm, (x, z, m) => (m > 1 && clear(x, z)) || this.town.blocked(x, z, Math.min(m, 1.5)) || this.bornes.blocked(x, z, Math.min(m, 1)) || all.some((l) => l.blocked(x, z, m)), all.flatMap((l) => l.trees));
-    this.veg.palmes = this.input.touch ? 0.5 : 1;
+    if (this.input.touch) this.veg.allegerPalmes();
     this.dehors.add(this.veg.group);
     addTrunks(this.world, this.veg.trunks);
     await step(0.85, 'Réglage de la lumière');

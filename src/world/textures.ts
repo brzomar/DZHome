@@ -198,18 +198,24 @@ export function leafTex(kind: 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier'
   return t;
 }
 
+/** Palme pennée : longues folioles fines, effilées, de longueur et de teinte inégales, sur une nervure claire. */
+let palme: THREE.CanvasTexture | undefined;
 function frondTex() {
-  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 512;
-  const c = cv.getContext('2d')!, r = rng(9);
-  c.lineCap = 'round';
-  for (let i = 0; i < 64; i++) for (const s of [-1, 1]) {
-    const y = 505 - i * 7.7, l = 62 * Math.sin(Math.min(1, 0.25 + (i / 64) * 1.1) * Math.PI) ** 0.6;
-    c.strokeStyle = hsl(84 + r() * 16, 30, 30 + r() * 18); c.lineWidth = 4.6;
-    c.beginPath(); c.moveTo(64, y); c.lineTo(64 + s * l, y - 34 - r() * 8); c.stroke();
+  if (palme) return palme;
+  const W = 512, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d')!, r = rng(9), n = 74;
+  // Fond de la couleur des feuilles, invisible : évite un liseré noir autour des folioles vues de loin.
+  c.fillStyle = 'rgba(92,112,44,.004)'; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
+    const k = i / n, y = H * 0.9 - k * H * 0.84 + r() * 6, l = W * 0.47 * Math.min(1, 0.45 + k * 3.2) * Math.pow(1 - k, 0.42) * (0.82 + r() * 0.2) + 8, haut = l * (0.3 + k * 0.75) + r() * 14, e = 5.6 - k * 1.8;
+    if (r() < 0.035) continue;
+    const g = c.createLinearGradient(W / 2, 0, W / 2 + s * l, 0), t = 82 + r() * 20, lu = 21 + r() * 13; g.addColorStop(0, hsl(t + 6, 50, lu - 3)); g.addColorStop(0.65, hsl(t, 54, lu + 6)); g.addColorStop(1, hsl(t - 22, 60, lu + 16)); c.fillStyle = g;
+    const x = W / 2 + s * l, m = W / 2 + s * l * 0.5; // lame : large au tiers, pointue au bout, qui retombe un peu
+    c.beginPath(); c.moveTo(W / 2, y - e * 0.7); c.quadraticCurveTo(m, y - haut * 0.62 - e, x, y - haut); c.quadraticCurveTo(m, y - haut * 0.62 + e, W / 2, y + e * 0.7); c.fill();
   }
-  c.strokeStyle = hsl(62, 32, 46); c.lineWidth = 7; c.beginPath(); c.moveTo(64, 512); c.lineTo(64, 12); c.stroke();
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
+  const g = c.createLinearGradient(0, H, 0, 0); g.addColorStop(0, hsl(44, 38, 44)); g.addColorStop(0.35, hsl(58, 42, 46)); g.addColorStop(1, hsl(70, 40, 40)); c.fillStyle = g;
+  c.beginPath(); c.moveTo(W / 2 - 13, H); c.lineTo(W / 2 - 2, 10); c.lineTo(W / 2 + 2, 10); c.lineTo(W / 2 + 13, H); c.fill();
+  palme = new THREE.CanvasTexture(cv); palme.colorSpace = THREE.SRGBColorSpace; palme.anisotropy = 8; return palme;
 }
 
 /** Pavés irréguliers des ruelles. */

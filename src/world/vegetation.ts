@@ -23,6 +23,13 @@ function sway(mat: THREE.Material, amp: string, nearFade = false) {
 }
 
 export { sway as brise };
+/** Folioles fines : bords adoucis, et couverture conservée quand la palme s'éloigne, sans quoi elle se viderait. */
+function palmes(mat: THREE.MeshStandardMaterial) {
+  const avant = mat.onBeforeCompile; mat.alphaToCoverage = true; mat.alphaTest = 0.36;
+  mat.onBeforeCompile = (s, r) => { avant(s, r); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    vec2 finP = max(fwidth(vMapUv), vec2(1e-6)) * vec2(512., 1024.); diffuseColor.a *= 1. + max(0., .5 * log2(dot(finP, finP))) * .3;`); };
+  mat.customProgramCacheKey = () => 'palmes';
+}
 
 /** Feuillage : cartes de feuilles réparties sur des masses arrondies. */
 function foliage(blobs: [number, number, number, number, number][], cards: number, size: number, seed: number) {
@@ -85,26 +92,44 @@ const KINDS: Record<Kind, (loin: boolean) => { leaf: THREE.BufferGeometry; wood:
   }),
   oranger: () => ({ leaf: foliage([[0, 1.75, 0, 0.85, 0.75]], 60, 0.62, 13), wood: trunk(1.2, 0.09, 0.07, 3, 4), radius: 0.12 }),
   buisson: (k) => ({ leaf: foliage([[0, 0.7, 0, 1.3, 0.95], [1.1, 0.5, 0.5, 0.95, 0.7], [-0.9, 0.55, -0.6, 1, 0.8]], k ? 6 : 20, k ? 1.7 : 0.95, 17), wood: trunk(0.7, 0.08, 0.05, 3, 9), radius: 0.12 }),
-  palmier: (k) => ({ leaf: palm(k), wood: trunk(7, 0.34, 0.24, 0, 8), radius: 0.34 }),
+  palmier: (k) => ({ leaf: palm(k), wood: stipe(), radius: 0.3 }),
 };
 
-/** Couronne de palmes retombantes : bandes courbées portant la texture d'une palme. */
+const HAUT = 8.3;
+/** Couronne de palmier : palmes dressées au cœur, arquées puis retombantes sur les bords, et quelques palmes sèches contre le tronc. Les folioles pendent de part et d'autre de la nervure. */
 function palm(loin = false) {
-  const r = rng(21), geos: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 34; i++) {
-    if (loin && i % 5 > 2) continue; // de loin, une vingtaine de palmes un peu plus larges suffisent
-    const g = new THREE.PlaneGeometry(loin ? 1.25 : 0.95, 3.4, loin ? 1 : 2, loin ? 4 : 6), p = g.getAttribute('position'), lift = 1.15 - (i / 34) * 1.75;
-    for (let v = 0; v < p.count; v++) {
-      const t = (p.getY(v) + 1.7) / 3.4, x = p.getX(v);
-      p.setXYZ(v, x, Math.sin(lift) * t * 3.2 - t * t * 1.5 - Math.abs(x) * 0.35, Math.cos(lift) * t * 3.2 + 0.1);
+  const r = rng(21), geos: THREE.BufferGeometry[] = [], n = loin ? 22 : 46, seches = loin ? 3 : 7, N = loin ? 4 : 9, C = loin ? 1 : 2, centre = new THREE.Vector3(0, HAUT - 0.5, 0), v = new THREE.Vector3(), teinte = new THREE.Color();
+  for (let i = 0; i < n + seches; i++) {
+    const seche = i >= n, k = seche ? 1 : i / (n - 1), long = seche ? 1.7 + r() * 0.5 : (2.7 + Math.sin(k * Math.PI) * 0.95) * (0.9 + r() * 0.2), a0 = seche ? -0.85 - r() * 0.3 : 1.42 - k * 1.55 + (r() - 0.5) * 0.22, chute = seche ? 0.55 : 0.75 + k * 0.75 + r() * 0.4, tour = i * 2.39996 + (r() - 0.5) * 0.35, vrille = (r() - 0.5) * 0.7, large = (seche ? 0.34 : 0.74) * (loin ? 1.3 : 1);
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = []; let x = 0.1, y = 0;
+    for (let j = 0; j <= N; j++) {
+      const t = j / N, a = a0 - chute * Math.pow(t, 1.25) * 1.25, pend = 0.25 + t * 0.55 + (seche ? 0.7 : k * 0.25);
+      if (j) { x += (Math.cos(a) * long) / N; y += (Math.sin(a) * long) / N; }
+      for (let q = -C; q <= C; q++) {
+        const u = (q / C) * Math.min(1, 0.16 + t * 3.5, 0.34 + (1 - t) * 2.6), m = Math.abs(u) * large, cote = Math.sign(u), incl = pend * (0.7 + 0.5 * Math.abs(u)), bas = -Math.sin(incl) * m, ecart = cote * Math.cos(incl) * m, tw = vrille * t;
+        // Le creux de la palme s'oriente selon sa pente ; elle se vrille un peu vers le bout.
+        const e2 = ecart * Math.cos(tw) - bas * Math.sin(tw), b2 = ecart * Math.sin(tw) + bas * Math.cos(tw);
+        v.set(x - Math.sin(a) * b2, HAUT + y + Math.cos(a) * b2, e2).applyAxisAngle(new THREE.Vector3(0, 1, 0), tour); pos.push(v.x, v.y, v.z);
+        v.sub(centre).normalize().multiplyScalar(0.75); v.y += 0.55; v.normalize(); nor.push(v.x, v.y, v.z); uv.push(u * 0.5 + 0.5, t);
+        // Cœur sombre, bouts dorés ; les palmes du bas jaunissent, les sèches sont brunes.
+        const clair = (0.5 + 0.5 * Math.min(1, t * 1.5)) * (1.08 - k * 0.22) * (0.88 + 0.12 * Math.abs(u)); if (seche) teinte.setRGB(1.25, 0.78, 0.5).multiplyScalar(0.62 + t * 0.2); else teinte.setRGB(0.92 + k * k * 0.34, 1, 0.85 - k * k * 0.3).multiplyScalar(clair * clair * 1.12);
+        col.push(teinte.r, teinte.g, teinte.b);
+        if (j < N && q < C) { const o = j * (2 * C + 1) + q + C, d = o + 2 * C + 1; ix.push(o, o + 1, d, o + 1, d + 1, d); }
+      }
     }
-    g.rotateY(i * 2.4 + r() * 0.3).translate(0.1, 7, 0);
-    g.computeVertexNormals();
-    const n = g.getAttribute('normal');
-    for (let v = 0; v < n.count; v++) n.setXYZ(v, n.getX(v) * 0.4, 0.85, n.getZ(v) * 0.4);
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill((0.62 + 0.38 * Math.max(0, 1 - i / 30)) * (loin ? 0.75 : 1)), 3));
-    geos.push(g);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); geos.push(g);
   }
+  // Une palme verte sur trois passe en fin de liste : le téléphone s'arrête avant elle.
+  const vertes = geos.slice(0, n), plus = vertes.filter((_, i) => i % 3 === 2), tout = mergeGeometries([...vertes.filter((_, i) => i % 3 !== 2), ...geos.slice(n), ...plus]);
+  tout.userData.allege = tout.index!.count - plus.length * plus[0].index!.count;
+  return tout;
+}
+/** Stipe élancé : pied évasé, anneaux des anciennes palmes, légère courbe, et bases de palmes coupées sous la couronne. */
+function stipe() {
+  const g = new THREE.CylinderGeometry(1, 1, HAUT, 10, 34), p = g.getAttribute('position'), geos: THREE.BufferGeometry[] = [], r = rng(8), courbe = (y: number) => Math.sin((y / HAUT) * Math.PI) * 0.13;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) + HAUT / 2, t = y / HAUT, e = (0.185 + 0.13 * Math.exp(-y * 0.75) + 0.035 * Math.max(0, t - 0.85) / 0.15) * (Math.round(t * 34) % 2 ? 1.035 : 0.975); p.setXYZ(i, p.getX(i) * e + courbe(y), y, p.getZ(i) * e); }
+  g.computeVertexNormals(); geos.push(g);
+  for (let i = 0; i < 22; i++) { const h = 0.4 + r() * 0.2, c = new THREE.CylinderGeometry(0.025, 0.075, h, 4, 1).scale(1.3, 1, 0.6).translate(0, h / 2, 0).rotateZ(-0.35 - r() * 0.35).translate(0.14, HAUT - 0.95 + (i / 22) * 0.9, 0).rotateY(i * 2.4); geos.push(c); }
   return mergeGeometries(geos);
 }
 
@@ -119,8 +144,12 @@ export class Vegetation {
   private grassAt = new THREE.Vector2(1e9, 1e9);
   private grassRadius = 0;
   private paille = '#ffffff';
-  /** Les palmes se recouvrent beaucoup : sur téléphone, leur version détaillée s'arrête plus près. */
-  palmes = 1;
+  /** Les palmes se recouvrent beaucoup : sur téléphone, il y en a moins et leur version détaillée s'arrête plus près. */
+  private palmes = 1;
+  allegerPalmes() {
+    this.palmes = 0.5;
+    for (const e of this.especes) if (e.kind === 'palmier') for (const o of [e.pres[0], e.loin[0]]) o.geometry.setDrawRange(0, o.geometry.userData.allege);
+  }
 
   constructor(private hm: Heightmap, private blocked: Blocked, planted: { x: number; z: number; kind: Kind; s?: number; y?: number }[]) {
     const spots: Record<Kind, { x: number; z: number; s: number; a: number; y?: number }[]> = { buisson: [], olive: [], cypres: [], pin: [], feuillu: [], palmier: [], oranger: [] };
@@ -148,9 +177,9 @@ export class Vegetation {
     for (const kind of Object.keys(spots) as Kind[]) {
       const list = spots[kind], n = list.length;
       if (!n) continue;
-      const { leaf, wood, radius } = KINDS[kind](false), futLoin = new THREE.CylinderGeometry(radius * 0.6, radius, kind === 'palmier' ? 7 : 3, 5, 1, true).translate(0, kind === 'palmier' ? 3.5 : 1.5, 0);
+      const { leaf, wood, radius } = KINDS[kind](false), futLoin = kind === 'palmier' ? new THREE.CylinderGeometry(0.19, 0.23, HAUT, 6, 1, true).translate(0.06, HAUT / 2, 0) : new THREE.CylinderGeometry(radius * 0.6, radius, 3, 5, 1, true).translate(0, 1.5, 0);
       const mat = new THREE.MeshStandardMaterial({ map: leafTex(kind), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.95 });
-      sway(mat, 'position.y * .006');
+      sway(mat, 'position.y * .006'); if (kind === 'palmier') palmes(mat);
       const mats = new Float32Array(n * 16), teintes = new Float32Array(n * 3);
       list.forEach((s, i) => {
         const y = s.y ?? hm.height(s.x, s.z) - 0.12;
@@ -179,8 +208,8 @@ export class Vegetation {
     for (const e of this.especes) {
       const [feuilles, tronc] = e.pres, o = this.origine ??= { bois: tronc.material as THREE.Material, plus: new Map() };
       if (!o.plus.has(e.kind)) {
-        const g = feuilles.geometry, n = r!.richesse, tours: [number, number][] = !n ? [] : e.kind === 'palmier' ? [[0.55, 1]] : ([[1.1, 0.94], [2.3, 0.82]] as [number, number][]).slice(0, n);
-        o.plus.set(e.kind, { avant: g, feuille: feuilles.material as THREE.MeshStandardMaterial, apres: tours.length ? mergeGeometries([g, ...tours.map(([a, k]) => g.clone().rotateY(a).scale(k, e.kind === 'palmier' ? 1.015 : k * 1.02, k))]) : g });
+        const g = feuilles.geometry, n = r!.richesse, tours: [number, number][] = !n ? [] : e.kind === 'palmier' ? [] : ([[1.1, 0.94], [2.3, 0.82]] as [number, number][]).slice(0, n);
+        o.plus.set(e.kind, { avant: g, feuille: feuilles.material as THREE.MeshStandardMaterial, apres: tours.length ? mergeGeometries([g, ...tours.map(([a, k]) => g.clone().rotateY(a).scale(k, k * 1.02, k))]) : g });
       }
       const p = o.plus.get(e.kind)!, f = r ? r.feuillage(e.kind, p.feuille) : p.feuille;
       feuilles.geometry = r ? p.apres : p.avant; feuilles.material = f; e.loin[0].material = f;

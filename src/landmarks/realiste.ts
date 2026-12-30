@@ -164,15 +164,15 @@ export class Realiste {
   private feuilles = new Map<THREE.Material, THREE.Material>();
   feuillage = (k: Kind, de: THREE.MeshStandardMaterial) => {
     if (!this.feuilles.has(de)) {
-      const m = de.clone(); if (k !== 'palmier') m.map = leafTex(k, true); m.roughness = this.cite === 'tlemcen' ? 1 : 0.75; m.color.set(k === 'palmier' ? '#b9c09a' : this.cite === 'tlemcen' ? '#a3ad8c' : '#ccd0bd');
+      const m = de.clone(); if (k !== 'palmier') m.map = leafTex(k, true); m.roughness = this.cite === 'tlemcen' ? 1 : 0.75; m.color.set(k === 'palmier' ? '#d2d884' : this.cite === 'tlemcen' ? '#a3ad8c' : '#ccd0bd');
       m.onBeforeCompile = (s, r) => {
         de.onBeforeCompile(s, r); s.vertexShader = MONDE.sommet(s.vertexShader);
         s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .15;
           #if NUM_DIR_LIGHTS > 0
-            float contreR = pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.15, 1.2, .45) * directionalLights[0].color * (contreR * .6 + .02) * RECIPROCAL_PI;
+            float contreR = pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.); reflectedLight.directDiffuse += diffuseColor.rgb * ${k === 'palmier' ? 'vec3(1.2, 1.4, .36)' : 'vec3(1.15, 1.2, .45)'} * directionalLights[0].color * (contreR * ${k === 'palmier' ? '1.1 + .16' : '.6 + .02'}) * RECIPROCAL_PI;
           #endif`);
       };
-      m.customProgramCacheKey = () => 'feuillage'; this.feuilles.set(de, m);
+      m.customProgramCacheKey = () => (k === 'palmier' ? 'feuillage-palme' : 'feuillage'); this.feuilles.set(de, m);
     }
     return this.feuilles.get(de)!;
   };
@@ -218,7 +218,7 @@ export class Realiste {
   private async tronc(id: 'palm_tree_bark' | 'pine_bark') {
     if (this.troncs[id]) return;
     const m = new THREE.MeshStandardMaterial({ roughness: 1 }); await this.regler(m, id, id === 'pine_bark' ? '#6e5746' : '#7b6b58', 1, 1.6, false);
-    for (const t of [m.map, m.normalMap, m.roughnessMap]) t?.repeat.set(1.4, 4.4); this.troncs[id] = m;
+    for (const t of [m.map, m.normalMap, m.roughnessMap]) t?.repeat.set(...(id === 'palm_tree_bark' ? [1.1, 5.5] : [1.4, 4.4]) as [number, number]); this.troncs[id] = m;
   }
 
   private async construire(id: string, lieu: Landmark, salle: MatKey[], renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera) {

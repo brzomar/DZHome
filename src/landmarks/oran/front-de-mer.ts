@@ -36,7 +36,7 @@ export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
   for (let i = -24; i <= 24; i++) {
     const x = i * 6 + 1.5, e = i % 5 === 2 ? 1.5 : 1.05 + r() * 0.15; if (i === 8) continue; // l'arrivée reste dégagée
     arbres.push([x, 0, 'palmier', e]);
-    b.add('blanc', cyl(0.41 * e, 0.44 * e, 1.7, x, 0.08, 0, 12), undefined, false); box(b, undefined, 'granit', 1.7, 0.05, 1.7, x, 0.1, 0); box(b, undefined, 'brun', 1.4, 0.06, 1.4, x, 0.11, 0);
+    b.add('blanc', cyl(0.325 * e, 0.385 * e, 1.7, x, 0.08, 0, 12), undefined, false); box(b, undefined, 'granit', 1.7, 0.05, 1.7, x, 0.1, 0); box(b, undefined, 'brun', 1.4, 0.06, 1.4, x, 0.11, 0);
     if (Math.abs(x) > 72) continue;
     if (i % 2 === 0 && Math.abs(x - 46) > 7) {
       const m = at(x + 3, 0.1, -1.2, Math.PI), n: MatKey = 'toileNoire'; // tournés vers la mer
