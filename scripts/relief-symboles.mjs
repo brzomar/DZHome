@@ -9,7 +9,7 @@ const url = await p.evaluate(async () => {
   const svg = (s) => img('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 912 907">${s}</svg>`));
   const pose = (s, x, y, e, a) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${e})">${s}</g>`;
   const lire = async (s) => { const c = toile(); c.drawImage(await svg(s), 0, 0); return c.getImageData(0, 0, W, H).data; };
-  const objets = await lire(pose(S.piece, 146, 452, .8, -10) + pose(S.passeport, 322, 560, 1.02, -9) + pose(S.selecto, 474, 664, 1.36, 5) + pose(S.mordjene, 640, 688, 1.08, -4) + pose(S.caprice, 724, 484, .84, 4));
+  const objets = await lire(pose(S.piece, 146, 452, .8, -10) + pose(S.passeport, 322, 560, 1.02, -9) + pose(S.selecto, 474, 664, 1.36, 5) + pose(S.mordjene, 640, 688, 1.08, -4) + pose(S.caprice, 724, 484, .84, 4) + pose(S.bimo, 684, 312, 1.1, 6));
   const lune = await lire(`<path transform="translate(125 88) scale(.8)" d="${S.EMBLEME}" fill="#c8202f"/>`);
   const fond = toile(); fond.drawImage(await img('/src/assets/relief.webp'), 0, 0, W, H); const F = fond.getImageData(0, 0, W, H).data;
   const N = W * H, flou = (src, r) => { let a = Float32Array.from(src), t = new Float32Array(N); for (let n = 0; n < 3; n++) { for (let y = 0; y < H; y++) { let s = 0; for (let x = -r; x < W; x++) { if (x + r < W) s += a[y * W + x + r]; if (x - r - 1 >= 0) s -= a[y * W + x - r - 1]; if (x >= 0) t[y * W + x] = s / (2 * r + 1); } } for (let x = 0; x < W; x++) { let s = 0; for (let y = -r; y < H; y++) { if (y + r < H) s += t[(y + r) * W + x]; if (y - r - 1 >= 0) s -= t[(y - r - 1) * W + x]; if (y >= 0) a[y * W + x] = s / (2 * r + 1); } } } return a; };
