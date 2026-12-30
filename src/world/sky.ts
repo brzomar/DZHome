@@ -24,6 +24,8 @@ export class Sky {
   night = 0;
   /** Lumière du mode réaliste : ciel et sol éclairent par leurs reflets, le soleil tranche davantage. */
   private vrai = false;
+  /** Force du grand couchant, de 0 à 1 : ciel en feu et brume dorée. */
+  soir = 0;
   set realiste(on: boolean) { if (on === this.vrai) return; this.vrai = on; this.envHour = -99; this.sun.shadow.radius = on ? 2.2 : 1; }
   /** Ambiance d'une scène fermée ; `null` à l'extérieur. */
   private clos: Interior['air'] | null = null;
@@ -35,13 +37,13 @@ export class Sky {
   constructor(private scene: THREE.Scene, private pmrem: THREE.PMREMGenerator) {
     this.u = {
       zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() },
-      sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, time: { value: 0 },
+      sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, time: { value: 0 }, soir: { value: 0 },
     };
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.u,
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
       fragmentShader: `
-        varying vec3 vDir; uniform vec3 zenith, horizon, sunCol, sunDir; uniform float night, time;
+        varying vec3 vDir; uniform vec3 zenith, horizon, sunCol, sunDir; uniform float night, time, soir;
         float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
           return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
@@ -50,15 +52,24 @@ export class Sky {
           vec3 d = normalize(vDir); float y = max(d.y, 0.0);
           vec3 col = mix(horizon, zenith, 1.0 - pow(1.0 - y, 3.2));
           float s = max(dot(d, sunDir), 0.0);
+          // Grand couchant : or du côté du soleil, rose puis violet en montant.
+          float face = dot(normalize(d.xz + 1e-4), normalize(sunDir.xz)) * .5 + .5;
+          if (soir > 0.0) {
+            vec3 bas = mix(vec3(.36, .16, .24), vec3(1.15, .36, .07), face * face), milieu = mix(vec3(.12, .085, .27), vec3(.46, .12, .16), face), haut = vec3(.018, .045, .19);
+            col = mix(col, mix(mix(bas, milieu, smoothstep(.0, .24, y)), haut, smoothstep(.14, .66, y)), soir);
+            col += sunCol * (pow(s, 5.0) * .1 + pow(s, 26.0) * .3) * soir;
+          }
           col += sunCol * (pow(s, 6.0) * .16 + pow(s, 60.0) * .3) * (1.0 - night);
           col += sunCol * smoothstep(.99965, .9998, s) * mix(9.0, 1.4, night);
           if (d.y > 0.0) {
             vec2 p = d.xz / (d.y + .16) * 1.25 + time * .004;
             float c = fb(p + fb(p * 1.7) * .6);
-            float m = smoothstep(.5, .82, c) * smoothstep(0.0, .16, d.y);
+            float m = smoothstep(mix(.5, .4, soir), mix(.82, .62, soir), c) * smoothstep(0.0, .16, d.y);
             float lit = fb(p + sunDir.xz * .16 + fb(p * 1.7) * .6);
             vec3 cc = mix(mix(horizon, vec3(1.0), .55), sunCol, .3) * mix(1.12, .1, night);
             cc *= 1.0 - smoothstep(.45, .95, lit) * .38;
+            // Nuages éclairés par-dessous : bords ardents, cœur mauve.
+            cc = mix(cc, mix(mix(vec3(.85, .22, .27), vec3(1.6, .5, .15), face * face), vec3(.2, .12, .24), smoothstep(.34, .78, lit)), soir);
             col = mix(col, cc, m * .8);
             vec2 g = d.xz / (d.y + .4) * 130.0; float st = h2(floor(g));
             col += step(.9965, st) * night * smoothstep(.45, .0, length(fract(g) - .5)) * (1.0 - m) * smoothstep(.02, .3, d.y);
@@ -119,6 +130,11 @@ export class Sky {
     this.hemi.intensity = lerp(a.ambI, b.ambI, t) * 0.72;
     if (this.vrai) { this.hemi.intensity *= lerp(0.1, 0.75, this.night); this.sun.intensity *= lerp(1.75, 1, this.night); }
     this.fog.color.copy(this.u.horizon.value).lerp(this.u.zenith.value, 0.12);
+    const f = this.u.soir.value = this.clos ? 0 : this.soir;
+    if (f) {
+      this.fog.color.lerp(new THREE.Color(0.46, 0.2, 0.13), f); this.fog.near = lerp(this.brume[0], 30, f); this.fog.far = lerp(this.brume[1], 1500, f);
+      this.hemi.color.lerp(new THREE.Color(0.32, 0.31, 0.5), f * 0.8); this.hemi.intensity *= 1 + f * 0.6; this.sun.color.lerp(new THREE.Color(1, 0.47, 0.2), f * 0.6); this.sun.intensity *= 1 + f * 0.5;
+    } else if (!this.clos) [this.fog.near, this.fog.far] = this.brume;
     this.night = this.u.night.value = 1 - smoothstep(5.2, 6.6, hour) * (1 - smoothstep(19.3, 20.4, hour));
 
     // Lever à l'est, midi au sud, coucher à l'ouest-nord-ouest ; la nuit, une lune fixe.

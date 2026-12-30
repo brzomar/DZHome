@@ -9,6 +9,7 @@ import { leafTex } from '../world/textures';
 import { brise, type Kind } from '../world/vegetation';
 import { TILE, type MatKey, type Materials } from './kit';
 import type { Landmark } from './types';
+import type { DecorSoir } from './soir';
 import TEINTES from './teintes.json';
 
 /** Villes qui possèdent le mode réaliste. */
@@ -59,6 +60,8 @@ function bruit() {
   nuages = new THREE.DataTexture(d, N, N); nuages.wrapS = nuages.wrapT = THREE.RepeatWrapping; nuages.magFilter = THREE.LinearFilter; nuages.minFilter = THREE.LinearMipmapLinearFilter; nuages.generateMipmaps = true; nuages.needsUpdate = true; return nuages;
 }
 /** Usure : teinte jamais tout à fait égale, pied des murs sali, coulures verticales. */
+/** Laine chinée des vêtements, dans l'ambiance du soir. */
+export const laine = { value: 0 };
 const sol = { value: 0 }, dehors = { value: 1 };
 /** Sur téléphone, l'usure se contente d'une lecture de moins. */
 let leger = false;
@@ -118,7 +121,7 @@ function physique(m: THREE.MeshStandardMaterial, o: THREE.MeshPhysicalMaterialPa
   const p = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(p, m); p.defines = { STANDARD: '', PHYSICAL: '' }; p.setValues(o); return p;
 }
 
-export interface Decor { /** Plantes redessinées en plus fin, à la place de celles d'une matière ou d'un nom ; `n` : tronçons par feuille. */ fines?: { cle?: MatKey; nom?: string; geo: (n: number) => THREE.BufferGeometry }[]; /** Arêtes de marches à arrondir, en marbre : repère, puis largeur, hauteur et avancée. */ marches?: { m: THREE.Matrix4; l: number; y: number; z: number }[]; /** Point d'où l'on capte les reflets, en local ; par défaut, devant la borne du lieu. */ reflets?: [number, number, number] }
+export interface Decor { /** Plantes redessinées en plus fin, à la place de celles d'une matière ou d'un nom ; `n` : tronçons par feuille. */ fines?: { cle?: MatKey; nom?: string; geo: (n: number) => THREE.BufferGeometry }[]; /** Arêtes de marches à arrondir, en marbre : repère, puis largeur, hauteur et avancée. */ marches?: { m: THREE.Matrix4; l: number; y: number; z: number }[]; /** Point d'où l'on capte les reflets, en local ; par défaut, devant la borne du lieu. */ reflets?: [number, number, number]; /** Ambiance du soir : sol mouillé, fenêtres et lampadaires allumés. */ soir?: DecorSoir }
 interface Ajout { details: THREE.Group; caches: THREE.Object3D[]; reflets?: THREE.Vector3 }
 
 /** Mode réaliste d'une ville : seconde série de matières, échangée d'un coup avec l'originale, qui n'est jamais modifiée. */
@@ -342,6 +345,8 @@ export class Realiste {
     for (const [k, a] of this.ajouts) a.details.visible = k === id;
     this.rues!.group.visible = true; for (const [k, a] of this.ajouts) for (const o of a.caches) o.visible = k !== id;
   }
+  /** Revêtements de sol, dans ce mode : ceux du lieu, plus la chaussée et les trottoirs. */
+  sols(cles: MatKey[]) { return new Set([...this.echange].filter(([de]) => ['asphalte', 'trottoir'].includes(de.userData.monde) || cles.some((k) => this.mats[k] === de)).map(([, m]) => m)); }
   retirer() { this.changer(this.monde, this.inverse); for (const a of this.ajouts.values()) { a.details.visible = false; for (const o of a.caches) o.visible = true; } if (this.rues) this.rues.group.visible = false; }
 
   /** Relève les volumes autour du lieu, pour ombrer rues, porches et cours. */
@@ -390,7 +395,7 @@ export class Realiste {
       if (!t) {
         if (!m.map || !m.bumpMap) { if (this.level !== 'basse') mesh.material = this.uni(m); return; }
         const souple = !(mesh as THREE.SkinnedMesh).isSkinnedMesh, velours = this.level === 'haute', p = velours ? physique(m, { sheen: 0.6, sheenRoughness: 0.55, roughness: Math.max(0.75, m.roughness), sheenColor: '#fff4e2' }) : m.clone(); if (!velours) p.bumpMap = null; p.userData = { origine: m }; const trame = { value: this.trame };
-        p.onBeforeCompile = (s) => { s.uniforms.uTrame = trame; s.uniforms.uBruit = { value: bruit() }; s.vertexShader = `uniform sampler2D uBruit;\n${TOMBE}\n` + MONDE.sommet(s.vertexShader).replace('#include <begin_vertex>', `#include <begin_vertex>\n ${souple ? 'transformed += objectNormal * (tombeR(uv) - .5) * .02;' : ''}`); s.fragmentShader = 'varying vec3 vMonde; uniform sampler2D uTrame, uBruit;\n' + PLIS + s.fragmentShader.replace('#include <color_fragment>', `#define AMPLEUR ${souple ? '.02' : '.004'}\n #include <color_fragment>\n float pliR = ${souple ? 'tombeR(vMapUv); diffuseColor.rgb *= mix(.78, 1.04, pliR)' : 'plisR(vMapUv)'};`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n vec3 trR = texture2D(uTrame, vMapUv * 7.0).xyz * 2.0 - 1.0; normal = normalize(normal + vec3(trR.xy * .55, 0.0)); normal = froisser(normal, pliR * AMPLEUR, -vViewPosition, faceDirection);'); ombrer(s, 'vec3(0.)'); };
+        p.onBeforeCompile = (s) => { s.uniforms.uTrame = trame; s.uniforms.uLaine = laine; s.uniforms.uBruit = { value: bruit() }; s.vertexShader = `uniform sampler2D uBruit;\n${TOMBE}\n` + MONDE.sommet(s.vertexShader).replace('#include <begin_vertex>', `#include <begin_vertex>\n ${souple ? 'transformed += objectNormal * (tombeR(uv) - .5) * .02;' : ''}`); s.fragmentShader = 'varying vec3 vMonde; uniform sampler2D uTrame, uBruit; uniform float uLaine;\n' + PLIS + s.fragmentShader.replace('#include <color_fragment>', `#define AMPLEUR ${souple ? '.02' : '.004'}\n #include <color_fragment>\n float pliR = ${souple ? 'tombeR(vMapUv); diffuseColor.rgb *= mix(.78, 1.04, pliR)' : 'plisR(vMapUv)'}; diffuseColor.rgb *= 1. + uLaine * smoothstep(.02, .14, diffuseColor.r - diffuseColor.b) * ((texture2D(uBruit, vMapUv * vec2(9., 1.3)).b - .5) * .42 + (texture2D(uBruit, vMapUv * vec2(2.3, 1.7)).r - .5) * .3);`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n vec3 trR = texture2D(uTrame, vMapUv * 7.0).xyz * 2.0 - 1.0; normal = normalize(normal + vec3(trR.xy * .55, 0.0)); normal = froisser(normal, pliR * AMPLEUR, -vViewPosition, faceDirection);'); ombrer(s, 'vec3(0.)'); };
         p.customProgramCacheKey = () => (velours ? 'tissu' : 'tissu-leger') + souple; this.tissus.set(m, t = p);
       }
       mesh.material = t;

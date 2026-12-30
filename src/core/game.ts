@@ -29,7 +29,8 @@ import { Ambiance } from './ambiance';
 import { Input, type Action } from './input';
 import { addTerrain, addTrimesh, addTrunks, GROUPS } from './physics';
 import { Occlusion } from './occlusion';
-import { Realiste, REALISTES } from '../landmarks/realiste';
+import { laine, Realiste, REALISTES } from '../landmarks/realiste';
+import { HEURE_SOIR, Soir } from '../landmarks/soir';
 import { detect, LEVELS, lower, type Level } from './quality';
 import { finesse } from './toile';
 import { clamp, wrapAngle } from './math';
@@ -111,7 +112,8 @@ export class Game {
       close: () => this.resume(),
       action: (a) => this.action(a),
       quality: (q) => { this.save.qualite = q; store(this.save); this.setLevel(q === 'auto' ? detect(this.input.touch) : q); },
-      graphisme: (on) => { this.save.classique = !on; store(this.save); void this.graphisme(); },
+      graphisme: (on) => { this.save.classique = !on; store(this.save); this.horloge(); void this.graphisme(); },
+      soir: (on) => { this.sansSoir = !on; this.horloge(); void this.graphisme(); },
       sensitivity: (v) => { this.save.sensibilite = v; this.input.sensitivity = v; store(this.save); },
       hour: (h) => { this.hour = h; },
       son: (on) => { this.save.son = on; store(this.save); this.ambiance.activer(on); },
@@ -140,7 +142,7 @@ export class Game {
     await step(0.2, 'Tracé du relief et des routes');
     this.hm = new Heightmap(this.city);
     this.scene.add(this.dehors);
-    this.dehors.add(buildTerrain(this.hm), buildRoads(this.hm), buildSigns(this.hm));
+    this.simples = [buildRoads(this.hm), buildSigns(this.hm)]; this.dehors.add(buildTerrain(this.hm), ...this.simples);
     addTerrain(this.world, this.hm);
     await step(0.45, 'Construction des monuments');
     await Promise.all(['600 92px "Reem Kufi"', '500 46px "Figtree Variable"', '600 42px "Figtree Variable"'].map((f) => document.fonts.load(f).catch(() => [])));
@@ -154,7 +156,7 @@ export class Game {
       this.dehors.add(l.group);
       await pause();
     }
-    if (this.city.relief.mer !== undefined) this.dehors.add(buildSea(this.city.relief.mer, mats.mer));
+    if (this.city.relief.mer !== undefined) { const mer = buildSea(this.city.relief.mer, mats.mer); this.simples.push(mer); this.dehors.add(mer); }
     await step(0.6, 'Construction des quartiers');
     const all = [...this.landmarks.values()];
     this.town = new Town(this.hm, (x, z, m) => this.bornes.blocked(x, z, m) || all.some((l) => l.blocked(x, z, m)));
@@ -223,6 +225,19 @@ export class Game {
   private rendu?: Realiste;
   /** Le mode, tant qu'il est affiché. */
   private vrai: Realiste | null = null;
+  /** Ambiance du soir (essai) : par lieu, celle qui est affichée, et le refus du visiteur. */
+  private soirs = new Map<string, Soir>(); private soir: Soir | null = null; private sansSoir = false; private avantSoir: number | null = null;
+  private get soirVoulu() { return !this.sansSoir && !this.save.classique && !!this.lieu && !!this.landmarks.get(this.lieu)?.decor?.soir; }
+  /** Le soir s'arrête sur le couchant ; ailleurs, l'heure d'avant reprend. */
+  private horloge() {
+    this.ui.noteSoir(!this.save.classique && !!this.lieu && !!this.landmarks.get(this.lieu)?.decor?.soir);
+    if (this.soirVoulu) { if (this.avantSoir === null) { this.avantSoir = this.hour; this.hour = HEURE_SOIR; } }
+    else if (this.avantSoir !== null) { this.hour = this.avantSoir; this.avantSoir = null; }
+  }
+  /** Ce que les reflets du sol n'ont pas besoin de montrer. */
+  private horsReflet() { const m = [...this.landmarks].filter(([l]) => l !== this.lieu).map(([, x]) => x.group as THREE.Object3D), i = this.landmarks.get(this.lieu!)!, moulures = this.town.group.getObjectByName('moulures'); return [...m, ...(this.input.touch ? (i.proches ?? []).map((x) => x.objet) : []), ...(moulures && this.input.touch ? [moulures] : []), ...this.simples]; }
+  /** Routes, enseignes et mer. */
+  private simples: THREE.Object3D[] = [];
   /** Met l'image en accord avec le réglage « Graphisme » et le lieu visité. */
   async graphisme() {
     const l = this.lieu, voulu = () => !this.save.classique && this.lieu === l;
@@ -236,6 +251,7 @@ export class Game {
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
     const r = this.save.classique ? null : this.rendu!;
+    this.soir?.retirer(); this.soir = null; this.sky.soir = 0;
     const change = this.vrai !== r;
     if (change) this.repit = 4;
     if (!r && this.vrai) { this.vrai.retirer(); this.vrai.tisser(this.character.object, false); }
@@ -244,6 +260,11 @@ export class Game {
     if (change && this.input.touch) this.resize();
     this.sky.realiste = !!r; this.veg.ecorces(r ?? undefined); this.habiller();
     if (r) r.relever(this.renderer, this.scene, this.veg.group, ...l.position); else this.sky.alentours = null;
+    if (r && this.soirVoulu) {
+      if (!this.soirs.has(l.id)) this.soirs.set(l.id, new Soir(this.landmarks.get(l)!.group, this.landmarks.get(l)!.decor!.soir!, this.level));
+      this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit']));
+    }
+    laine.value = this.soir ? 1 : 0; this.habiller();
     if (this.contact) this.contact.enabled = !!r && !this.sansContact;
     if (r) { this.fige++; try { await r.chauffer(this.renderer, this.scene, this.cam, this.sky.ciel, !this.composer); } finally { this.fige--; } }
   }
@@ -251,7 +272,7 @@ export class Game {
   private habiller() {
     this.vrai?.interieur(this.dedans?.salle.group ?? null);
     this.renderer.toneMapping = this.vrai ? THREE.CustomToneMapping : THREE.AgXToneMapping;
-    this.renderer.toneMappingExposure = this.vrai && !this.dedans ? 1.38 : 1.55;
+    this.renderer.toneMappingExposure = this.vrai && !this.dedans ? (this.soir ? 1.16 : 1.38) : 1.55;
   }
 
   /** Ombres serrées autour du visiteur, ou étendues à toute la ville vue du ciel. */
@@ -290,7 +311,7 @@ export class Game {
   poser(l: Place) {
     if (this.dedans) { this.dedans.salle.group.visible = false; this.vrai?.interieur(null, this.dedans.salle.group); this.dedans = null; this.sky.setIndoor(null); this.habiller(); }
     this.dehors.visible = true;
-    this.lieu = l;
+    this.lieu = l; this.horloge();
     this.solidifier(l);
     this.pret = this.graphisme();
     this.aerien.vol = 0; this.sky.setHaze(); this.ombres();
@@ -529,7 +550,7 @@ export class Game {
     this.elapsed += dt;
     wind.value = this.elapsed;
     if (playing) {
-      this.hour = (this.hour + dt / 60) % 24; // une heure par minute
+      if (this.avantSoir === null) this.hour = (this.hour + dt / 60) % 24; // une heure par minute
       this.input.poll();
       this.guider(dt);
       this.acc += dt;
@@ -547,9 +568,11 @@ export class Game {
     }
     this.veg.update(new THREE.Vector3(p.x, 0, p.z), q.detail, q.view, ciel || this.aerien.vol > 0.35);
     // Vue du ciel toujours en plein jour, pour rester lisible.
+    if (ciel) this.soir?.regler(12, p, true);
+    const soir = !ciel && !this.dedans && this.soir ? this.soir.regler(this.hour, this.character.object.position) : null; this.sky.soir = soir?.couchant ?? 0;
     this.sky.update(ciel ? clamp(this.hour, 9.5, 15.5) : this.hour, ciel ? this.aerien.regard : p, this.elapsed);
-    this.town.setNight(this.sky.night);
-    this.mats.lampe.emissiveIntensity = this.dedans ? 2.2 : 0.25 + this.sky.night * 2.6;
+    this.town.setNight(Math.max(this.sky.night, (soir?.lampes ?? 0) * 0.6));
+    this.mats.lampe.emissiveIntensity = this.dedans ? 2.2 : 0.25 + Math.max(this.sky.night, (soir?.lampes ?? 0) * 1.6) * 2.6;
     this.mats.chute.map!.offset.y = this.elapsed * 0.55;
     this.mats.eau.bumpMap!.offset.set(this.elapsed * 0.012, this.elapsed * 0.03);
     this.mats.mer.bumpMap!.offset.set(this.elapsed * 0.02, this.elapsed * 0.035);
@@ -563,6 +586,7 @@ export class Game {
     const haut = ciel || this.aerien.vol > 0.35;
     for (const [l, m] of this.landmarks) m.group.visible = haut || l.repere || l === this.lieu || Math.hypot(l.position[0] - p.x, l.position[1] - p.z) < q.monuments;
     for (const [l, m] of this.landmarks) for (const d of m.proches ?? []) d.objet.visible = l === this.lieu && !haut && Math.hypot(d.x - p.x, d.z - p.z) < d.portee;
+    if (soir && !haut) this.soir!.refleter(this.renderer, this.scene, this.cam, this.horsReflet());
     if (this.image++ % q.shadowEvery === 0) this.renderer.shadowMap.needsUpdate = true;
     if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.cam);
   }
@@ -609,6 +633,8 @@ export class Game {
       this.lourd = this.fps < 54 ? this.lourd + dt : 0;
       if (this.lourd > 1.5) { this.contact.enabled = false; this.sansContact = true; this.repit = 3; return; }
     }
+    // Puis les reflets du sol mouillé, sur téléphone : l'image fixe des alentours les remplace.
+    if (this.input.touch && this.soir?.miroir) { this.lourd = this.fps < 32 ? this.lourd + dt : 0; if (this.lourd > 2.5) { this.soir.miroir = false; this.lourd = 0; this.repit = 3; return; } }
     // Téléphone : la netteté s'ajuste d'abord, par petites touches, avant de changer de niveau.
     if (this.input.touch && (this.depuis += dt) > 1.5) {
       const e = this.fps < 34 ? Math.max(0.6, this.echelle - 0.1) : this.fps > 54 ? Math.min(1, this.echelle + 0.05) : this.echelle;

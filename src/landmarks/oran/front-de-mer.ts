@@ -3,6 +3,7 @@ import { rng } from '../../core/math';
 import { at, Builder, hip, plate, rocher, type MatKey } from '../kit';
 import { Site } from '../site';
 import type { LandmarkFactory } from '../types';
+import type { Fenetre } from '../soir';
 import { boule, peinture, v3 } from './outils';
 
 export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
@@ -10,6 +11,8 @@ export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
   type M4 = THREE.Matrix4;
   const box = (o: Builder, m: M4 | undefined, mat: MatKey, w: number, h: number, d: number, x: number, y: number, z: number, solide = false) => o.add(mat, new THREE.BoxGeometry(w, h, d).translate(x, y, z), m, solide);
   const cyl = (r0: number, r1: number, h: number, x: number, y: number, z: number, n = 10) => new THREE.CylinderGeometry(r0, r1, h, n).translate(x, y + h / 2, z);
+
+  const fenetres: Fenetre[] = [], lampes: [number, number, number][] = [];
 
   // --- La promenade : dalles bleutées rayées de jaune, sur un viaduc de béton -----------
   box(b, undefined, 'paveBleu', L * 2, 0.9, 16.9, 0, -0.35, -6.95, true);
@@ -46,7 +49,7 @@ export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
     b.add(n, cyl(0.07, 0.11, 6.4, 0, 1.2, 0, 10), m, false); p(n, cyl(0.27, 0.36, 0.35, 0, 0, 0, 8), true); p(n, cyl(0.18, 0.25, 0.95, 0, 0.35, 0, 8), true); p(n, cyl(0.24, 0.2, 0.16, 0, 1.3, 0, 8));
     for (const [y, q] of [[0.38, 0.3], [1.22, 0.23], [1.5, 0.2], [2.7, 0.13], [6.1, 0.11]]) p('laiton', new THREE.TorusGeometry(q, 0.03, 6, 14).rotateX(Math.PI / 2).translate(0, y, 0)); for (let q = 0; q < 8; q++) { const a = (q / 8) * Math.PI * 2; p('laiton', boule(0.035, 0.2, 0.035, Math.cos(a) * 0.215, 0.8, Math.sin(a) * 0.215, 0, 6)); }
     p('laiton', boule(0.12, 0.16, 0.12, 0, 2.4, 0)); p('laiton', new THREE.ConeGeometry(0.07, 0.35, 8).translate(0, 7.8, 0));
-    for (const [k, y, l] of [[1, 7.2, 1.9], [-1, 6.3, 1.4]]) { b.add(n, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v3(0, y - 0.9, 0), v3(0, y - 0.35, k * l * 0.35), v3(0, y, k * l * 0.75), v3(0, y - 0.08, k * l)]), 10, 0.045, 6), m, false); p(n, new THREE.TorusGeometry(0.22, 0.025, 5, 14).rotateY(Math.PI / 2).translate(0, y - 0.55, k * 0.42)); b.add(n, boule(0.24, 0.11, 0.46, 0, y - 0.1, k * (l + 0.25)), m, false); b.add('lampe', boule(0.16, 0.05, 0.32, 0, y - 0.2, k * (l + 0.25)), m, false); }
+    for (const [k, y, l] of [[1, 7.2, 1.9], [-1, 6.3, 1.4]]) { b.add(n, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v3(0, y - 0.9, 0), v3(0, y - 0.35, k * l * 0.35), v3(0, y, k * l * 0.75), v3(0, y - 0.08, k * l)]), 10, 0.045, 6), m, false); p(n, new THREE.TorusGeometry(0.22, 0.025, 5, 14).rotateY(Math.PI / 2).translate(0, y - 0.55, k * 0.42)); b.add(n, boule(0.24, 0.11, 0.46, 0, y - 0.1, k * (l + 0.25)), m, false); b.add('lampe', boule(0.16, 0.05, 0.32, 0, y - 0.2, k * (l + 0.25)), m, false); const t = v3(0, y - 0.28, k * (l + 0.25)).applyMatrix4(m); lampes.push([t.x, t.y, t.z]); }
   };
   for (let i = -3; i <= 2; i++) lampadaire(i * 24 + 10.5, -1.2, 0);
 
@@ -59,13 +62,13 @@ export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
     const Y0 = 4.6, H = Y0 + n * e, R = 4, clair: MatKey = 'blanc', x0 = -w / 2 + (rond < 0 ? R : 0), x1 = w / 2 - (rond > 0 ? R : 0), lg = x1 - x0, xc = (x0 + x1) / 2;
     box(b, m, mur, lg, H + 1, d, xc, H / 2 - 0.5, -d / 2, true); if (rond) box(b, m, mur, R, H + 1, d - R, rond * (w / 2 - R / 2), H / 2 - 0.5, -(d + R) / 2, true);
     // Commerces : vitrines hautes entre pilastres, sous un auvent de béton.
-    const nb = Math.round(lg / 4.2), pas = lg / nb; for (let i = 0; i < nb; i++) { const x = x0 + (i + 0.5) * pas; box(b, m, 'carreau', pas - 0.9, 3, 0.08, x, 1.6, 0.03); box(b, m, i % 3 ? 'toileBleue' : 'boisRouge', pas - 0.8, 0.55, 0.16, x, 3.42, 0.08); box(b, m, clair, 0.08, 3, 0.1, x, 1.6, 0.08); }
+    const nb = Math.round(lg / 4.2), pas = lg / nb; for (let i = 0; i < nb; i++) { const x = x0 + (i + 0.5) * pas; box(b, m, 'carreau', pas - 0.9, 3, 0.08, x, 1.6, 0.03); fenetres.push({ m, x, y: 1.6, z: 0.08, l: pas - 0.9, h: 3, vitrine: true }); box(b, m, i % 3 ? 'toileBleue' : 'boisRouge', pas - 0.8, 0.55, 0.16, x, 3.42, 0.08); box(b, m, clair, 0.08, 3, 0.1, x, 1.6, 0.08); }
     for (let i = 0; i <= nb; i++) box(b, m, 'murDecoGris', 0.6, 4.2, 0.24, x0 + i * pas, 2, 0.06); box(b, m, clair, lg, 0.22, 1.1, xc, 4.25, 0.5);
     // Travées : une sur trois porte un balcon arrondi, les autres de larges fenêtres.
     for (let j = 0; j < n; j++) {
       const y = Y0 + j * e; box(b, m, clair, lg, 0.14, 0.18, xc, y + 0.62, 0.06);
       for (let i = 0; i < nb; i++) {
-        const x = x0 + (i + 0.5) * pas, arrondi = i % 3 === 1; box(b, m, clair, pas * 0.62 + 0.24, 1.84, 0.1, x, y + 1.6, 0.03); box(b, m, 'carreau', pas * 0.62, 1.6, 0.1, x, y + 1.6, 0.06); box(b, m, clair, 0.08, 1.6, 0.1, x, y + 1.6, 0.09);
+        const x = x0 + (i + 0.5) * pas, arrondi = i % 3 === 1; box(b, m, clair, pas * 0.62 + 0.24, 1.84, 0.1, x, y + 1.6, 0.03); box(b, m, 'carreau', pas * 0.62, 1.6, 0.1, x, y + 1.6, 0.06); fenetres.push({ m, x, y: y + 1.6, z: 0.12, l: pas * 0.62, h: 1.6, vitrine: false }); box(b, m, clair, 0.08, 1.6, 0.1, x, y + 1.6, 0.09);
         if ((i * 7 + j * 5) % 4 === 0) box(b, m, 'voletGris', pas * 0.62, 0.7, 0.1, x, y + 2.05, 0.1);
         if (arrondi && j) { const c = (r1: number, h: number, yy: number, mat: MatKey, ouvert = false) => b.add(mat, new THREE.CylinderGeometry(r1, r1, h, 14, 1, ouvert, -Math.PI / 2, Math.PI).scale(1, 1, 0.62).translate(x, yy, 0), m, false); c(pas * 0.56, 0.2, y + 0.02, clair); c(pas * 0.55, 0.62, y + 0.4, mur); c(pas * 0.57, 0.08, y + 1.02, 'toileNoire'); }
         else if (j === n - 1 || (j % 3 === 2 && i % 3 === 0)) { box(b, m, clair, pas * 0.9, 0.16, 0.95, x, y + 0.02, 0.47); for (const h of [0.45, 0.95]) box(b, m, 'toileNoire', pas * 0.9, 0.05, 0.05, x, y + h, 0.92); for (let q = 0; q <= 6; q++) box(b, m, 'toileNoire', 0.035, 0.95, 0.035, x + (q / 6 - 0.5) * pas * 0.9, y + 0.5, 0.92); }
@@ -132,5 +135,5 @@ export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
   return { ...s.finish({
     zones: [[-L, -17, L, 2], [-62, 14, 70, 29]], libres: [[-215, -40, 260, 5]], arbres, focus: [0, 8, 0],
     plan: [[[-60, -15], [60, -15], [60, 2], [-60, 2]], [[-125, -96], [125, -96], [125, -48], [-125, -48]]],
-  }), proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
+  }), proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }], decor: { soir: { fenetres, lampes, sol: 0.1, rang: [10.5, 24, -1.2], vitrines: 18.8, feuilles: [[-60, -14.6, 60, 1.4], [-60, 1.8, 60, 5.2], [-60, 14.8, 60, 18.4], [-60, -14.6, 60, 1.4]] } } };
 };

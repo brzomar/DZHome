@@ -293,6 +293,30 @@ test('le graphisme réaliste se choisit, se quitte et suit le visiteur dans Oran
   expect(errors).toEqual([]);
 });
 
+test('le Front de mer s’affiche le soir après la pluie, et l’ambiance se quitte sans trace', async ({ page }) => {
+  const errors = await start(page, 'place-1er-novembre');
+  const heure = () => page.evaluate(() => __dz.hour), depart = await heure();
+  const etat = () => page.evaluate(() => { const g = __dz; let mouille = 0; g.dehors.traverse((o: any) => { if (o.isMesh && String(o.material.customProgramCacheKey?.()).startsWith('mouille')) mouille++; }); return { soir: !!g.soir, mouille: mouille > 3, ciel: g.sky.soir > 0.5, couche: Math.abs(g.hour - 19.2) < 0.01 }; });
+  const seche = { soir: false, mouille: false, ciel: false };
+  expect(await etat()).toMatchObject(seche);
+  await expect(page.locator('#ligne-soir')).toBeHidden();
+  await poser(page, 'front-de-mer');
+  // L'horloge reste arrêtée sur le couchant pendant la promenade.
+  await expect.poll(etat).toEqual({ soir: true, mouille: true, ciel: true, couche: true });
+  await page.waitForTimeout(600);
+  expect((await etat()).couche).toBe(true);
+  const choisir = (v: string) => page.locator('#soir').evaluate((s: HTMLSelectElement, k) => { s.value = k; s.dispatchEvent(new Event('change')); }, v);
+  await choisir('normale');
+  await expect.poll(etat).toMatchObject(seche);
+  expect(Math.abs((await heure()) - depart)).toBeLessThan(1);
+  await choisir('soir');
+  await expect.poll(etat).toMatchObject({ soir: true, mouille: true });
+  await poser(page, 'arenes');
+  await expect.poll(etat).toMatchObject(seche);
+  expect(Math.abs((await heure()) - depart)).toBeLessThan(1);
+  expect(errors).toEqual([]);
+});
+
 test('sans les photos de matières, la visite se fait en graphisme classique', async ({ page }) => {
   await page.route('**/matieres/**', (r) => r.abort());
   await page.goto('/');
