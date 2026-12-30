@@ -259,6 +259,9 @@ test('le graphisme réaliste est facultatif, réversible et suit le visiteur dan
   const lumiere = () => page.evaluate(() => [__dz.renderer.toneMappingExposure, __dz.scene.environmentIntensity, __dz.renderer.toneMapping, __dz.scene.environment === __dz.sky.ciel]);
   const actif = () => page.evaluate(() => !!__dz.vrai && __dz.vrai.lieu === __dz.lieu.id);
   const choisir = (v: string) => page.locator('#graphisme').evaluate((s: HTMLSelectElement, k) => { s.value = k; s.dispatchEvent(new Event('change')); }, v);
+  // Relief des immeubles et plantes fines : présents dans ce mode seulement, à la place des plantes simples.
+  const relief = () => page.evaluate(() => { const t = __dz.town.group.getObjectByName('moulures'); let agaves = 0; __dz.dehors.traverse((o: any) => { if (o.material === __dz.mats.agave && o.visible) agaves++; }); return [!!t?.visible, agaves > 0]; });
+  expect(await relief()).toEqual([false, true]);
   const avant = await matieres(), clair = await lumiere();
   expect(await page.locator('#graphisme').inputValue()).toBe('classique');
   expect(photos).toEqual([]);
@@ -272,6 +275,9 @@ test('le graphisme réaliste est facultatif, réversible et suit le visiteur dan
   }
   expect((await matieres()).filter((m, k) => m === avant[k]).length).toBeLessThan(avant.length / 2);
   // La salle de la cathédrale aussi, puis elle est rendue intacte.
+  await poser(page, 'santa-cruz');
+  await expect.poll(actif).toBe(true);
+  expect(await relief()).toEqual([true, false]);
   await poser(page, 'sacre-coeur');
   await page.evaluate(() => __dz.entrer(__dz.lieu, 0));
   const bois = () => page.evaluate(() => { let n = 0; __dz.salles.get('sacre-coeur').group.traverse((o: any) => { if (o.material === __dz.mats.bois) n++; }); return n; });

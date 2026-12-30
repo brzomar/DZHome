@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { touffeFine } from '../plantes';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../../core/math';
 import { archBand, at, Builder, horseshoe, plate, rect, shift, type MatKey, type P2 } from '../kit';
@@ -182,14 +183,14 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   const eau: P2[] = [[5.4, 14], [10.6, 14], [12.6, 26.5], [3.4, 26.5]]; surface('eau', eau, 0.34); muret(eau, 0.62, 0.8);
   const vasque: P2[] = [[5, 11.2], [8, 10.4], [11, 11.2], [10.6, 13.4], [5.4, 13.4]]; surface('eau', vasque, 0.7); muret(vasque, 0.85, 0.5); for (const k of [-1, 0, 1]) geo(undefined, 'ecume', new THREE.PlaneGeometry(0.7, 0.42).rotateX(-0.25).translate(8 + k * 1.5, 0.6, 14.45));
   const miroir = (p: P2[]) => p.map(([x, z]): P2 => [16 - x, z]).reverse(), nord: P2[] = [[-14, -5.5], [-1.5, -5.5], [0.2, 2], [-3.5, 9], [-14, 9]], sud: P2[] = [[-14, 14], [-1.5, 14], [0, 26], [-5, 31], [-14, 31]];
-  const herbes: THREE.BufferGeometry[] = [], arbres: [number, number, 'palmier' | 'oranger' | 'buisson', number][] = [];
+  const souples: [number, number, number, number, number][] = [], herbes: THREE.BufferGeometry[] = [], arbres: [number, number, 'palmier' | 'oranger' | 'buisson', number][] = [];
   for (const p of [nord, miroir(nord), sud, miroir(sud)]) { surface('gazon', p, 0.42); muret(p, 0.55, 0.45); }
   for (const k of [-1, 1]) {
     const x = (u: number) => 8 + k * u; arbres.push([x(12), -2.5, 'palmier', 1.25], [x(18.5), 6, 'palmier', 1.1], [x(18), 17.5, 'palmier', 1.3], [x(12), 28, 'palmier', 1.05]);
     for (const [u, z] of [[20, -3.5], [13, 6.5], [11.5, 17], [20, 28.5]]) for (let i = 0; i < 13; i++) { // touffes à longues feuilles
-      const l = 1.1 + r() * 1.3, w = 0.13, a = r() * TOUR, q = 0.25 + r() * 0.75, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.03, 0, 0, 0.03, 0, 0, w, l * 0.6, 0.1, -0.03, 0, 0, w, l * 0.6, 0.1, -w, l * 0.6, 0.1, -w, l * 0.6, 0.1, w, l * 0.6, 0.1, 0, l, 0.42], 3)); g.rotateX(q).rotateY(a).translate(x(u), 0.42, z); g.computeVertexNormals(); herbes.push(g); }
+      const l = 1.1 + r() * 1.3, w = 0.13, a = r() * TOUR, q = 0.25 + r() * 0.75, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.03, 0, 0, 0.03, 0, 0, w, l * 0.6, 0.1, -0.03, 0, 0, w, l * 0.6, 0.1, -w, l * 0.6, 0.1, -w, l * 0.6, 0.1, w, l * 0.6, 0.1, 0, l, 0.42], 3)); g.rotateX(q).rotateY(a).translate(x(u), 0.42, z); g.computeVertexNormals(); herbes.push(g); souples.push([x(u), z, l, q, a]); }
   }
-  const touffes = new THREE.Mesh(mergeGeometries(herbes), new THREE.MeshStandardMaterial({ color: '#5d8a3a', side: THREE.DoubleSide, roughness: 0.8 })); touffes.castShadow = true; s.extra.add(touffes);
+  const touffes = new THREE.Mesh(mergeGeometries(herbes), new THREE.MeshStandardMaterial({ color: '#5d8a3a', side: THREE.DoubleSide, roughness: 0.8 })); touffes.castShadow = true; touffes.name = 'touffes'; s.extra.add(touffes);
   for (const [x, z, cap] of [[-6.5, 11.5, 0], [22.5, 11.5, 0], [1.6, 20, 1.45], [14.4, 20, -1.45]]) { const m = at(x, 0, z, cap); box(m, 'granit', 2.4, 0.14, 0.6, 0, 0.47, 0, true); for (const k of [-1, 1]) box(m, 'granit', 0.3, 0.42, 0.5, k * 0.85, 0.2, 0, true); }
   // Pergola de bois au bord du massif.
   { const m = at(25, 0, 22.5); for (const x of [-2.6, 2.6]) for (const z of [-1.5, 1.5]) box(m, 'boisRouge', 0.2, 2.9, 0.2, x, 1.85, z); for (const z of [-1.5, 1.5]) box(m, 'boisRouge', 6.6, 0.22, 0.14, 0, 3.35, z); for (let i = 0; i < 12; i++) box(m, 'boisRouge', 0.1, 0.18, 4, -3 + i * 0.545, 3.52, 0); }
@@ -216,5 +217,5 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   return { ...s.finish({
     zones: [[-22, -44, 72, 47], [-31, -26, -22, 47], ...tram.zones], arbres, focus: [8, 10, -20],
     plan: [[[-21, -39], [37, -39], [37, -24], [-21, -24]], [[47.5, 4], [70, 4], [70, 24], [47.5, 24]], [[4.6, 0], [11.4, 0], [11.4, 7], [4.6, 7]], eau, tram.plan],
-  }), decor: { marches: [...Array.from({ length: 14 }, (_, i) => ({ m: V, l: 12.6, y: (SOL * (i + 1)) / 14, z: 1 + (14 - i) * 0.4 })), ...Array.from({ length: 11 }, (_, i) => ({ m: T, l: 11.4 + (11 - i) * 0.36, y: (F0 * (i + 1)) / 11, z: (11 - i) * 0.36 + 0.1 }))], reflets: [8, 2.2, 20] }, anime: tram.anime, rame: tram.rame, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
+  }), decor: { fines: [{ nom: 'touffes', geo: (n) => mergeGeometries(souples.flatMap(([x, z, l, q, a], i) => (n > 4 ? [0, 1] : [0]).map((k) => touffeFine(l * (1 - k * 0.25), q + k * 0.2, a + k * 2.1 + i * 0.01, n).translate(x, 0.42, z)))) }], marches: [...Array.from({ length: 14 }, (_, i) => ({ m: V, l: 12.6, y: (SOL * (i + 1)) / 14, z: 1 + (14 - i) * 0.4 })), ...Array.from({ length: 11 }, (_, i) => ({ m: T, l: 11.4 + (11 - i) * 0.36, y: (F0 * (i + 1)) / 11, z: (11 - i) * 0.36 + 0.1 }))], reflets: [8, 2.2, 20] }, anime: tram.anime, rame: tram.rame, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };

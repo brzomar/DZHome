@@ -4,11 +4,12 @@ import type { Heightmap } from './heightmap';
 import { facadeTex, tileTex } from './textures';
 import type { Blocked } from './vegetation';
 
-interface House { x: number; z: number; yaw: number; w: number; d: number; y0: number; low: number; floors: number; tiled: boolean; shop: boolean; tint: THREE.Color; seed: number }
+export interface House { x: number; z: number; yaw: number; w: number; d: number; y0: number; low: number; floors: number; tiled: boolean; shop: boolean; tint: THREE.Color; seed: number }
 const WALLS = ['#f4efe6', '#efe3cc', '#e9d3ad', '#e3c49a', '#f2ddc9', '#dcd8cc', '#e8c9b0', '#f7f3ea', '#cfdad6'];
-const FLOOR = 3.1, BAY = 3, CELL = 0.25, IN = 0.004, BIN = 160;
+export const FLOOR = 3.1;
+const BAY = 3, CELL = 0.25, IN = 0.004, BIN = 160;
 
-class Soup {
+export class Soup {
   pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = [];
   quad(a: number[], b: number[], c: number[], d: number[], uv: number[], tint: THREE.Color) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
@@ -135,6 +136,17 @@ export class Town {
   }
   outlines() { return this.houses.map((h) => this.corners(h)); }
 
+  /** Les quatre façades d'une maison, la rue d'abord : travées, origine, direction et longueur. */
+  faces(h: House) { const W = h.w / 2, D = h.d / 2; return ([[-W, D, 1, 0, h.w], [W, D, 0, -1, h.d], [W, -D, -1, 0, h.w], [-W, -D, 0, 1, h.d]] as const).map(([u, v, du, dv, L], f) => { const n = Math.max(1, Math.round(L / BAY)); return { f, n, pas: L / n, u, v, du, dv, L }; }); }
+  /** Case de l'atlas (colonne, rangée) peinte sur une travée, ou rien pour un mur nu. */
+  baie(h: House, f: number, i: number, j: number, n: number): [number, number] | null {
+    const door = Math.floor(hash2(h.seed, 1) * n), r = hash2(h.seed + i * 7 + f * 31, j, 5), kind = hash2(h.seed, 9) < 0.25 ? 3 : Math.floor(hash2(h.seed, 8) * 3);
+    const lit = hash2(h.seed + i, j + f * 9, 11) < 0.5 ? kind : (kind + 2) % 4;
+    if (f === 0 && j === 0) return h.shop ? [i === door ? 1 : r < 0.5 ? 2 : 3, 2] : i === door ? [r < 0.6 ? 0 : 1, 2] : r < 0.45 ? [kind, 0] : null;
+    if (f === 0 ? r < 0.88 : f === 2 ? r < 0.5 : r < 0.16) return [lit === kind || kind === 3 ? kind : r < 0.5 ? kind : lit === 3 ? kind : lit, 0];
+    return null;
+  }
+
   private buildHouses() {
     const bins = new Map<string, { wall: Soup; tile: Soup }>(), solid: number[] = [], white = new THREE.Color('#fff'), grey = new THREE.Color('#cfc6b6');
     for (const h of this.houses) {
@@ -146,16 +158,12 @@ export class Town {
       // Les quatre faces : origine, direction, longueur.
       const faces: [number, number, number, number, number][] = [[-W, D, 1, 0, h.w], [W, D, 0, -1, h.d], [W, -D, -1, 0, h.w], [-W, -D, 0, 1, h.d]];
       faces.forEach(([u, v, du, dv, L], f) => {
-        const n = Math.max(1, Math.round(L / BAY)), step = L / n, door = Math.floor(hash2(h.seed, 1) * n);
+        const n = Math.max(1, Math.round(L / BAY)), step = L / n;
         const Q = (a: number, y0: number, y1: number, uv: number[]) => { const b = a + step; wall.quad(P(u + du * a, y0, v + dv * a), P(u + du * b, y0, v + dv * b), P(u + du * b, y1, v + dv * b), P(u + du * a, y1, v + dv * a), uv, h.tint); };
         for (let i = 0; i < n; i++) {
           Q(i * step, h.low, h.y0, plain);
           for (let j = 0; j < h.floors; j++) {
-            const r = hash2(h.seed + i * 7 + f * 31, j, 5), kind = hash2(h.seed, 9) < 0.25 ? 3 : Math.floor(hash2(h.seed, 8) * 3);
-            const lit = hash2(h.seed + i, j + f * 9, 11) < 0.5 ? kind : (kind + 2) % 4;
-            let uv = plain;
-            if (f === 0 && j === 0) uv = h.shop ? cell(i === door ? 1 : r < 0.5 ? 2 : 3, 2) : i === door ? cell(r < 0.6 ? 0 : 1, 2) : r < 0.45 ? cell(kind, 0) : plain;
-            else if (f === 0 ? r < 0.88 : f === 2 ? r < 0.5 : r < 0.16) uv = cell(lit === kind || kind === 3 ? kind : r < 0.5 ? kind : lit === 3 ? kind : lit, 0);
+            const k = this.baie(h, f, i, j, n), uv = k ? cell(...k) : plain;
             Q(i * step, h.y0 + j * FLOOR, h.y0 + (j + 1) * FLOOR, uv);
           }
           if (!h.tiled) Q(i * step, top, top + 0.9, cell(0, 3));

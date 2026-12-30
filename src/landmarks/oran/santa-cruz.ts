@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { agaveFin } from '../plantes';
 import { rng } from '../../core/math';
 import { archBand, at, banc, Builder, horseshoe, plate, porteArc, rect, rocher, shift, type MatKey, type P2 } from '../kit';
 import { Site } from '../site';
@@ -121,12 +123,13 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); if (g.getAttribute('normal').getY(12) < 0) { g.setIndex(idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])); g.computeVertexNormals(); } const m = new THREE.Mesh(g, mats.opus); m.receiveShadow = true; s.extra.add(m); }
   // Au bout, une petite place de pierre et son banc, face au sanctuaire et à la baie.
   s.pave('opus', [13, 56, 21, 64], 0.14); banc(b, undefined, 17, 62.6, Math.PI, s.sol(17, 62.6) + 0.1);
+  const agaves: { m: THREE.Matrix4; t: number }[] = [];
   const agave = (x: number, z: number, t: number) => {
     const p: number[] = []; for (let i = 0; i < 20; i++) {
       const a = i * 2.4, e = 0.35 + (i / 20) * 0.95, l = t * (1.25 - (i / 20) * 0.35), w = t * 0.13, c = Math.cos(a), d = Math.sin(a), q = (u: number, k: number, creux: number) => { const h = u * l * Math.sin(e) - u * u * l * 0.16, o = u * l * Math.cos(e); p.push(c * o - d * k, h + creux, d * o + c * k); };
       for (const [u0, w0, u1, w1] of [[0.05, 0.7, 0.45, 1], [0.45, 1, 0.8, 0.55], [0.8, 0.55, 1, 0]]) for (const k of [-1, 1]) { q(u0, 0, -0.04 * t); q(u1, 0, -0.04 * t * (w1 ? 1 : 0)); q(u1, k * w * w1, 0); q(u0, 0, -0.04 * t); q(u1, k * w * w1, 0); q(u0, k * w * w0, 0); }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); det.add('agave', g, at(x, s.sol(x, z) + 0.05, z, r() * 6), false);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); const m = at(x, s.sol(x, z) + 0.05, z, r() * 6); agaves.push({ m, t }); det.add('agave', g, m, false);
   };
   const buisson = (x: number, z: number, t: number) => { for (let i = 0; i < 4; i++) { const a = i * 1.7 + r(); det.add('broussaille', rocher(t * (0.5 + r() * 0.4), t * (0.45 + r() * 0.4), t * (0.5 + r() * 0.4), Math.floor(r() * 900), 1), at(x + Math.cos(a) * t * 0.5, s.sol(x, z) + t * 0.2, z + Math.sin(a) * t * 0.5), false); } };
   for (let i = 3; i < 20; i += 2) for (const k of [-1, 1]) { const [x, z] = bord(i, k * (2.9 + r() * 1.6)); if (z < 31 && x < 28) continue; if (r() < 0.55) agave(x, z, 0.9 + r() * 0.7); else buisson(x, z, 0.8 + r() * 0.7); if (r() < 0.4) b.add('roche', rocher(0.5, 0.35, 0.45, i + 600, 1), at(x + k, s.sol(x + k, z + 1) + 0.05, z + 1, i), false); }
@@ -138,5 +141,5 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
     arbres: [[-29, 21, 'pin', 1], [-24, 25, 'pin', 0.85], [-30, 13, 'pin', 1.05], [-24.5, 15, 'pin', 0.9], [-29, 3, 'pin', 0.95], [-24, -3, 'pin', 0.8], [36, 22, 'pin', 1.05], [25.5, 27, 'palmier', 1.1], [38.5, 9.5, 'palmier', 0.9]],
     focus: [0, 19, -28.6],
     plan: [[[-17, -20], [17, -20], [17, 9], [-17, 9]], [[18.5, -17.5], [37.5, -17.5], [37.5, 3.5], [18.5, 3.5]]],
-  }), proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
+  }), decor: { fines: [{ cle: 'agave', geo: (n) => mergeGeometries(agaves.map(({ m, t }) => agaveFin(t, n).applyMatrix4(m))) }] }, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };

@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../core/math';
 import type { Level } from '../core/quality';
 import { EMBRASURE, RIDEAUX, ombrer, relever, sansCiel, soleil } from './ambiance';
+import { moulures, type Rues } from '../world/moulures';
+import type { Town } from '../world/town';
 import { leafTex } from '../world/textures';
 import { brise, type Kind } from '../world/vegetation';
 import { TILE, type MatKey, type Materials } from './kit';
@@ -70,6 +72,12 @@ function user(m: THREE.Material, sale: number, facade?: { photo: THREE.Texture; 
   };
   m.customProgramCacheKey = () => (facade ? 'usure-facade' : vitre ? 'usure-vitre' : 'usure');
 }
+/** Plis d'une étoffe qui tombe : d'abord serrés et discrets, ils s'ouvrent vers l'ourlet ; rien sur la patte de devant. */
+const TOMBE = `float tombeR(vec2 u){ float w = textureLod(uBruit, vec2(u.x * 2., u.y * .35), 0.).r, k = sin(u.x * 62.83 + w * 9.) * .5 + .5; return mix(.5, pow(k, .7), smoothstep(.95, .25, u.y) * smoothstep(.015, .08, min(u.x, 1. - u.x)) * (.35 + w * .9)); }`;
+/** Grands plis tombants et petits froissés d'un vêtement, et leur relief. */
+const PLIS = `float plisR(vec2 u){ return texture2D(uBruit, u * vec2(3., 1.2) + u.yx * .5).g; }
+  ${TOMBE}
+  vec3 froisser(vec3 n, float h, vec3 p, float f){ vec3 a = dFdx(p), b = dFdy(p), r1 = cross(b, n), r2 = cross(n, a); float d = dot(a, r1) * f; vec3 g = sign(d) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(d) * n - g); }\n`;
 /** Sol naturel : photo de terre à deux échelles, et roche projetée sur les pentes, sans étirement. */
 function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: THREE.Texture | null) {
   m.onBeforeCompile = (s) => {
@@ -94,8 +102,8 @@ function physique(m: THREE.MeshStandardMaterial, o: THREE.MeshPhysicalMaterialPa
   const p = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(p, m); p.defines = { STANDARD: '', PHYSICAL: '' }; p.setValues(o); return p;
 }
 
-export interface Decor { /** Arêtes de marches à arrondir, en marbre : repère, puis largeur, hauteur et avancée. */ marches?: { m: THREE.Matrix4; l: number; y: number; z: number }[]; /** Point d'où l'on capte les reflets, en local ; par défaut, devant la borne du lieu. */ reflets?: [number, number, number] }
-interface Ajout { details: THREE.Group; reflets?: THREE.Vector3 }
+export interface Decor { /** Plantes redessinées en plus fin, à la place de celles d'une matière ou d'un nom ; `n` : tronçons par feuille. */ fines?: { cle?: MatKey; nom?: string; geo: (n: number) => THREE.BufferGeometry }[]; /** Arêtes de marches à arrondir, en marbre : repère, puis largeur, hauteur et avancée. */ marches?: { m: THREE.Matrix4; l: number; y: number; z: number }[]; /** Point d'où l'on capte les reflets, en local ; par défaut, devant la borne du lieu. */ reflets?: [number, number, number] }
+interface Ajout { details: THREE.Group; caches: THREE.Object3D[]; reflets?: THREE.Vector3 }
 
 /** Mode réaliste d'une ville : seconde série de matières, échangée d'un coup avec l'originale, qui n'est jamais modifiée. */
 export class Realiste {
@@ -107,8 +115,9 @@ export class Realiste {
   private prets = new Map<string, Promise<void>>();
   private photos = new Map<string, Promise<THREE.Texture>>();
   private troncs: Partial<Record<Photo, THREE.MeshStandardMaterial>> = {};
+  private rues?: Rues;
   private reflet?: THREE.WebGLRenderTarget; private heure = -99; private trame!: THREE.Texture; private oeil = new THREE.Vector3(); private lieu = '';
-  constructor(private monde: THREE.Object3D, private mats: Materials, private level: Level) { leger = level !== 'haute'; }
+  constructor(private monde: THREE.Object3D, private mats: Materials, private level: Level, private ville: Town) { leger = level !== 'haute'; }
 
   ecorce = (k: Kind) => this.troncs[k === 'palmier' ? 'palm_tree_bark' : 'pine_bark'];
 
@@ -204,15 +213,21 @@ export class Realiste {
     for (const t of new Set(lieu.trees.map((a) => a.kind))) taches.push(this.tronc(t === 'palmier' ? 'palm_tree_bark' : 'pine_bark'));
     taches.push(this.photo('rough_linen', 'nor').then((t) => { this.trame = t; }));
     await Promise.all(taches);
-    const details = new THREE.Group(), d = lieu.decor; details.name = 'realiste'; details.visible = false;
+    if (!this.rues) {
+      const r = this.rues = moulures(this.ville, this.level); user(r.mats[0], 0.45); user(r.mats[1], 0); r.group.visible = false; this.ville.group.add(r.group);
+      if (this.level !== 'haute') r.group.traverse((o) => { o.receiveShadow = this.level === 'moyenne'; o.castShadow = false; });
+    }
+    const details = new THREE.Group(), caches: THREE.Object3D[] = [], d = lieu.decor; details.name = 'realiste'; details.visible = false;
     if (d?.marches) this.arrondir(details, d.marches);
     if (this.level !== 'basse') this.semer(details, lieu.group, this.level === 'haute' ? 14 : 4);
+    if (d?.fines) this.affiner(details, lieu.group, d.fines, caches);
+    this.buissonner(details, lieu.group, caches);
     lieu.group.add(details); lieu.group.updateMatrixWorld(true);
-    this.ajouts.set(id, { details, reflets: d?.reflets && new THREE.Vector3(...d.reflets).applyMatrix4(lieu.group.matrixWorld) });
+    this.ajouts.set(id, { details, caches, reflets: d?.reflets && new THREE.Vector3(...d.reflets).applyMatrix4(lieu.group.matrixWorld) });
     renderer.toneMapping = THREE.CustomToneMapping;
     // Les shaders se compilent avant l'échange : l'image ne se fige pas.
     const essai = new THREE.Group(), g = new THREE.BoxGeometry(); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(72).fill(1), 3));
-    for (const m of [...this.echange.values(), ...Object.values(this.troncs)]) if (!avant.has(m)) { const o = new THREE.Mesh(g, m); o.receiveShadow = true; essai.add(o); }
+    for (const m of [...this.echange.values(), ...Object.values(this.troncs), ...(avant.size ? [] : this.rues.mats)]) if (!avant.has(m)) { const o = new THREE.Mesh(g, m); o.receiveShadow = true; essai.add(o); }
     const pret = renderer.compileAsync(essai, cam, scene); renderer.toneMapping = THREE.AgXToneMapping; await pret; g.dispose();
   }
 
@@ -224,6 +239,33 @@ export class Realiste {
       return c.translate(0, y - 0.035, z + 0.02).applyMatrix4(m);
     }));
     const o = new THREE.Mesh(g, this.echange.get(this.mats.marbre)!); o.receiveShadow = true; details.add(o);
+  }
+
+  /** Agaves et longues feuilles : lames courbes et creusées, que le soleil traverse un peu. */
+  private affiner(details: THREE.Group, groupe: THREE.Group, fines: NonNullable<Decor['fines']>, caches: THREE.Object3D[]) {
+    for (const f of fines) {
+      groupe.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (f.nom ? m.name === f.nom : m.material === this.mats[f.cle!])) caches.push(m); });
+      const m = new THREE.MeshStandardMaterial({ color: f.nom ? '#58752f' : '#6d8674', side: THREE.DoubleSide, roughness: 0.55 }); if (this.level === 'haute') user(m, 0);
+      const o = new THREE.Mesh(f.geo({ haute: 8, moyenne: 5, basse: 4 }[this.level]), m); o.castShadow = this.level === 'haute'; o.receiveShadow = true; details.add(o);
+    }
+  }
+
+  /** Broussailles : bouquets de feuilles semés sur les volumes d'origine, qu'ils remplacent. */
+  private buissonner(details: THREE.Group, groupe: THREE.Group, caches: THREE.Object3D[]) {
+    const r = rng(77), M = new THREE.Matrix4(), ms: THREE.Matrix4[] = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), d = { haute: 9, moyenne: 3.5, basse: 2.5 }[this.level];
+    groupe.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh || (this.inverse.get(m.material as THREE.Material) ?? m.material) !== this.mats.broussaille) return;
+      caches.push(m);
+      const p = m.geometry.getAttribute('position'), ix = m.geometry.index, I = (i: number) => (ix ? ix.getX(i) : i), N = ix ? ix.count : p.count;
+      for (let i = 0; i < N; i += 3) {
+        a.fromBufferAttribute(p, I(i)); b.fromBufferAttribute(p, I(i + 1)).sub(a); c.fromBufferAttribute(p, I(i + 2)).sub(a); n.crossVectors(b, c); const aire = n.length() / 2; if (aire < 1e-5) continue; n.normalize(); if (n.y < -0.35) continue;
+        for (let k = Math.floor(aire * d + r()); k > 0; k--) { let u = r(), v = r(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const t = 0.75 + r() * 0.7; ms.push(M.compose(a.clone().addScaledVector(b, u).addScaledVector(c, v), q.setFromUnitVectors(Y, n).multiply(new THREE.Quaternion().setFromAxisAngle(Y, r() * 6.28)), new THREE.Vector3(t, t, t)).clone()); }
+      }
+    });
+    if (!ms.length) return;
+    const carte = (y: number) => new THREE.PlaneGeometry(0.75, 0.75).translate(0, 0.2, 0).rotateX(0.35).rotateY(y), g = mergeGeometries([carte(0), carte(2.1), carte(4.2)]), nor = g.getAttribute('normal'); for (let i = 0; i < nor.count; i++) nor.setXYZ(i, 0, 1, 0);
+    const m = new THREE.MeshStandardMaterial({ map: leafTex('buisson', true), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85, color: '#b9b795' }); brise(m, 'position.y * .06');
+    const h = new THREE.InstancedMesh(g, m, ms.length); ms.forEach((x, i) => h.setMatrixAt(i, x)); h.name = 'buissons'; h.computeBoundingSphere(); h.receiveShadow = true; details.add(h);
   }
 
   /** Brins d'herbe sur toutes les pelouses du lieu, `d` touffes par mètre carré, rangés par carrés de 5 m. */
@@ -252,9 +294,10 @@ export class Realiste {
 
   /** Ne garde que l'herbe proche de la caméra. */
   suivre(oeil: THREE.Vector3) {
+    this.rues?.suivre(oeil);
     const a = this.ajouts.get(this.lieu); if (!a) return;
     const p = a.details.worldToLocal(oeil.clone()), loin = (this.level === 'haute' ? 22 : 9) + 3.5;
-    for (const h of a.details.children) if (h instanceof THREE.InstancedMesh) h.visible = h.boundingSphere!.center.distanceTo(p) < loin;
+    for (const h of a.details.children) if (h instanceof THREE.InstancedMesh && h.name !== 'buissons') h.visible = h.boundingSphere!.center.distanceTo(p) < loin;
   }
 
   private changer(o: THREE.Object3D, table: Map<THREE.Material, THREE.Material>) { o.traverse((x) => { const m = x as THREE.Mesh, v = m.isMesh && table.get(m.material as THREE.Material); if (v) m.material = v; }); }
@@ -264,11 +307,12 @@ export class Realiste {
     this.changer(this.monde, this.echange);
     this.lieu = id; sol.value = y; this.oeil.copy(this.ajouts.get(id)!.reflets ?? this.oeil.set(...oeil)); this.heure = -99;
     for (const [k, a] of this.ajouts) a.details.visible = k === id;
+    this.rues!.group.visible = true; for (const [k, a] of this.ajouts) for (const o of a.caches) o.visible = k !== id;
   }
-  retirer() { this.changer(this.monde, this.inverse); for (const a of this.ajouts.values()) a.details.visible = false; }
+  retirer() { this.changer(this.monde, this.inverse); for (const a of this.ajouts.values()) { a.details.visible = false; for (const o of a.caches) o.visible = true; } if (this.rues) this.rues.group.visible = false; }
 
   /** Relève les volumes autour du lieu, pour ombrer rues, porches et cours. */
-  relever(renderer: THREE.WebGLRenderer, scene: THREE.Scene, plantes: THREE.Object3D, x: number, z: number) { relever(renderer, scene, (o) => (o === this.monde || o.parent === this.monde) && o !== plantes && o.visible, x, z, sol.value); }
+  relever(renderer: THREE.WebGLRenderer, scene: THREE.Scene, plantes: THREE.Object3D, x: number, z: number) { const g = this.rues!.group; g.visible = false; relever(renderer, scene, (o) => (o === this.monde || o.parent === this.monde) && o !== plantes && o.visible, x, z, sol.value); g.visible = true; }
 
   /** Habille la salle où l'on entre, sans salissures ; rend ses matières d'origine à celle que l'on quitte. */
   interieur(salle: THREE.Object3D | null, quittee?: THREE.Object3D) {
@@ -287,18 +331,33 @@ export class Realiste {
     for (const m of this.miroirs) { m.envMap = r.texture; m.needsUpdate = true; } this.reflet?.dispose(); this.reflet = r; return r.texture;
   }
 
+  /** Pièces unies : peau légèrement marbrée, que la lumière réchauffe sur les bords ; toile froissée pour les autres. */
+  private uni(m: THREE.MeshStandardMaterial) {
+    const p = m.clone(), toile = m.side === THREE.DoubleSide; p.userData = { origine: m }; if (!toile) p.roughness = Math.min(m.roughness, 0.58);
+    p.onBeforeCompile = (s) => {
+      s.uniforms.uBruit = { value: bruit() }; s.vertexShader = 'varying vec3 vOs;\n' + MONDE.sommet(s.vertexShader).replace('#include <begin_vertex>', '#include <begin_vertex>\n vOs = position;');
+      s.fragmentShader = 'varying vec3 vMonde, vOs; uniform sampler2D uBruit;\n' + PLIS + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + (toile
+        ? 'float pliR = plisR(vec2((vOs.x + vOs.z) * .8, vOs.y * 1.4)); diffuseColor.rgb *= mix(.86, 1.06, smoothstep(.2, .75, pliR));'
+        : 'float pliR = texture2D(uBruit, vec2(vOs.x + vOs.z * .7, vOs.y) * 3.1).g; float peauR = smoothstep(1.7, 2.4, diffuseColor.r / max(diffuseColor.b, .01)) * step(diffuseColor.r, .75) * step(.2, diffuseColor.r); diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.86, .8, .78), vec3(1.08, 1.05, 1.03), pliR), peauR);'));
+      if (toile) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = froisser(normal, pliR * .012, -vViewPosition, faceDirection);');
+      ombrer(s, 'vec3(0.)', toile ? '' : 'reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.14, .04, .02) * peauR * pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.);');
+    };
+    p.customProgramCacheKey = () => (toile ? 'uni-toile' : 'uni-peau'); this.tissus.set(m, p); return p;
+  }
+
   private tissus = new WeakMap<THREE.Material, THREE.Material>();
   /** Trame et velouté sur les vêtements ; la peau et les cheveux ne changent pas. */
   tisser(personnage: THREE.Object3D, on: boolean) {
     personnage.traverse((o) => {
       const mesh = o as THREE.Mesh, m = mesh.material as THREE.MeshStandardMaterial; if (!mesh.isMesh) return;
       if (!on) { if (m.userData.origine) mesh.material = m.userData.origine; return; }
-      if (m.userData.origine || !(m instanceof THREE.MeshStandardMaterial) || !m.map || !m.bumpMap || m.alphaTest) return;
+      if (m.userData.origine || !(m instanceof THREE.MeshStandardMaterial) || m.alphaTest || m.metalness > 0.5) return;
       let t = this.tissus.get(m);
       if (!t) {
-        const velours = this.level === 'haute', p = velours ? physique(m, { sheen: 0.6, sheenRoughness: 0.55, roughness: Math.max(0.75, m.roughness), sheenColor: '#fff4e2' }) : m.clone(); if (!velours) p.bumpMap = null; p.userData = { origine: m }; const trame = { value: this.trame };
-        p.onBeforeCompile = (s) => { s.uniforms.uTrame = trame; s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde; uniform sampler2D uTrame;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n vec3 trR = texture2D(uTrame, vMapUv * 7.0).xyz * 2.0 - 1.0; normal = normalize(normal + vec3(trR.xy * .55, 0.0));'); ombrer(s, 'vec3(0.)'); };
-        p.customProgramCacheKey = () => (velours ? 'tissu' : 'tissu-leger'); this.tissus.set(m, t = p);
+        if (!m.map || !m.bumpMap) { if (this.level !== 'basse') mesh.material = this.uni(m); return; }
+        const souple = !(mesh as THREE.SkinnedMesh).isSkinnedMesh, velours = this.level === 'haute', p = velours ? physique(m, { sheen: 0.6, sheenRoughness: 0.55, roughness: Math.max(0.75, m.roughness), sheenColor: '#fff4e2' }) : m.clone(); if (!velours) p.bumpMap = null; p.userData = { origine: m }; const trame = { value: this.trame };
+        p.onBeforeCompile = (s) => { s.uniforms.uTrame = trame; s.uniforms.uBruit = { value: bruit() }; s.vertexShader = `uniform sampler2D uBruit;\n${TOMBE}\n` + MONDE.sommet(s.vertexShader).replace('#include <begin_vertex>', `#include <begin_vertex>\n ${souple ? 'transformed += objectNormal * (tombeR(uv) - .5) * .02;' : ''}`); s.fragmentShader = 'varying vec3 vMonde; uniform sampler2D uTrame, uBruit;\n' + PLIS + s.fragmentShader.replace('#include <color_fragment>', `#define AMPLEUR ${souple ? '.02' : '.004'}\n #include <color_fragment>\n float pliR = ${souple ? 'tombeR(vMapUv); diffuseColor.rgb *= mix(.78, 1.04, pliR)' : 'plisR(vMapUv)'};`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n vec3 trR = texture2D(uTrame, vMapUv * 7.0).xyz * 2.0 - 1.0; normal = normalize(normal + vec3(trR.xy * .55, 0.0)); normal = froisser(normal, pliR * AMPLEUR, -vViewPosition, faceDirection);'); ombrer(s, 'vec3(0.)'); };
+        p.customProgramCacheKey = () => (velours ? 'tissu' : 'tissu-leger') + souple; this.tissus.set(m, t = p);
       }
       mesh.material = t;
     });

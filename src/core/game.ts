@@ -225,7 +225,7 @@ export class Game {
     if (!l) return;
     if (!REALISTES.includes(this.city.id)) { this.ui.noteGraphisme(this.save.realiste ? 'Le mode réaliste n’existe pour l’instant qu’à Oran.' : undefined); return; }
     if (this.save.realiste) {
-      const r = this.rendu ??= new Realiste(this.dehors, this.mats, this.level);
+      const r = this.rendu ??= new Realiste(this.dehors, this.mats, this.level, this.town);
       this.ui.noteGraphisme('Chargement des matières…');
       try { await r.preparer(l.id, this.landmarks.get(l)!, l.id in this.interieurs ? ['bois', 'dalle', 'laiton'] : [], this.renderer, this.scene, this.cam); } catch { if (voulu()) this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
       if (!voulu()) { if (this.lieu === l) this.ui.noteGraphisme(); return; }
@@ -256,7 +256,7 @@ export class Game {
   }
 
   private resize() {
-    const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, LEVELS[this.level].ratio) * this.echelle * (this.vrai && this.input.touch ? 0.93 : 1); // un peu moins de points sur téléphone, contre bien plus de détail par point
+    const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, LEVELS[this.level].ratio) * this.echelle * (this.vrai && this.input.touch ? 0.9 : 1); // un peu moins de points sur téléphone, contre bien plus de détail par point
     this.renderer.setPixelRatio(r); this.renderer.setSize(w, h, false);
     this.composer?.setPixelRatio(r); this.composer?.setSize(w, h);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
