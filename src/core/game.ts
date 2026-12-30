@@ -232,16 +232,20 @@ export class Game {
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
     const r = this.save.realiste ? this.rendu! : null;
-    if (this.vrai !== r) this.repit = 4;
+    const change = this.vrai !== r;
+    if (change) this.repit = 4;
     if (!r && this.vrai) { this.vrai.retirer(); this.vrai.tisser(this.character.object, false); }
     this.vrai = r;
     if (r) { r.appliquer(l.id, this.hm.height(...l.position), [l.borne.position[0], this.hm.height(...l.borne.position) + 2.4, l.borne.position[1]]); r.tisser(this.character.object, true); }
-    this.sky.realiste = !!r; this.veg.ecorces(r?.ecorce); this.habiller();
+    if (change && this.input.touch) this.resize();
+    this.sky.realiste = !!r; this.veg.ecorces(r ?? undefined); this.habiller();
+    if (r) r.relever(this.renderer, this.scene, this.veg.group, ...l.position); else this.sky.alentours = null;
     if (this.contact) this.contact.enabled = !!r && !this.sansContact;
   }
   /** Accorde l'exposition, et la salle visitée, au mode affiché. */
   private habiller() {
     this.vrai?.interieur(this.dedans?.salle.group ?? null);
+    this.renderer.toneMapping = this.vrai ? THREE.CustomToneMapping : THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = this.vrai && !this.dedans ? 1.38 : 1.55;
   }
 
@@ -252,7 +256,7 @@ export class Game {
   }
 
   private resize() {
-    const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, LEVELS[this.level].ratio) * this.echelle;
+    const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio, LEVELS[this.level].ratio) * this.echelle * (this.vrai && this.input.touch ? 0.93 : 1); // un peu moins de points sur téléphone, contre bien plus de détail par point
     this.renderer.setPixelRatio(r); this.renderer.setSize(w, h, false);
     this.composer?.setPixelRatio(r); this.composer?.setSize(w, h);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
@@ -548,7 +552,7 @@ export class Game {
     const ici = this.lieu && this.landmarks.get(this.lieu);
     if (!this.dedans) for (const l of this.landmarks.values()) l.anime?.(this.elapsed, l === ici ? this.character.position : null);
     this.rames();
-    if (!this.dedans && !ciel && this.vrai) { this.vrai.suivre(this.cam.position); this.vrai.refleter(this.pmrem, this.scene, this.hour); }
+    if (!this.dedans && !ciel && this.vrai) { this.vrai.suivre(this.cam.position); this.sky.alentours = this.vrai.refleter(this.pmrem, this.scene, this.hour, this.sky.dir, this.sky.ciel); }
     this.signaler();
     this.ecouter(dt);
     const haut = ciel || this.aerien.vol > 0.35;

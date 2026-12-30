@@ -94,7 +94,11 @@ export class Sky {
     c.updateProjectionMatrix();
   }
 
-  private get reflets() { return this.vrai ? 0.62 : 0.28; }
+  /** Image des alentours captée sur place : le sol éclairé et les façades renvoient ainsi leur couleur dans les ombres. */
+  private captee: THREE.Texture | null = null;
+  get ciel() { return this.env?.texture ?? null; }
+  set alentours(t: THREE.Texture | null) { this.captee = t; if (t || this.env) this.scene.environment = t ?? this.env!.texture; }
+  private get reflets() { return this.vrai ? 0.95 : 0.28; }
   setIndoor(a: Interior['air'] | null) {
     this.clos = a;
     this.dome.visible = this.sun.visible = !a;
@@ -113,7 +117,7 @@ export class Sky {
     this.hemi.color.copy(this.u.zenith.value).lerp(this.u.horizon.value, 0.55);
     mix(this.hemi.groundColor, 'ground');
     this.hemi.intensity = lerp(a.ambI, b.ambI, t) * 0.72;
-    if (this.vrai) { this.hemi.intensity *= lerp(0.2, 0.75, this.night); this.sun.intensity *= lerp(1.6, 1, this.night); }
+    if (this.vrai) { this.hemi.intensity *= lerp(0.1, 0.75, this.night); this.sun.intensity *= lerp(1.75, 1, this.night); }
     this.fog.color.copy(this.u.horizon.value).lerp(this.u.zenith.value, 0.12);
     this.night = this.u.night.value = 1 - smoothstep(5.2, 6.6, hour) * (1 - smoothstep(19.3, 20.4, hour));
 
@@ -142,7 +146,7 @@ export class Sky {
       s.add(new THREE.Mesh(this.dome.geometry, this.dome.material));
       if (this.vrai) { const sol = new THREE.Mesh(new THREE.CircleGeometry(0.98, 24).rotateX(-Math.PI / 2).translate(0, -0.04, 0), new THREE.MeshBasicMaterial({ color: this.hemi.groundColor.clone().multiplyScalar(1 - this.night * 0.7) })); s.add(sol); }
       const next = this.pmrem.fromScene(s, 0, 0.1, 10);
-      this.scene.environment = next.texture;
+      this.scene.environment = this.captee ?? next.texture;
       this.scene.environmentIntensity = this.reflets;
       this.env?.dispose();
       this.env = next;

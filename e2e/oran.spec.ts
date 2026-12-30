@@ -256,7 +256,7 @@ test('le graphisme réaliste est facultatif, réversible et suit le visiteur dan
   await poser(page, 'place-1er-novembre');
   // Matières de toute la ville : monuments, immeubles, chaussées, terrain et arbres.
   const matieres = () => page.evaluate(() => { const m: string[] = []; __dz.dehors.traverse((o: any) => { if (o.isMesh && o.parent.name !== 'realiste') m.push(o.material.uuid); }); return m; });
-  const lumiere = () => page.evaluate(() => [__dz.renderer.toneMappingExposure, __dz.scene.environmentIntensity]);
+  const lumiere = () => page.evaluate(() => [__dz.renderer.toneMappingExposure, __dz.scene.environmentIntensity, __dz.renderer.toneMapping, __dz.scene.environment === __dz.sky.ciel]);
   const actif = () => page.evaluate(() => !!__dz.vrai && __dz.vrai.lieu === __dz.lieu.id);
   const choisir = (v: string) => page.locator('#graphisme').evaluate((s: HTMLSelectElement, k) => { s.value = k; s.dispatchEvent(new Event('change')); }, v);
   const avant = await matieres(), clair = await lumiere();

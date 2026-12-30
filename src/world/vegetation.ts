@@ -166,16 +166,19 @@ export class Vegetation {
     }
   }
 
-  private origine?: { palmes?: THREE.BufferGeometry; fournies?: THREE.BufferGeometry; bois: THREE.Material };
+  private origine?: { bois: THREE.Material; plus: Map<Kind, { avant: THREE.BufferGeometry; apres: THREE.BufferGeometry; feuille: THREE.MeshStandardMaterial }> };
   /** Écorces véritables et palmes plus fournies ; sans argument, retour à l'original. */
-  ecorces(de?: (k: Kind) => THREE.Material | undefined) {
+  ecorces(r?: { ecorce: (k: Kind) => THREE.Material | undefined; feuillage: (k: Kind, m: THREE.MeshStandardMaterial) => THREE.Material; richesse: number }) {
+    const de = r?.ecorce;
     if (!de && !this.origine) return;
     for (const e of this.especes) {
-      const [feuilles, tronc] = e.pres, o = this.origine ??= { bois: tronc.material as THREE.Material };
-      if (e.kind === 'palmier') {
-        o.palmes ??= feuilles.geometry; o.fournies ??= mergeGeometries([o.palmes, o.palmes.clone().rotateY(0.55).translate(0, 0.12, 0)]);
-        feuilles.geometry = de?.(e.kind) ? o.fournies : o.palmes;
+      const [feuilles, tronc] = e.pres, o = this.origine ??= { bois: tronc.material as THREE.Material, plus: new Map() };
+      if (!o.plus.has(e.kind)) {
+        const g = feuilles.geometry, n = r!.richesse, tours: [number, number][] = !n ? [] : e.kind === 'palmier' ? [[0.55, 1]] : ([[1.1, 0.94], [2.3, 0.82]] as [number, number][]).slice(0, n);
+        o.plus.set(e.kind, { avant: g, feuille: feuilles.material as THREE.MeshStandardMaterial, apres: tours.length ? mergeGeometries([g, ...tours.map(([a, k]) => g.clone().rotateY(a).scale(k, e.kind === 'palmier' ? 1.015 : k * 1.02, k))]) : g });
       }
+      const p = o.plus.get(e.kind)!, f = r ? r.feuillage(e.kind, p.feuille) : p.feuille;
+      feuilles.geometry = r ? p.apres : p.avant; feuilles.material = f; e.loin[0].material = f;
       tronc.material = de?.(e.kind) ?? o.bois; if (e.loin[1]) e.loin[1].material = tronc.material;
     }
   }

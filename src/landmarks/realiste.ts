@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../core/math';
 import type { Level } from '../core/quality';
+import { EMBRASURE, RIDEAUX, ombrer, relever, sansCiel, soleil } from './ambiance';
+import { leafTex } from '../world/textures';
 import { brise, type Kind } from '../world/vegetation';
 import { TILE, type MatKey, type Materials } from './kit';
 import type { Landmark } from './types';
@@ -43,23 +45,30 @@ function bruit() {
 }
 /** Usure : teinte jamais tout à fait égale, pied des murs sali, coulures verticales. */
 const sol = { value: 0 }, dehors = { value: 1 };
+/** Sur téléphone, l'usure se contente d'une lecture de moins. */
+let leger = false;
 const MONDE = { sommet: (s: string) => 'varying vec3 vMonde;\n' + s.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 mondeR = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n mondeR = instanceMatrix * mondeR;\n#endif\n vMonde = (modelMatrix * mondeR).xyz;') };
-function user(m: THREE.Material, sale: number, facade?: { photo: THREE.Texture; moyenne: number[] }) {
+function user(m: THREE.Material, sale: number, facade?: { photo: THREE.Texture; moyenne: number[] }, vitre = false) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uSale = { value: sale }; s.uniforms.uSol = sol; s.uniforms.uDehors = dehors; s.uniforms.uBruit = { value: bruit() };
     if (facade) { s.uniforms.uEnduit = { value: facade.photo }; s.uniforms.uMoyenne = { value: new THREE.Vector3(...facade.moyenne) }; }
-    s.vertexShader = MONDE.sommet(s.vertexShader);
-    s.fragmentShader = `varying vec3 vMonde; uniform float uSale, uSol, uDehors; uniform sampler2D uBruit;${facade ? ' uniform sampler2D uEnduit; uniform vec3 uMoyenne; float vitreR = 0.;' : ''}\n` + s.fragmentShader.replace('#include <color_fragment>', `${facade ? 'float clairR = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); vitreR = smoothstep(.07, .035, clairR) * step(diffuseColor.r, diffuseColor.b);' : ''}
+    s.vertexShader = facade ? 'varying vec3 vMurR;\n' + MONDE.sommet(s.vertexShader).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vMurR = objectNormal;') : MONDE.sommet(s.vertexShader);
+    s.fragmentShader = `varying vec3 vMonde; uniform float uSale, uSol, uDehors; uniform sampler2D uBruit;${facade ? ' uniform sampler2D uEnduit; uniform vec3 uMoyenne; float vitreR = 0.; varying vec3 vMurR; uniform vec3 uSoleil;' : ''}\n` + s.fragmentShader.replace('#include <color_fragment>', `${facade ? 'if (revR > .5) diffuseColor.rgb = vec3(.8, .77, .7); float clairR = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); vitreR = smoothstep(.07, .035, clairR) * step(diffuseColor.r, diffuseColor.b);' : ''}
       #include <color_fragment>
       vec3 nR = normalize(cross(dFdx(vMonde), dFdy(vMonde))); float mur = smoothstep(.35, .8, 1. - abs(nR.y)), hR0 = vMonde.y - uSol, saleR = uSale * uDehors;
-      float tR = abs(nR.x) > abs(nR.z) ? vMonde.z : vMonde.x; vec2 pR = mix(vMonde.xz, vec2(tR, vMonde.y), step(.5, mur)); float gR = texture2D(uBruit, pR * .11).r * .6 + texture2D(uBruit, pR * .73).g * .4;
+      float tR = abs(nR.x) > abs(nR.z) ? vMonde.z : vMonde.x; vec2 pR = mix(vMonde.xz, vec2(tR, vMonde.y), step(.5, mur)); float gR = texture2D(uBruit, pR * .11).r${leger ? '' : ' * .6 + texture2D(uBruit, pR * .73).g * .4'};
       float pied = ${facade ? '0.' : 'smoothstep(1.5, .0, hR0 + gR * 1.4 - .3) * smoothstep(-2.5, -.8, hR0) * mur'}, coule = smoothstep(.55, .85, texture2D(uBruit, vec2((vMonde.x + vMonde.z) * .42, vMonde.y * .028)).b) * mur;
       float tache = smoothstep(.52, .72, gR) * (1. - mur);
-      ${facade ? 'diffuseColor.rgb *= mix(vec3(1.), texture2D(uEnduit, pR / 2.6).rgb / uMoyenne, .85 * (1. - vitreR)) * .9;' : ''}
+      ${facade ? 'diffuseColor.rgb *= mix(vec3(1.), texture2D(uEnduit, pR / 2.6).rgb / uMoyenne, .85 * (1. - vitreR)) * .9; float etageR = step(float(ranR), 1.) * mur * (1. - revR); diffuseColor.rgb *= 1. + etageR * (smoothstep(246., 248., posR.y) * .1 - smoothstep(7., 0., posR.y) * .3);' : ''}
+      ${vitre ? RIDEAUX : ''}
       diffuseColor.rgb *= mix(1., .8 + gR * .4, .35 + saleR * .4) * (1. - saleR * vec3(.4, .43, .47) * pied) * (1. - saleR * vec3(.17, .19, .22) * coule) * (1. - saleR * .2 * tache);`);
-    if (facade) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .12, vitreR);');
+    if (facade) {
+      s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `${EMBRASURE}\n vec4 texR = textureGrad(map, mapR, dFdx(vMapUv), dFdy(vMapUv)); diffuseColor *= texR;`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .06, vitreR);');
+    }
+    ombrer(s, 'nR', facade ? 'reflectedLight.directDiffuse *= 1. - ombR * .95; reflectedLight.directSpecular *= 1. - ombR; reflectedLight.indirectDiffuse *= 1. - max(revR * .35, step(.1, creuxR) * step(1., length(mapR - vMapUv) * 1e5) * .3);' : '');
   };
-  m.customProgramCacheKey = () => (facade ? 'usure-facade' : 'usure');
+  m.customProgramCacheKey = () => (facade ? 'usure-facade' : vitre ? 'usure-vitre' : 'usure');
 }
 /** Sol naturel : photo de terre à deux échelles, et roche projetée sur les pentes, sans étirement. */
 function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: THREE.Texture | null) {
@@ -75,6 +84,7 @@ function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: TH
       #include <normal_fragment_maps>
       vec2 bR = (parois(uRelief, 4.).xy * 2. - 1.) * 1.1 + (parois(uRelief, 46.).xy * 2. - 1.) * 1.2;
       normal = normalize(mix(normal, lisseR + (viewMatrix * vec4(bR.x * axeR.y, bR.y, bR.x * axeR.x, 0.)).xyz, rocR));`);
+    ombrer(s, 'nP');
   };
   m.customProgramCacheKey = () => (relief ? 'terrain' : 'terrain-leger');
 }
@@ -98,7 +108,7 @@ export class Realiste {
   private photos = new Map<string, Promise<THREE.Texture>>();
   private troncs: Partial<Record<Photo, THREE.MeshStandardMaterial>> = {};
   private reflet?: THREE.WebGLRenderTarget; private heure = -99; private trame!: THREE.Texture; private oeil = new THREE.Vector3(); private lieu = '';
-  constructor(private monde: THREE.Object3D, private mats: Materials, private level: Level) {}
+  constructor(private monde: THREE.Object3D, private mats: Materials, private level: Level) { leger = level !== 'haute'; }
 
   ecorce = (k: Kind) => this.troncs[k === 'palmier' ? 'palm_tree_bark' : 'pine_bark'];
 
@@ -112,21 +122,39 @@ export class Realiste {
   private photo(id: Photo, carte: 'diff' | 'nor' | 'arm', large = true) {
     const l = this.level, t = carte === 'diff' ? (l === 'haute' && large ? 2048 : l === 'basse' ? 512 : 1024) : carte === 'nor' ? (l === 'basse' || !large ? 512 : 1024) : l === 'haute' ? 1024 : 512;
     const u = `${import.meta.env.BASE_URL}matieres/${id}-${carte}-${t}.webp`;
-    if (!this.photos.has(u)) this.photos.set(u, new THREE.TextureLoader().loadAsync(u).then((x) => { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = l === 'basse' ? 2 : 4; if (carte === 'diff') x.colorSpace = THREE.SRGBColorSpace; return x; }, (e) => { this.photos.delete(u); throw e; }));
+    if (!this.photos.has(u)) this.photos.set(u, new THREE.TextureLoader().loadAsync(u).then((x) => { x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = l === 'haute' ? 4 : 2; if (carte === 'diff') x.colorSpace = THREE.SRGBColorSpace; return x; }, (e) => { this.photos.delete(u); throw e; }));
     return this.photos.get(u)!;
   }
 
   private async regler(m: THREE.MeshStandardMaterial, id: Photo, teinte: string, repete: number, relief: number, large = true) {
-    const [map, normalMap, arm] = await Promise.all([this.photo(id, 'diff', large), this.photo(id, 'nor', large), this.level === 'basse' ? null : this.photo(id, 'arm')]), pose = (t: THREE.Texture) => { const c = t.clone(); c.repeat.setScalar(repete); return c; }, moyenne = TEINTES[id], c = lineaire(teinte);
+    const [map, normalMap, arm] = await Promise.all([this.photo(id, 'diff', large), this.photo(id, 'nor', large), this.level !== 'haute' ? null : this.photo(id, 'arm')]), pose = (t: THREE.Texture) => { const c = t.clone(); c.repeat.setScalar(repete); return c; }, moyenne = TEINTES[id], c = lineaire(teinte);
     m.color.setRGB(c.r / moyenne[0], c.g / moyenne[1], c.b / moyenne[2]); m.map = pose(map); m.normalMap = pose(normalMap); m.normalScale.setScalar(relief); m.bumpMap = null;
     if (arm) { m.roughnessMap = pose(arm); m.roughness = 1; }
   }
+
+  /** Feuillage : feuilles plus fines, que le soleil traverse à contre-jour. */
+  private feuilles = new Map<THREE.Material, THREE.Material>();
+  feuillage = (k: Kind, de: THREE.MeshStandardMaterial) => {
+    if (!this.feuilles.has(de)) {
+      const m = de.clone(); if (k !== 'palmier') m.map = leafTex(k, true); m.roughness = 0.75; m.color.set(k === 'palmier' ? '#b9c09a' : '#ccd0bd');
+      m.onBeforeCompile = (s, r) => {
+        de.onBeforeCompile(s, r); s.vertexShader = MONDE.sommet(s.vertexShader);
+        s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'vec3(0., 1., 0.)', `
+          #if NUM_DIR_LIGHTS > 0
+            float contreR = pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.15, 1.2, .45) * directionalLights[0].color * (contreR * .6 + .02) * RECIPROCAL_PI;
+          #endif`);
+      };
+      m.customProgramCacheKey = () => 'feuillage'; this.feuilles.set(de, m);
+    }
+    return this.feuilles.get(de)!;
+  };
+  get richesse() { return this.level === 'haute' ? 2 : 0; }
 
   private poser(de: THREE.Material, m: THREE.Material) { this.echange.set(de, m); this.inverse.set(m, de); }
 
   /** Matière d'un monument, selon sa recette. */
   private async matiere(cle: MatKey, r: Recette) {
-    const de = this.mats[cle] as THREE.MeshStandardMaterial, m = de.clone(), detaillee = this.level !== 'basse'; m.envMapIntensity = 1;
+    const de = this.mats[cle] as THREE.MeshStandardMaterial, m = de.clone(), detaillee = this.level === 'haute'; m.envMapIntensity = 1;
     if (r.photo && r.trame && this.level !== 'haute') m.color.copy(lineaire(r.teinte));
     else if (r.photo && r.trame) { m.color.copy(lineaire(r.teinte)); const n = (await this.photo(r.photo, 'nor')).clone(); n.repeat.setScalar(1.6); m.normalMap = n; m.normalScale.setScalar(r.relief ?? 1); }
     else if (r.photo) await this.regler(m, r.photo, r.teinte, (TILE[cle] ?? 1) / METRES[r.photo], r.relief ?? 1);
@@ -134,7 +162,7 @@ export class Realiste {
     if (r.rugueux !== undefined) m.roughness = r.photo && detaillee ? r.rugueux : Math.min(1, r.rugueux); if (r.metal !== undefined) m.metalness = r.metal;
     if (r.miroir) { m.envMapIntensity = r.miroir; this.miroirs.add(m); }
     // Sur téléphone, seules les grandes surfaces reçoivent l'usure.
-    if (cle !== 'eau' && cle !== 'mer' && (this.level === 'haute' || (r.photo && !r.trame) || r.motif)) user(m, r.sale ?? 0.2);
+    if (cle !== 'eau' && cle !== 'mer' && (this.level === 'haute' || (r.photo && !r.trame) || r.motif || cle === 'carreau')) user(m, r.sale ?? 0.2, undefined, cle === 'carreau');
     this.poser(de, m);
   }
 
@@ -143,7 +171,7 @@ export class Realiste {
     const m = de.clone(), k = de.userData.monde as string; m.userData = {};
     if (k === 'facade') {
       Object.defineProperty(m, 'emissiveIntensity', { get: () => de.emissiveIntensity, set: () => {} });
-      user(m, 0.7, { photo: await this.photo('plastered_wall', 'diff'), moyenne: TEINTES.plastered_wall });
+      m.envMapIntensity = 1; this.miroirs.add(m); user(m, 0.7, { photo: await this.photo('plastered_wall', 'diff'), moyenne: TEINTES.plastered_wall });
     } else if (k === 'terrain') {
       const [map, normalMap, roche, relief] = await Promise.all([this.photo('rocky_trail', 'diff', false), this.photo('rocky_trail', 'nor', false), this.photo('rock_face_03', 'diff', false), this.level === 'haute' ? this.photo('rock_face_03', 'nor', false) : null]);
       m.map = map.clone(); m.normalMap = normalMap.clone(); for (const t of [m.map, m.normalMap]) t.repeat.setScalar(7 / METRES.rocky_trail); m.bumpMap = null; terrain(m, roche, relief);
@@ -178,13 +206,14 @@ export class Realiste {
     await Promise.all(taches);
     const details = new THREE.Group(), d = lieu.decor; details.name = 'realiste'; details.visible = false;
     if (d?.marches) this.arrondir(details, d.marches);
-    if (this.level !== 'basse') this.semer(details, lieu.group, this.level === 'haute' ? 14 : 6);
+    if (this.level !== 'basse') this.semer(details, lieu.group, this.level === 'haute' ? 14 : 4);
     lieu.group.add(details); lieu.group.updateMatrixWorld(true);
     this.ajouts.set(id, { details, reflets: d?.reflets && new THREE.Vector3(...d.reflets).applyMatrix4(lieu.group.matrixWorld) });
+    renderer.toneMapping = THREE.CustomToneMapping;
     // Les shaders se compilent avant l'échange : l'image ne se fige pas.
     const essai = new THREE.Group(), g = new THREE.BoxGeometry(); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(72).fill(1), 3));
     for (const m of [...this.echange.values(), ...Object.values(this.troncs)]) if (!avant.has(m)) { const o = new THREE.Mesh(g, m); o.receiveShadow = true; essai.add(o); }
-    await renderer.compileAsync(essai, cam, scene); g.dispose();
+    const pret = renderer.compileAsync(essai, cam, scene); renderer.toneMapping = THREE.AgXToneMapping; await pret; g.dispose();
   }
 
   /** Nez de marche arrondis, posés sur les arêtes vives. */
@@ -224,7 +253,7 @@ export class Realiste {
   /** Ne garde que l'herbe proche de la caméra. */
   suivre(oeil: THREE.Vector3) {
     const a = this.ajouts.get(this.lieu); if (!a) return;
-    const p = a.details.worldToLocal(oeil.clone()), loin = (this.level === 'haute' ? 22 : 13) + 3.5;
+    const p = a.details.worldToLocal(oeil.clone()), loin = (this.level === 'haute' ? 22 : 9) + 3.5;
     for (const h of a.details.children) if (h instanceof THREE.InstancedMesh) h.visible = h.boundingSphere!.center.distanceTo(p) < loin;
   }
 
@@ -238,19 +267,24 @@ export class Realiste {
   }
   retirer() { this.changer(this.monde, this.inverse); for (const a of this.ajouts.values()) a.details.visible = false; }
 
+  /** Relève les volumes autour du lieu, pour ombrer rues, porches et cours. */
+  relever(renderer: THREE.WebGLRenderer, scene: THREE.Scene, plantes: THREE.Object3D, x: number, z: number) { relever(renderer, scene, (o) => (o === this.monde || o.parent === this.monde) && o !== plantes && o.visible, x, z, sol.value); }
+
   /** Habille la salle où l'on entre, sans salissures ; rend ses matières d'origine à celle que l'on quitte. */
   interieur(salle: THREE.Object3D | null, quittee?: THREE.Object3D) {
-    dehors.value = salle ? 0 : 1;
+    dehors.value = salle ? 0 : 1; sansCiel(!salle);
     if (salle) this.changer(salle, this.echange); if (quittee) this.changer(quittee, this.inverse);
   }
 
   /** Capte les alentours, pour les vitres, le bronze, l'eau et la rame. */
-  refleter(pmrem: THREE.PMREMGenerator, scene: THREE.Scene, heure: number) {
-    if (Math.abs(heure - this.heure) < (this.level === 'haute' ? 1 : 2.5)) return;
+  refleter(pmrem: THREE.PMREMGenerator, scene: THREE.Scene, heure: number, dir: THREE.Vector3, ciel: THREE.Texture | null) {
+    soleil.copy(dir);
+    if (Math.abs(heure - this.heure) < (this.level === 'haute' ? 0.75 : 1.5)) return this.reflet?.texture ?? null;
     this.heure = heure;
-    for (const m of this.miroirs) m.envMap = null;
+    // La prise se fait à la seule lumière du ciel du moment, sans l'écho de la prise précédente.
+    for (const m of this.miroirs) m.envMap = null; scene.environment = ciel;
     const r = pmrem.fromScene(scene, 0, 0.3, 900, { size: this.level === 'haute' ? 256 : 128, position: this.oeil });
-    for (const m of this.miroirs) { m.envMap = r.texture; m.needsUpdate = true; } this.reflet?.dispose(); this.reflet = r;
+    for (const m of this.miroirs) { m.envMap = r.texture; m.needsUpdate = true; } this.reflet?.dispose(); this.reflet = r; return r.texture;
   }
 
   private tissus = new WeakMap<THREE.Material, THREE.Material>();
@@ -262,9 +296,9 @@ export class Realiste {
       if (m.userData.origine || !(m instanceof THREE.MeshStandardMaterial) || !m.map || !m.bumpMap || m.alphaTest) return;
       let t = this.tissus.get(m);
       if (!t) {
-        const p = physique(m, { sheen: 0.6, sheenRoughness: 0.55, roughness: Math.max(0.75, m.roughness) }); p.sheenColor.set('#fff4e2'); p.userData = { origine: m }; const trame = { value: this.trame };
-        p.onBeforeCompile = (s) => { s.uniforms.uTrame = trame; s.fragmentShader = 'uniform sampler2D uTrame;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n vec3 trR = texture2D(uTrame, vMapUv * 7.0).xyz * 2.0 - 1.0; normal = normalize(normal + vec3(trR.xy * .55, 0.0));'); };
-        p.customProgramCacheKey = () => 'tissu'; this.tissus.set(m, t = p);
+        const velours = this.level === 'haute', p = velours ? physique(m, { sheen: 0.6, sheenRoughness: 0.55, roughness: Math.max(0.75, m.roughness), sheenColor: '#fff4e2' }) : m.clone(); if (!velours) p.bumpMap = null; p.userData = { origine: m }; const trame = { value: this.trame };
+        p.onBeforeCompile = (s) => { s.uniforms.uTrame = trame; s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde; uniform sampler2D uTrame;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n vec3 trR = texture2D(uTrame, vMapUv * 7.0).xyz * 2.0 - 1.0; normal = normalize(normal + vec3(trR.xy * .55, 0.0));'); ombrer(s, 'vec3(0.)'); };
+        p.customProgramCacheKey = () => (velours ? 'tissu' : 'tissu-leger'); this.tissus.set(m, t = p);
       }
       mesh.material = t;
     });

@@ -174,22 +174,22 @@ export const asphaltTex = () => pair(512, 67, (c, b, s, r) => {
 });
 
 /** Grappe de feuilles sur fond transparent. */
-export function leafTex(kind: 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier' | 'oranger' | 'buisson') {
+export function leafTex(kind: 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier' | 'oranger' | 'buisson', fin = false) {
   if (kind === 'palmier') return frondTex();
   const s = 256, cv = document.createElement('canvas');
-  cv.width = cv.height = s;
-  const c = cv.getContext('2d')!, r = rng(kind.length * 97);
+  cv.width = cv.height = fin ? s * 2 : s;
+  const c = cv.getContext('2d')!, r = rng(kind.length * 97), petit = fin ? 0.62 : 1; if (fin) c.scale(2, 2);
   if (kind === 'buisson') kind = 'feuillu';
-  const broad = kind === 'olive' || kind === 'feuillu' || kind === 'oranger', n = broad ? 210 : 420;
+  const broad = kind === 'olive' || kind === 'feuillu' || kind === 'oranger', n = Math.round((broad ? 210 : 420) * (fin ? 1.7 : 1));
   for (let i = 0; i < n; i++) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * s * 0.43;
     const x = s / 2 + Math.cos(a) * d, y = s / 2 + Math.sin(a) * d;
-    c.save(); c.translate(x, y);
+    c.save(); c.translate(x, y); c.scale(petit, petit);
     c.rotate(kind === 'cypres' ? -Math.PI / 2 + (r() - 0.5) * 1.1 : a + (r() - 0.5) * 2);
     const l = 34 + (i / n) * 24 + r() * 10;
-    c.fillStyle = kind === 'feuillu' ? hsl(88 + r() * 16, 38, l - 11) : kind === 'oranger' ? (i > 190 ? hsl(28, 88, 52) : hsl(105 + r() * 14, 38, l - 14)) : kind === 'olive' ? hsl(72 + r() * 22, 20 + r() * 12, l) : kind === 'pin' ? hsl(82 + r() * 18, 32, l - 5) : hsl(100 + r() * 24, 28, l - 11);
+    c.fillStyle = kind === 'feuillu' ? hsl(88 + r() * 16, 38, l - 11) : kind === 'oranger' ? (i > n * 0.9 ? hsl(28, 88, 52) : hsl(105 + r() * 14, 38, l - 14)) : kind === 'olive' ? hsl(72 + r() * 22, 20 + r() * 12, l) : kind === 'pin' ? hsl(82 + r() * 18, 32, l - 5) : hsl(100 + r() * 24, 28, l - 11);
     c.beginPath();
-    if (kind === 'oranger' && i > 190) c.arc(0, 0, 11, 0, 7); else if (kind === 'feuillu' || kind === 'oranger') c.ellipse(0, 0, 13 + r() * 6, 8, 0, 0, 7); else if (kind === 'olive') c.ellipse(0, 0, 15 + r() * 6, 4.4, 0, 0, 7); else c.ellipse(0, 0, 15 + r() * 8, 2.5, 0, 0, 7);
+    if (kind === 'oranger' && i > n * 0.9) c.arc(0, 0, 11, 0, 7); else if (kind === 'feuillu' || kind === 'oranger') c.ellipse(0, 0, 13 + r() * 6, 8, 0, 0, 7); else if (kind === 'olive') c.ellipse(0, 0, 15 + r() * 6, 4.4, 0, 0, 7); else c.ellipse(0, 0, 15 + r() * 8, 2.5, 0, 0, 7);
     c.fill(); c.restore();
   }
   const t = new THREE.CanvasTexture(cv);
