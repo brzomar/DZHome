@@ -7,6 +7,7 @@ import { moulures, type Rues } from '../world/moulures';
 import type { Town } from '../world/town';
 import { leafTex } from '../world/textures';
 import { brise, buissonVrai, face, type Kind, sauvages } from '../world/vegetation';
+import { FEUILLE } from './plantes';
 import { TILE, type MatKey, type Materials } from './kit';
 import type { Landmark } from './types';
 import { massifs } from './oran/massifs';
@@ -145,7 +146,7 @@ function physique(m: THREE.MeshStandardMaterial, o: THREE.MeshPhysicalMaterialPa
   const p = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(p, m); p.defines = { STANDARD: '', PHYSICAL: '' }; p.setValues(o); return p;
 }
 
-export interface Decor { /** Plantes redessinées en plus fin, à la place de celles d'une matière ou d'un nom ; `n` : tronçons par feuille. */ fines?: { cle?: MatKey; nom?: string; geo: (n: number) => THREE.BufferGeometry }[]; /** Arêtes de marches à arrondir, en marbre : repère, puis largeur, hauteur et avancée. */ marches?: { m: THREE.Matrix4; l: number; y: number; z: number }[]; /** Point d'où l'on capte les reflets, en local ; par défaut, devant la borne du lieu. */ reflets?: [number, number, number]; /** Ambiance du soir : sol mouillé, fenêtres et lampadaires allumés. */ soir?: DecorSoir }
+export interface Decor { /** Plantes redessinées en plus fin, à la place de celles d'une matière ou d'un nom ; `n` : tronçons par feuille. */ fines?: { cle?: MatKey; nom?: string; geo: (n: number) => THREE.BufferGeometry; /** Terre et pierres au pied des plantes. */ sol?: () => THREE.BufferGeometry }[]; /** Arêtes de marches à arrondir, en marbre : repère, puis largeur, hauteur et avancée. */ marches?: { m: THREE.Matrix4; l: number; y: number; z: number }[]; /** Point d'où l'on capte les reflets, en local ; par défaut, devant la borne du lieu. */ reflets?: [number, number, number]; /** Ambiance du soir : sol mouillé, fenêtres et lampadaires allumés. */ soir?: DecorSoir }
 interface Ajout { details: THREE.Group; caches: THREE.Object3D[]; reflets?: THREE.Vector3 }
 
 /** Mode réaliste d'une ville : seconde série de matières, échangée d'un coup avec l'originale, qui n'est jamais modifiée. */
@@ -336,8 +337,18 @@ export class Realiste {
   private affiner(details: THREE.Group, groupe: THREE.Group, fines: NonNullable<Decor['fines']>, caches: THREE.Object3D[]) {
     for (const f of fines) {
       groupe.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (f.nom ? m.name === f.nom : m.material === this.mats[f.cle!])) caches.push(m); });
-      const m = new THREE.MeshStandardMaterial({ color: f.nom ? '#58752f' : '#6d8674', side: THREE.DoubleSide, roughness: 0.55 }); if (this.level === 'haute') user(m, 0);
-      const o = new THREE.Mesh(f.geo({ haute: 8, moyenne: 5, basse: 4 }[this.level]), m); o.receiveShadow = true; details.add(o);
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 }), souple = !!f.nom;
+      m.onBeforeCompile = (s) => {
+        s.uniforms.uBruit = { value: bruit() }; s.vertexShader = FEUILLE.sommet(MONDE.sommet(s.vertexShader));
+        s.fragmentShader = 'varying vec3 vMonde, vFeuille; varying vec2 vLong; uniform sampler2D uBruit;\n' + s.fragmentShader.replace('#include <map_fragment>', FEUILLE.teinte(souple));
+        ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .35; reflectedLight.indirectSpecular *= .45;
+          #if NUM_DIR_LIGHTS > 0
+            reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.1, 1.05, .5) * directionalLights[0].color * pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.) * ${souple ? '.5' : '.16'} * RECIPROCAL_PI;
+          #endif`);
+      };
+      m.customProgramCacheKey = () => (souple ? 'feuille-souple' : 'feuille-charnue');
+      const o = new THREE.Mesh(f.geo({ haute: 11, moyenne: 7, basse: 4 }[this.level]), m); o.receiveShadow = true; details.add(o); // sans ombre portée : des lames si fines se strieraient elles-mêmes
+      if (f.sol) { const t = this.terre(this.monde), p = new THREE.Mesh(f.sol(), this.echange.get(t) ?? t); p.receiveShadow = true; details.add(p); }
     }
   }
 

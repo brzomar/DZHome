@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { agaveFin } from '../plantes';
+import { agaveFin, parterre } from '../plantes';
 import { rng } from '../../core/math';
 import { archBand, at, banc, Builder, horseshoe, plate, porteArc, rect, rocher, shift, type MatKey, type P2 } from '../kit';
 import { Site } from '../site';
@@ -120,23 +120,29 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
 
   // --- Sentier de pierres bleutées, agaves et broussailles -----------------------------
   const NS = 24, trace = new THREE.CatmullRomCurve3([[12, 28], [23, 44], [17, 58]].map(([x, z]) => v3(x, 0, z))), pts = trace.getSpacedPoints(NS), pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  const bord = (i: number, l: number) => { const d = trace.getTangentAt(i / NS), p = pts[i]; return [p.x - d.z * l, p.z + d.x * l]; };
+  const bord = (i: number, l: number): [number, number] => { const d = trace.getTangentAt(i / NS), p = pts[i]; return [p.x - d.z * l, p.z + d.x * l]; };
   for (let i = 0; i <= NS; i++) for (let j = 0; j <= 4; j++) { const [x, z] = bord(i, (j / 4 - 0.5) * 3.6); pos.push(x, s.sol(x, z) + 0.13, z); uv.push(x / 7, z / 7); if (i < NS && j < 4) { const a = i * 5 + j; idx.push(a, a + 1, a + 5, a + 1, a + 6, a + 5); } }
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); if (g.getAttribute('normal').getY(12) < 0) { g.setIndex(idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])); g.computeVertexNormals(); } const m = new THREE.Mesh(g, mats.opus); m.receiveShadow = true; s.extra.add(m); }
   // Au bout, une petite place de pierre et son banc, face au sanctuaire et à la baie.
   s.pave('opus', [13, 56, 21, 64], 0.14); banc(b, undefined, 17, 62.6, Math.PI, s.sol(17, 62.6) + 0.1);
-  const agaves: { m: THREE.Matrix4; t: number }[] = [];
-  const agave = (x: number, z: number, t: number) => {
+  /** Une plante tombée sur le sentier passe sur son bord, du côté où elle penchait. */
+  const aCote = (x: number, z: number): [number, number] => {
+    let i = 0; pts.forEach((p, k) => { if (Math.hypot(p.x - x, p.z - z) < Math.hypot(pts[i].x - x, pts[i].z - z)) i = k; }); const d = trace.getTangentAt(i / NS), l = (z - pts[i].z) * d.x - (x - pts[i].x) * d.z;
+    return Math.hypot(pts[i].x - x, pts[i].z - z) < 2.8 && Math.abs(l) < 2.6 ? bord(i, l < 0 ? -3 : 3) : [x, z];
+  };
+  const agaves: { x: number; z: number; a: number; t: number; dur: boolean }[] = [];
+  const agave = (x: number, z: number, t: number, dur = false) => {
     const p: number[] = []; for (let i = 0; i < 20; i++) {
       const a = i * 2.4, e = 0.35 + (i / 20) * 0.95, l = t * (1.25 - (i / 20) * 0.35), w = t * 0.13, c = Math.cos(a), d = Math.sin(a), q = (u: number, k: number, creux: number) => { const h = u * l * Math.sin(e) - u * u * l * 0.16, o = u * l * Math.cos(e); p.push(c * o - d * k, h + creux, d * o + c * k); };
       for (const [u0, w0, u1, w1] of [[0.05, 0.7, 0.45, 1], [0.45, 1, 0.8, 0.55], [0.8, 0.55, 1, 0]]) for (const k of [-1, 1]) { q(u0, 0, -0.04 * t); q(u1, 0, -0.04 * t * (w1 ? 1 : 0)); q(u1, k * w * w1, 0); q(u0, 0, -0.04 * t); q(u1, k * w * w1, 0); q(u0, k * w * w0, 0); }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); const m = at(x, s.sol(x, z) + 0.05, z, r() * 6); agaves.push({ m, t }); det.add('agave', g, m, false);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); const a = r() * 6, m = at(x, s.sol(x, z) + 0.05, z, a); agaves.push({ x, z, a, t, dur }); det.add('agave', g, m, false);
   };
   const buisson = (x: number, z: number, t: number) => { for (let i = 0; i < 4; i++) { const a = i * 1.7 + r(); det.add('broussaille', rocher(t * (0.5 + r() * 0.4), t * (0.45 + r() * 0.4), t * (0.5 + r() * 0.4), Math.floor(r() * 900), 1), at(x + Math.cos(a) * t * 0.5, s.sol(x, z) + t * 0.2, z + Math.sin(a) * t * 0.5), false); } };
   for (let i = 3; i < 20; i += 2) for (const k of [-1, 1]) { const [x, z] = bord(i, k * (2.9 + r() * 1.6)); if (z < 31 && x < 28) continue; if (r() < 0.55) agave(x, z, 0.9 + r() * 0.7); else buisson(x, z, 0.8 + r() * 0.7); if (r() < 0.4) b.add('roche', rocher(0.5, 0.35, 0.45, i + 600, 1), at(x + k, s.sol(x + k, z + 1) + 0.05, z + 1, i), false); }
-  for (const x of [-31, -26, -21.5, -17, -12.5, -8, 15, 19.5, 24]) { agave(x + r() * 2, 32 + r() * 2.5, 1 + r() * 0.8); buisson(x + 2 + r(), 32.5 + r() * 2, 1 + r() * 0.5); }
-  for (const [x, z, t] of [[-15, 11.5, 1.5], [-17.6, 12, 1.2], [15, 11.6, 1.6], [17.5, 11.4, 1.1], [30, 13.5, 1.3], [-20, -4, 1.1]]) agave(x, z, t);
+  for (const x of [-31, -26, -21.5, -17, -12.5, -8, 15, 19.5, 24]) { agave(...aCote(x + r() * 2, 32 + r() * 2.5), 1 + r() * 0.8); buisson(...aCote(x + 2 + r(), 32.5 + r() * 2), 1 + r() * 0.5); }
+  for (const [x, z, t] of [[-15, 11.5, 1.5], [-17.6, 12, 1.2], [15, 11.6, 1.6], [17.5, 11.4, 1.1], [30, 13.5, 1.3], [-20, -4, 1.1]]) agave(x, z, t, true);
+  const plantes = agaves.map((p) => ({ ...p, y: s.sol(p.x, p.z) }));
   const objets = det.build().group; objets.traverse((o) => { o.castShadow = false; }); s.extra.add(objets);
   const vol = mouettes(24, 8, [-30, -55, 40, 5], 71); s.extra.add(vol.objet);
   return { anime: vol.anime, ...s.finish({
@@ -144,5 +150,5 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
     arbres: [[-29, 21, 'pin', 1], [-24, 25, 'pin', 0.85], [-30, 13, 'pin', 1.05], [-24.5, 15, 'pin', 0.9], [-29, 3, 'pin', 0.95], [-24, -3, 'pin', 0.8], [36, 22, 'pin', 1.05], [25.5, 27, 'palmier', 1.1], [38.5, 9.5, 'palmier', 0.9]],
     focus: [0, 19, -28.6],
     plan: [[[-17, -20], [17, -20], [17, 9], [-17, 9]], [[18.5, -17.5], [37.5, -17.5], [37.5, 3.5], [18.5, 3.5]]],
-  }), decor: { fines: [{ cle: 'agave', geo: (n) => mergeGeometries(agaves.map(({ m, t }) => agaveFin(t, n).applyMatrix4(m))) }], soir: { sobre: true, sol: 0.09, feuilles: [[-32, 10, 38, 29]] } }, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
+  }), decor: { fines: [{ cle: 'agave', geo: (n) => mergeGeometries(plantes.map(({ x, y, z, a, t, dur }, i) => agaveFin(t, n, i + 1, !dur).applyMatrix4(at(x, y + (dur ? 0.1 : -0.02), z, a)))), sol: () => mergeGeometries(plantes.filter((p) => p.dur).map(({ x, y, z, t }, i) => parterre(0.5 * t, x, y + 0.02, z, i))) }], soir: { sobre: true, sol: 0.09, feuilles: [[-32, 10, 38, 29]] } }, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };

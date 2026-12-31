@@ -1,23 +1,91 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rng } from '../core/math';
 
-/** Longue feuille charnue ou souple : `n` tronçons, creusée en gouttière, bords arrondis jusqu'à la pointe. */
-export function lame(n: number, point: (u: number) => [x: number, y: number], large: (u: number) => number, creux: number) {
-  const pos: number[] = [], idx: number[] = [];
-  for (let i = 0; i <= n; i++) { const u = i / n, [o, h] = point(u), w = large(u); pos.push(o, h + creux * w, -w, o, h, -w * 0.45, o, h - creux * w * 0.5, 0, o, h, w * 0.45, o, h + creux * w, w); }
-  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const a = i * 5 + k; idx.push(a, a + 1, a + 5, a + 1, a + 6, a + 5); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+/** Une feuille : départ (rayon, hauteur), inclinaison de départ, flexion, longueur, demi-largeur, creux de la gouttière, épaisseur à la base, graine et âge (au-delà de 1, feuille sèche). */
+interface Feuille { a: number; r: number; h: number; e: number; plie: number; ou: number; l: number; w: number; creux: number; ep: number; graine: number; age: number; dents: number; vrille: number; sol: number }
+/** Profil d'une feuille d'agave : resserrée à la base, large au tiers, longue pointe. */
+const lance = (u: number) => (u < 0.38 ? 0.68 + 0.32 * Math.sin((u / 0.38) * Math.PI / 2) : Math.max(0.004, 1 - ((u - 0.38) / 0.62) ** 1.55));
+const ruban = (u: number) => (u < 0.5 ? 0.6 + 0.4 * Math.sin(u * Math.PI) : Math.max(0.004, Math.cos((u - 0.5) * Math.PI) ** 0.7));
+
+/** Feuilles épaisses à deux faces ; `aFeuille` : graine, âge, dessous ; `uv` : le long, en travers (-1 à 1) ; `color` : pénombre du cœur. */
+function feuilles(l: Feuille[], n: number, largeur: (u: number) => number) {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], id: number[] = [], col: number[] = [], ix: number[] = [], K = n > 9 ? [-1, -0.55, 0, 0.55, 1] : [-1, 0, 1], M = K.length;
+  for (const f of l) {
+    const ca = Math.cos(f.a), sa = Math.sin(f.a), s0 = pos.length / 3; let o = f.r, h = f.h, avant = 0;
+    const met = (x: number, y: number, z: number, u: number, v: number, dessous: number, nx: number, ny: number, nz: number) => {
+      pos.push(ca * x - sa * z, y, sa * x + ca * z); nor.push(ca * nx - sa * nz, ny, sa * nx + ca * nz); uv.push(u, v); id.push(f.graine, f.age, dessous);
+      const q = Math.min(1, 0.3 + 0.95 * Math.min(1, u * 1.9) * (0.75 + 0.25 * Math.min(1, y / 0.5))); col.push(q, q, q);
+    };
+    const bords: [number, number, number, number, number, number][] = [];
+    for (let i = 0; i <= n; i++) {
+      // Pas serrés vers la pointe et la pliure ; l'axe tourne avec la flexion.
+      const u = i === n ? 1 : (i / n) ** 0.92, p = f.e - f.plie * THREE.MathUtils.smoothstep(u, f.ou - 0.28, f.ou + 0.34) - f.plie * 0.12 * u;
+      o += Math.cos(p) * f.l * (u - avant); h = Math.max(f.sol, h + Math.sin(p) * f.l * (u - avant)); avant = u;
+      const w = f.w * largeur(u), c = f.creux * (0.75 + 0.5 * u), ep = f.ep * (1 - u) ** 0.8 + 0.002, tx = -Math.sin(p), ty = Math.cos(p), tv = f.vrille * u, ct = Math.cos(tv), st = Math.sin(tv);
+      for (const dessous of [0, 1]) for (const k of K) {
+        const onde = Math.abs(k) === 1 ? 0.035 * f.w * Math.sin(u * 19 + f.graine * 40 + k) : 0, z = k * w, y = c * w * k * k + onde - dessous * ep * (1 - k * k * 0.9);
+        const y2 = y * ct + z * st, z2 = z * ct - y * st, pente = 2 * c * k + dessous * 0.5 * k, d = Math.hypot(1, pente), sg = dessous ? -1 : 1;
+        met(o + tx * y2, h + ty * y2, z2, u, k, dessous, (sg * tx) / d, (sg * ty) / d, (-sg * pente) / d);
+        if (!dessous && Math.abs(k) === 1) bords.push([o + tx * y2, h + ty * y2, z2, u, k, w]);
+      }
+    }
+    for (let i = 0; i < n; i++) for (const b of [0, M]) for (let k = 0; k < M - 1; k++) { const a = s0 + i * M * 2 + b + k, c = a + M * 2; if (b) ix.push(a, c, a + 1, a + 1, c, c + 1); else ix.push(a, a + 1, c, a + 1, c + 1, c); }
+    // Dents crochues le long des deux bords, plus serrées vers le bas.
+    for (const c of [0, 1]) for (let j = 1; j < f.dents; j++) {
+      const x = (j / f.dents) * 0.86 * n, i = Math.floor(x), t = x - i, A = bords[i * 2 + c], B = bords[(i + 1) * 2 + c], g = (q: number) => A[q] + (B[q] - A[q]) * t, dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], L = Math.hypot(dx, dy, dz) || 1, e = f.w * 0.085, m = pos.length / 3;
+      for (const [q, v] of [[-1, 0], [1, 0], [-0.4, 1.6]]) met(g(0) + (dx / L) * e * q, g(1) + (dy / L) * e * q + v * e * 0.35, g(2) + (dz / L) * e * q + A[4] * e * v, g(3), A[4] * 1.02, 0, 0, 1, 0);
+      ix.push(m, m + 1, m + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry(); for (const [k, v, q] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['aFeuille', id, 3], ['color', col, 3]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, q)); g.setIndex(ix); return g;
 }
-const profil = (u: number) => (u < 0.4 ? 0.62 + 0.38 * Math.sin((u / 0.4) * Math.PI / 2) : Math.cos(((u - 0.4) / 0.6) * Math.PI / 2) ** 0.8);
 
-/** Agave de taille `t` : une vingtaine de feuilles épaisses en rosette. */
-export const agaveFin = (t: number, n: number) => mergeGeometries(Array.from({ length: 24 }, (_, i) => {
-  const e = 0.3 + (i / 24) * 1.05, l = t * (1.25 - (i / 24) * 0.4);
-  return lame(n, (u) => [0.04 * t + u * l * Math.cos(e), u * l * Math.sin(e) - u * u * l * (0.12 + 0.08 * Math.sin(i * 7))], (u) => t * 0.125 * profil(u), 0.55).rotateY(-i * 2.4);
-}));
+/** Agave d'Amérique de taille `t` : cœur serré et dressé, feuilles qui s'ouvrent puis se cassent, vieilles feuilles sèches au pied et, une fois sur deux, quelques rejets. */
+export function agaveFin(t: number, n: number, graine: number, rejets = true, jeune = false): THREE.BufferGeometry {
+  const r = rng(graine * 97 + 13), N = Math.round((n > 9 ? 36 : n > 5 ? 28 : 20) * (jeune ? 0.55 : 1)), l: Feuille[] = [];
+  for (let i = 0; i < N; i++) {
+    const f = i / (N - 1), seche = !jeune && i > N - 4, casse = f > 0.4 && r() < 0.34, e = seche ? 0.12 : 1.5 - 1.28 * f ** 0.9 + (r() - 0.5) * 0.16;
+    l.push({ a: i * 2.39996 + (r() - 0.5) * 0.3, r: 0.02 * t + 0.045 * t * f, h: t * 0.12 * (1 - f) + 0.02, e, plie: seche ? 0.5 : casse ? 1 + r() * 0.9 : f < 0.3 ? 0.06 : -0.12 + r() * 0.5, ou: 0.42 + r() * 0.3, l: t * (0.98 + 0.3 * Math.sin(Math.PI * Math.min(1, f * 1.15)) + (r() - 0.5) * 0.18) * (seche ? 0.8 : 1), w: t * (0.095 + 0.03 * Math.sin(Math.PI * f)) * (seche ? 0.6 : 1), creux: seche ? 0.9 : 0.62 - 0.25 * f, ep: t * 0.045, graine: r(), age: seche ? 1.4 : f, dents: n > 9 ? 16 : n > 5 ? 9 : 0, vrille: (r() - 0.5) * (f > 0.4 ? 0.7 : 0.2), sol: 0.02 });
+  }
+  const g = feuilles(l, n, lance); if (!rejets || r() < 0.45) return g;
+  return mergeGeometries([g, ...Array.from({ length: 1 + Math.floor(r() * 3) }, (_, i) => { const a = r() * 6.28, d = t * (0.7 + r() * 0.45); return agaveFin(t * (0.28 + r() * 0.24), Math.max(4, n - 3), graine * 5 + i, false, true).translate(Math.cos(a) * d, 0, Math.sin(a) * d); })]);
+}
 
-/** Touffe de longues feuilles souples, qui retombent. */
+/** Petit parterre de terre bordé de pierres, au pied d'un agave planté sur un sol dur ; `uv` et couleurs prévues pour la matière du terrain. */
+export function parterre(R: number, x: number, y: number, z: number, graine: number) {
+  const r = rng(graine * 31 + 5), pos: number[] = [], uv: number[] = [], col: number[] = [], pt = (X: number, Y: number, Z: number, l: number) => { pos.push(x + X, y + Y, z + Z); uv.push((x + X) / 7, (z + Z) / 7); col.push(l * 0.8, l * 0.68, l * 0.54); };
+  const N = 28, bord = Array.from({ length: N }, () => 0.94 + r() * 0.12), butte = (i: number, k: number) => { const a = (i / N) * Math.PI * 2, q = R * k * bord[i % N]; return [Math.cos(a) * q, 0.13 * (1 - k * k) + (k < 1 ? 0.025 * Math.sin(i * 2.7 + k * 9) : -0.03), Math.sin(a) * q, 0.22 + 0.6 * k * k] as const; };
+  for (let i = 0; i < N; i++) for (const [k0, k1] of [[0, 0.4], [0.4, 0.75], [0.75, 1]]) { const A = butte(i, k0), B = butte(i + 1, k0), C = butte(i, k1), D = butte(i + 1, k1); if (k0) for (const p of [A, B, C]) pt(...p); for (const p of k0 ? [B, D, C] : [A, D, C]) pt(...p); }
+  const M = Math.round(R * 17); for (let i = 0; i < M; i++) {
+    const a = ((i + r() * 0.35) / M) * Math.PI * 2, t = 0.13 + r() * 0.1, g = new THREE.IcosahedronGeometry(1, 1).rotateY(r() * 6), p = g.getAttribute('position'), l = 0.85 + r() * 0.5, f = 0.6 + r() * 0.3;
+    for (let v = 0; v < p.count; v++) { const X = p.getX(v), Y = p.getY(v), Z = p.getZ(v), e = t * (0.82 + 0.3 * Math.abs(Math.sin(X * 5.1 + i) * Math.cos(Z * 4.3 + Y * 3 + i))); pt(Math.cos(a) * R + X * e * 1.2, t * 0.25 + Y * e * f, Math.sin(a) * R + Z * e, l); }
+  }
+  const g = new THREE.BufferGeometry(); for (const [k, v, q] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, q)); g.computeVertexNormals(); return g;
+}
+
+/** Touffe de longues feuilles souples qui montent, s'arquent et retombent ; `l` : longueur, `q` : ouverture. */
 export function touffeFine(l: number, q: number, a: number, n: number) {
-  const g = lame(n, (u) => { const p = q + u * u * 0.95; return [Math.sin(p) * u * l, Math.cos(p * 0.8) * u * l]; }, (u) => 0.075 * profil(u), 0.4);
-  return g.rotateY(a - Math.PI / 2);
+  const r = rng(Math.floor(a * 1000) + 7), g = Math.max(1, n > 9 ? 4 : n > 5 ? 3 : 1);
+  return feuilles(Array.from({ length: g }, (_, k) => { const x = l * (0.62 + r() * 0.42); return { a: a - Math.PI / 2 + k * 2.1 + r(), r: 0.04 + r() * 0.12, h: 0, e: 1.5 - q * 0.62 - r() * 0.25, plie: 1.1 + r() * 1.3, ou: 0.5 + r() * 0.2, l: x, w: 0.03 + r() * 0.014, creux: 0.55, ep: 0.006, graine: r(), age: r() * 0.95, dents: 0, vrille: (r() - 0.5) * 1.6, sol: 0.03 }; }), n, ruban);
 }
+
+/** Couleur d'une feuille charnue (ou souple) : pruine, stries, empreintes des voisines, bord corné, épine, cicatrices et feuilles sèches. */
+export const FEUILLE = {
+  sommet: (s: string) => 'attribute vec3 aFeuille; varying vec3 vFeuille; varying vec2 vLong;\n' + s.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFeuille = aFeuille; vLong = uv;'),
+  teinte: (souple: boolean) => `
+    float gF = vFeuille.x, vieux = smoothstep(1., 1.2, vFeuille.y), uF = vLong.x, vF = vLong.y, prF = 1. - smoothstep(9., 26., length(vViewPosition));
+    vec4 n1 = texture2D(uBruit, vec2(vF * .16 + gF * 7.1, uF * .55 + gF)), n2 = texture2D(uBruit, vec2(vF * .9 + gF * 3.3, uF * .11 + gF * 5.));
+    ${souple ? `vec3 cF = mix(vec3(.075, .17, .035), vec3(.15, .25, .06), gF) * (.8 + n1.g * .4); cF *= mix(1., .82 + .36 * n2.a, prF); cF = mix(cF, vec3(.24, .33, .12), smoothstep(.16, .03, abs(vF)) * .45 * prF); cF = mix(cF, vec3(.33, .26, .1), smoothstep(.86, 1., uF) * .8);`
+      : `vec3 cF = mix(vec3(.185, .3, .265), vec3(.27, .37, .25), clamp(gF * .7 + vFeuille.y * .35, 0., 1.));
+    cF *= .74 + .5 * smoothstep(.25, .75, texture2D(uBruit, vec2(vF * .05 + gF * 3., uF * .42 + gF * 9.)).r); // bandes de croissance
+    cF *= mix(1., .86 + .28 * n2.a, prF);
+    float eF = 0.; for (int k = 0; k < 2; k++) { float c = k == 0 ? .3 : -.42, haut = k == 0 ? .86 : .62; eF = max(eF, smoothstep(.05, .0, abs(abs(vF - c * (1. - uF)) - .62 * (1. - pow(clamp(uF / haut, 0., 1.), 2.2)) - .05 * abs(fract(uF * 13.) - .5))) * step(uF, haut)); }
+    cF = mix(cF, cF * 1.45 + .03, eF * .5 * (1. - vFeuille.z) * mix(.5, 1., prF)); // empreinte des feuilles voisines
+    cF = mix(cF, vec3(.43, .45, .24), smoothstep(.2, 0., uF) * .7);
+    cF = mix(cF, vec3(.2, .12, .055), smoothstep(.93, 1., abs(vF)) * .75);
+    cF = mix(cF, vec3(.23, .15, .07), smoothstep(.8, .84, n1.a) * .4 * prF);
+    cF = mix(cF, vec3(.028, .016, .012), smoothstep(.93, .955, uF)); cF *= 1. - .12 * vFeuille.z;`}
+    cF = mix(cF, mix(vec3(.15, .115, .075), vec3(.31, .25, .165), n1.g) * (.7 + .5 * n2.a), vieux);
+    diffuseColor.rgb *= cF;`,
+};
