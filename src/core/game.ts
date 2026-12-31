@@ -21,6 +21,7 @@ import { Sky } from '../world/sky';
 import { buildSigns } from '../world/signs';
 import { buildRoads, buildSea, buildTerrain } from '../world/terrain';
 import { Town } from '../world/town';
+import { garrigue } from '../world/garrigue';
 import { Vegetation, wind } from '../world/vegetation';
 import { RepereEntree } from '../ui/entree';
 import { UI } from '../ui/ui';
@@ -253,7 +254,8 @@ export class Game {
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
     if (!this.save.classique && this.city.id === 'oran' && !this.roches) { this.roches = falaises(this.hm, this.rendu!.terre(this.dehors), this.level === 'haute' ? 1.15 : 2.1); this.dehors.add(this.roches); }
-    if (this.roches) this.roches.visible = !this.save.classique;
+    if (this.roches && !this.maquis && this.rendu?.flore) { const [pas, portee] = ({ haute: [1.9, 420], moyenne: [2.1, 330], basse: [4.4, 65] } as const)[this.level]; this.maquis = garrigue(this.hm, this.rendu.flore('buisson'), this.rendu.terre(this.dehors), pas, portee, (x, z) => this.placeGarrigue(x, z)); this.dehors.add(this.maquis.group); }
+    if (this.roches) this.roches.visible = !this.save.classique; if (this.maquis) this.maquis.group.visible = !this.save.classique;
     const r = this.save.classique ? null : this.rendu!;
     const etaitSoir = this.soir; this.soir?.retirer(); this.soir = null; this.sky.soir = 0; this.sky.photo = null;
     const change = this.vrai !== r, avait = !!etaitSoir;
@@ -277,7 +279,16 @@ export class Game {
     if (this.contact) this.contact.enabled = !!r && !this.soir && !this.sansContact;
     if (r) { this.fige++; try { await r.chauffer(this.renderer, this.scene, this.cam, this.sky.ciel, !this.composer); } finally { this.fige--; } }
   }
-  private horizon?: THREE.Object3D; private roches?: THREE.Object3D;
+  private horizon?: THREE.Object3D; private roches?: THREE.Object3D; private maquis?: ReturnType<typeof garrigue>;
+  /** Taille permise à un arbuste sauvage : rien sur les terrasses, les routes et le sentier, des touffes basses dans le pré du belvédère. */
+  private placeGarrigue(x: number, z: number) {
+    if (this.hm.distToRoad(x, z) < 3 || this.hm.urban(x, z) > 0.3 || this.town.blocked(x, z, 1.5)) return 0;
+    const sc = this.city.lieux.find((l) => l.id === 'santa-cruz')!, u = x - sc.position[0], v = z - sc.position[1];
+    for (const [l, m] of this.landmarks) if (l !== sc && m.blocked(x, z, 2)) return 0;
+    if (u > -36 && u < 43 && v > -38 && v < 32) return 0; if (u > 11 && u < 23 && v > 54 && v < 66) return 0;
+    if (u > -36 && u < 43 && v < 68 && v > 0) { let d = 1e9; for (const [ax, az, bx, bz] of [[12, 28, 19.5, 37], [19.5, 37, 23, 44], [23, 44, 21.5, 51], [21.5, 51, 17, 58]]) { const t = Math.max(0, Math.min(1, ((u - ax) * (bx - ax) + (v - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2))); d = Math.min(d, Math.hypot(u - ax - t * (bx - ax), v - az - t * (bz - az))); } return d < 2.6 ? 0 : d < 4.5 ? 0.7 : 1.15; }
+    return 3;
+  }
   /** Accorde l'exposition, et la salle visitée, au mode affiché. */
   private habiller() {
     this.vrai?.interieur(this.dedans?.salle.group ?? null);
@@ -597,6 +608,7 @@ export class Game {
     this.ecouter(dt);
     const haut = ciel || this.aerien.vol > 0.35;
     for (const [l, m] of this.landmarks) m.group.visible = haut || l.repere || l === this.lieu || Math.hypot(l.position[0] - p.x, l.position[1] - p.z) < q.monuments;
+    if (this.maquis?.group.visible) this.maquis.suivre(haut ? this.cam.position : p);
     for (const [l, m] of this.landmarks) for (const d of m.proches ?? []) { const e = Math.hypot(d.x - p.x, d.z - p.z); if (d.objet.visible = l === this.lieu && !haut && e < d.portee) d.suivre?.(e); }
     // Au couchant arrêté, sur téléphone, les ombres du décor ne changent pas : on ne les redessine qu'après quelques pas, sans à-coup régulier.
     const fixes = !!soir && this.input.touch && this.avantSoir !== null;

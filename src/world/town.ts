@@ -138,6 +138,10 @@ export class Town {
       return Math.abs(dx * c - dz * s) < h.w / 2 + margin && Math.abs(dx * s + dz * c) < h.d / 2 + margin;
     });
   }
+  /** Hauteur du toit qui couvre ce point, ou rien : dit si un mur est visible ou collé au voisin. */
+  toit(x: number, z: number) {
+    let y = -Infinity; for (const h of this.near(x, z)) { const dx = x - h.x, dz = z - h.z, s = Math.sin(h.yaw), c = Math.cos(h.yaw); if (Math.abs(dx * c - dz * s) < h.w / 2 && Math.abs(dx * s + dz * c) < h.d / 2) y = Math.max(y, h.y0 + h.floors * FLOOR); } return y;
+  }
   outlines() { return this.houses.map((h) => this.corners(h)); }
 
   /** Les quatre façades d'une maison, la rue d'abord : travées, origine, direction et longueur. */

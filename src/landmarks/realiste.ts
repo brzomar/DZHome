@@ -128,6 +128,7 @@ function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: TH
       vec3 terreR = texture2D(map, vMapUv).rgb / uMS; terreR = mix(terreR, vec3(1.), smoothstep(25., 120., -(viewMatrix * vec4(vMonde, 1.)).z) * .6) * mix(vec3(1.), texture2D(map, vMapUv.yx * .061 + .31).rgb / uMS, .6);
       vec3 rocheR = mix(vec3(1.), parois(uRoche, 4.).rgb / uMR, .75) * mix(vec3(1.), parois(uRoche, 46.).rgb / uMR, .7);
       diffuseColor.rgb *= mix(terreR, rocheR, rocR) * vec3(.57, .6, .585);${maquis ? `
+      { float nM = texture2D(map, vMapUv * .019 + .37).g / uMS.g + .35 * texture2D(map, vMapUv * .11).g / uMS.g; diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.93, .98, .95), vec3(.62, .82, .5), smoothstep(1.12, 1.5, nM)), smoothstep(-130., -175., vMonde.x) * (1. - rocR * .6)); }
       { float dT = distance(vMonde, cameraPosition); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .088, .036) * (.55 + .9 * dot(rocheR, vec3(.333))), smoothstep(-165., -215., vMonde.x) * smoothstep(120., 420., dT) * .8); }` : ''}`); if (relief) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `vec3 lisseR = normal;
       #include <normal_fragment_maps>
       vec2 bR = (parois(uRelief, 4.).xy * 2. - 1.) * 1.1 + (parois(uRelief, 46.).xy * 2. - 1.) * 1.2;
@@ -205,7 +206,7 @@ export class Realiste {
     const t = this.planche; if (!t) return undefined;
     return (k: Kind) => {
       const cle = k === 'pin' ? 'pin' : k === 'olive' ? 'olive' : k === 'buisson' ? 'buisson' : 'feuille'; if (this.flores.has(cle)) return this.flores.get(cle)!;
-      const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: this.level === 'haute' ? 0.12 : 0.5, alphaToCoverage: this.level === 'haute', side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 }); m.color.setRGB(...({ pin: [1.75, 2.35, 1.7], olive: [1.9, 2.3, 2.1], buisson: [1.1, 1.5, 1.15], feuille: [1.5, 2.25, 1.6] } as Record<string, [number, number, number]>)[cle]);
+      const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: this.level === 'haute' ? 0.12 : 0.5, alphaToCoverage: this.level === 'haute', side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 }); m.color.setRGB(...({ pin: [2.1, 2.75, 1.95], olive: [1.9, 2.3, 2.1], buisson: [1.1, 1.5, 1.15], feuille: [1.5, 2.25, 1.6] } as Record<string, [number, number, number]>)[cle]);
       face(m); const avant = m.onBeforeCompile;
       m.onBeforeCompile = (s, r) => { avant(s, r); s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .1; reflectedLight.indirectSpecular *= .2;
           #if NUM_DIR_LIGHTS > 0
@@ -257,7 +258,7 @@ export class Realiste {
 
   private async tronc(id: 'palm_tree_bark' | 'pine_bark') {
     if (this.troncs[id]) return;
-    const m = new THREE.MeshStandardMaterial({ roughness: 1 }); await this.regler(m, id, id === 'pine_bark' ? '#6e5746' : '#7b6b58', 1, 1.6, false);
+    const m = new THREE.MeshStandardMaterial({ roughness: 1 }); await this.regler(m, id, id === 'pine_bark' ? '#55443a' : '#7b6b58', 1, 1.6, false);
     for (const t of [m.map, m.normalMap, m.roughnessMap]) t?.repeat.set(...(id === 'palm_tree_bark' ? [1.1, 5.5] : [1.4, 4.4]) as [number, number]); this.troncs[id] = m;
   }
 
@@ -292,7 +293,7 @@ export class Realiste {
     }
     const details = new THREE.Group(), caches: THREE.Object3D[] = [], d = lieu.decor; details.name = 'realiste'; details.visible = false;
     if (d?.marches) this.arrondir(details, d.marches);
-    if (this.level !== 'basse') this.semer(details, lieu.group, this.level === 'haute' ? 24 : 7);
+    if (this.level !== 'basse') this.semer(details, lieu.group, this.level === 'haute' ? 24 : 14);
     if (d?.fines) this.affiner(details, lieu.group, d.fines, caches);
     this.buissonner(details, lieu.group, caches);
     lieu.group.add(details); lieu.group.updateMatrixWorld(true);

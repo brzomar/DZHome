@@ -151,7 +151,9 @@ export function buissonVrai(l: { p: [number, number, number]; t: number }[], gra
 function arbreVrai(k: Kind, variante: number, fin: boolean) {
   if (k === 'buisson') return { leaf: buissonVrai([{ p: [0, 0, 0], t: 1.9 }], 5 + variante), wood: new THREE.BufferGeometry(), loin: buissonVrai([{ p: [0, 0, 0], t: 1.9 }], 5 + variante) };
   const c = charpente(k as Essence, 1 + variante), r = rng(40 + variante), [rang, sil] = CASES[k]!, cy = c.touffes.reduce((s, t) => s + t[1], 0) / c.touffes.length, y0 = Math.min(...c.touffes.map((t) => t[1])), y1 = Math.max(...c.touffes.map((t) => t[1]));
-  const l = c.touffes.filter((_, i) => fin || i % 3 !== 1).map(([x, y, z, t, creux]) => ({ p: [x, y, z] as [number, number, number], t: t * (k === 'pin' ? 0.78 : 1) * (fin ? 1 : 1.2), cas: [Math.floor(r() * 4), rang] as [number, number], roule: (r() - 0.5) * 0.9, clair: (0.5 + 0.5 * creux) * (0.72 + 0.38 * ((y - y0) / (y1 - y0))) * (0.9 + r() * 0.2), n: [x, (y - cy) * 1.1 + c.large * 0.45, z] as [number, number, number] }));
+  // Le pin d'Alep porte beaucoup de petites touffes serrées plutôt que quelques grosses boules.
+  const semis = k !== 'pin' ? c.touffes.filter((_, i) => fin || i % 3 !== 1) : c.touffes.flatMap(([x, y, z, t, u]) => Array.from({ length: fin ? 3 : 2 }, (_, i): typeof c.touffes[number] => { const a = r() * 6.28, d = t * (0.2 + r() * 0.34); return [x + Math.cos(a) * d, y + (r() - 0.35) * t * 0.42, z + Math.sin(a) * d, t * (fin ? 0.66 : 0.78) * (0.8 + r() * 0.4), u * (i ? 0.9 : 1)]; }));
+  const l = semis.map(([x, y, z, t, creux]) => ({ p: [x, y, z] as [number, number, number], t: t * (fin || k === 'pin' ? 1 : 1.2), cas: [Math.floor(r() * 4), rang] as [number, number], roule: (r() - 0.5) * (k === 'pin' ? 1.7 : 0.9), clair: (0.5 + 0.5 * creux) * (0.72 + 0.38 * ((y - y0) / (y1 - y0))) * (0.9 + r() * 0.2), n: [x, (y - cy) * 1.1 + c.large * 0.45, z] as [number, number, number] }));
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], ix: number[] = []; for (const b of c.bois) { const e = b[0][3]; if (!fin && e < 0.035) continue; tube(b, e > 0.12 ? 9 : e > 0.05 ? 5 : 3, pos, nor, uv, ix); }
   const wood = new THREE.BufferGeometry(); wood.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wood.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); wood.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); wood.setIndex(ix);
   const T = Math.max(c.haut / 2, c.large) * 2.04;
@@ -272,7 +274,7 @@ export class Vegetation {
   /** Écorces véritables et palmes plus fournies ; sans argument, retour à l'original. */
   ecorces(r?: { ecorce: (k: Kind) => THREE.Material | undefined; feuillage: (k: Kind, m: THREE.MeshStandardMaterial) => THREE.Material; richesse: number; paille: string; flore?: (k: Kind) => THREE.Material }) {
     this.paille = r?.paille ?? '#ffffff'; if (this.grass) (this.grass.material as THREE.MeshStandardMaterial).color.set(this.paille);
-    const de = r?.ecorce; if (this.vrais !== !!r?.flore) { this.vrais = !!r?.flore; this.rangeEn.cle = ''; }
+    const de = r?.ecorce; if (this.vrais !== !!r?.flore) { this.vrais = !!r?.flore; this.rangeEn.cle = ''; this.grassAt.set(1e9, 1e9); }
     if (!de && !this.origine) return;
     for (const e of this.especes) {
       const [feuilles, tronc] = e.pres, o = this.origine ??= { bois: tronc.material as THREE.Material, plus: new Map() };
@@ -357,7 +359,7 @@ export class Vegetation {
       const dens = fbm(x / 19, z / 19, 2, 301);
       if (dens < -0.22 + a * 0.3 || this.hm.distToRoad(x, z) < 1.2 || this.hm.urban(x, z) > 0.55 || this.hm.slope(x, z) > 0.8 || this.blocked(x, z, 0.4)) continue;
       const k = (0.65 + b * 0.8) * (1 - (d / R) ** 4);
-      m.compose(v.set(x, this.hm.height(x, z) - 0.02, z), q.setFromAxisAngle(Y, a * 6.28), s.set(k, k, k));
+      m.compose(v.set(x, this.hm.height(x, z) - 0.02, z), q.setFromAxisAngle(Y, a * 6.28), s.set(k, k * (this.vrais ? 1.4 : 1), k));
       this.grass.setMatrixAt(n, m);
       this.grass.setColorAt(n, c.setHSL(0.13 + dens * 0.07 + b * 0.02, 0.36, 0.3 + a * 0.12));
       n++;
