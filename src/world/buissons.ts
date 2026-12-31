@@ -24,8 +24,8 @@ export const fondu = (d: number, volume: boolean, si = 'true') => ({
       float rangP = fract(sin(dot(caseP, vec2(12.99, 78.23))) * 437.58), resteP = 1. - smoothstep(.3 + rangP * .4, .6 + rangP * .4, (${d.toFixed(1)} - vPres) / ${BANDE}), rayonP = resteP * .8 - length(fract(toufP) - .5); diffuseColor.a *= smoothstep(-.04, .04, rayonP); }`)),
 });
 
-/** Un arbuste modèle de largeur `t`, avec son feuillage du pied s'il en a un. */
-const gabarit = (t: number, fin: number, graine: number, port: Port): THREE.BufferGeometry => { const g = tiges([{ p: [0, 0, 0], t }], fin, graine, port); return port.dessous ? mergeGeometries([g, gabarit(t, fin, graine + 1, port.dessous)]) : g; };
+/** Un arbuste modèle de largeur `t`, avec son feuillage du pied s'il en a un. Un petit sujet (`petit`) a des feuilles plus courtes et plus serrées, et tient dans sa photo même vu d'en haut. */
+const gabarit = (t: number, fin: number, graine: number, port: Port): THREE.BufferGeometry => { const s = t < 1.5 ? port.petit ?? 1 : 1, e = fin > 1 ? s : (1 + s) / 2, g = tiges([{ p: [0, 0, 0], t: s < 1 ? t * 0.88 : t }], fin, graine, { ...port, l: port.l * e, pas: port.pas * (s < 1 && fin < 2 ? 0.7 * e : 0.4 + 0.6 * s) }); return port.dessous ? mergeGeometries([g, gabarit(t, fin, graine + 1, port.dessous)]) : g; };
 
 /** Arbustes en volume autour du visiteur : quelques gabarits par essence, reposés là où sont les photos les plus proches. */
 export class BuissonsProches {
