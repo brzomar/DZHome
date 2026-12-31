@@ -426,8 +426,33 @@ export const mosaiqueTex = () => pair(512, 127, (c, b, s) => {
 /** Sol de la médersa : petits carreaux en pointe, noirs, blancs, ocre et verts. */
 export const losangeTex = () => pair(512, 131, (c, b, s) => {
   c.fillStyle = '#ddd8cc'; c.fillRect(0, 0, s, s); b.fillStyle = '#999'; b.fillRect(0, 0, s, s);
-  const n = 8, q = s / n, cols = ['#24252c', '#a96a35', '#24252c', '#2f6f5c'];
+  const n = 8, q = s / n, cols = ['#24252c', '#c08a3f', '#24252c', '#2f6f5c'];
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) for (const [k, f] of [[c, cols[(i + j) % 4]], [b, '#fff']] as [CanvasRenderingContext2D, string][]) { k.fillStyle = f; k.beginPath(); for (const [u, v] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) k.lineTo((i + u * 0.47) * q, (j + v * 0.47) * q); k.fill(); }
+});
+
+/** Plafond de Sidi Boumediene : entrelacs épais autour d'étoiles et d'alvéoles creusées. */
+export const alveoleTex = () => pair(1024, 139, (c, b, s, r) => {
+  c.fillStyle = '#d3cabb'; c.fillRect(0, 0, s, s); b.fillStyle = '#fff'; b.fillRect(0, 0, s, s); speckle(c, s, r, 5000, 0.12);
+  const n = 2, q = s / n;
+  // Un creux : arête éclairée, ombre franche, puis fond plus clair décalé vers la lumière.
+  const creux = (x: number, y: number, p: [number, number][], t: number) => { for (const [k, dx, dy, z, f] of [[c, -3, -3, 1.05, '#efe7d9'], [c, 0, 0, 1, '#786b5a'], [c, 5, 6, 0.74, '#a3957f'], [b, 0, 0, 1, '#555'], [b, 0, 0, 0.8, '#000']] as [CanvasRenderingContext2D, number, number, number, string][]) { k.save(); k.translate(x + dx, y + dy); k.rotate(t); k.scale(z, z); k.fillStyle = f; k.beginPath(); for (const [u, v] of p) k.lineTo(u * q, v * q); k.closePath(); k.fill(); k.restore(); } };
+  const etoile = (R: number, m: number, k: number) => Array.from({ length: k * 2 }, (_, i): [number, number] => { const d = i % 2 ? R * m : R, a = (i * Math.PI) / k; return [Math.cos(a) * d, Math.sin(a) * d]; });
+  const petale: [number, number][] = [[-0.085, 0], [-0.02, -0.068], [0.055, -0.072], [0.088, 0], [0.055, 0.072], [-0.02, 0.068]], losange: [number, number][] = [[-0.075, 0], [0, -0.05], [0.075, 0], [0, 0.05]];
+  for (let j = -1; j <= n; j++) for (let i = -1; i <= n; i++) {
+    const x = (i + 0.5) * q, y = (j + 0.5) * q;
+    creux(x, y, etoile(0.135, 0.66, 8), 0); creux(x + q / 2, y + q / 2, etoile(0.15, 0.62, 8), Math.PI / 8);
+    for (let a = 0; a < 8; a++) { const t = ((a + 0.5) * Math.PI) / 4; creux(x + Math.cos(t) * q * 0.225, y + Math.sin(t) * q * 0.225, petale, t); }
+    for (let a = 0; a < 8; a++) { const t = (a * Math.PI) / 4, d = a % 2 ? 0.335 : 0.33; creux(x + Math.cos(t) * q * d, y + Math.sin(t) * q * d, losange, t + Math.PI / 2); }
+    for (const [u, v, t] of [[0.5, 0, 0], [0, 0.5, Math.PI / 2]]) { creux(x + u * q, y + v * q, etoile(0.105, 0.62, 6), t); for (const e of [-1, 1]) creux(x + u * q + (v ? e * 0.2 * q : 0), y + v * q + (u ? e * 0.2 * q : 0), petale, t); }
+  }
+});
+
+/** Moquette de la salle : vert profond semé de points, un liseré clair par rang de prière. */
+export const moquetteTex = () => pair(512, 149, (c, b, s, r) => {
+  c.fillStyle = '#0f5148'; c.fillRect(0, 0, s, s); b.fillStyle = '#808080'; b.fillRect(0, 0, s, s); speckle(c, s, r, 9000, 0.16);
+  c.fillStyle = 'rgb(206 222 206 / 0.55)'; for (let j = 0; j < 14; j++) for (let i = 0; i < 14; i++) c.fillRect(((i + (j % 2) * 0.5) * s) / 14, ((j + 0.5) * s) / 14, 3, 3);
+  const y = s * 0.47, h = 30; c.fillStyle = '#d9d1b0'; c.fillRect(0, y, s, h); c.strokeStyle = '#6f6a44'; c.lineWidth = 3; c.strokeRect(-9, y + 4, s + 18, h - 8);
+  for (let i = 0; i < 16; i++) { const x = (i * s) / 16; c.beginPath(); c.moveTo(x + 3, y + 21); c.lineTo(x + 3, y + 10); c.lineTo(x + 23, y + 10); c.lineTo(x + 23, y + 20); c.lineTo(x + 12, y + 20); c.lineTo(x + 12, y + 15); c.stroke(); }
 });
 
 /** Dalles de marbre gris veiné, posées en damier irrégulier. */

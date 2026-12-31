@@ -77,7 +77,7 @@ export class Game {
   /** Scènes intérieures : construites à la première entrée, pour ne pas retarder le démarrage. */
   private readonly interieurs: Record<string, { invite: string; faire: (m: Materials) => Interior; /** Matières de la salle à préparer en mode réaliste. */ matieres: MatKey[]; /** Portes signalées, si ce n'est pas la première seule. */ signalees?: number[] }> = {
     'grande-mosquee': { invite: 'Entrer dans la salle de prière', faire: sallePriere, matieres: ['creme', 'tapis', 'chaux', 'bois', 'sculpte', 'stuc', 'fer', 'marbre', 'laiton'], signalees: [0, 3] }, 'beni-add': { invite: 'Entrer dans la grotte', faire: grotte, matieres: ['travertin', 'grotte', 'pierre', 'chaux', 'eau'] },
-    'sidi-boumediene': { invite: 'Entrer dans la salle de prière', faire: nefs, matieres: ['gypse', 'stuc', 'chaux', 'tapis', 'arabesque', 'semis', 'bois', 'brun', 'fer', 'laiton', 'onyx', 'cobalt', 'creme'] },
+    'sidi-boumediene': { invite: 'Entrer dans la salle de prière', faire: nefs, matieres: ['gypse', 'stuc', 'chaux', 'blanc', 'murBeige', 'alveole', 'moquette', 'arabesque', 'semis', 'bois', 'brun', 'boisRouge', 'bronzeNoir', 'laiton', 'onyx', 'cobalt', 'creme', 'toileRouge'] },
     mechouar: { invite: 'Entrer dans la salle d’apparat', faire: apparat, matieres: ['gypse', 'rosace', 'frise', 'stuc', 'chaux', 'boisRouge', 'brun', 'bois', 'or', 'zellige', 'turquoise', 'quadrille', 'laiton'] },
     'sacre-coeur': { invite: 'Entrer dans la bibliothèque', faire: bibliotheque, matieres: ['bois', 'dalle', 'laiton'] },
   };

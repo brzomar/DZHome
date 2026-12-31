@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash2, noise2 } from '../core/math';
-import { asphaltTex, rubbleTex, brickTex, bronzeTex, carpetTex, fallTex, foamTex, carvedTex, pavingTex, piseTex, plasterTex, rippleTex, rockTex, stoneTex, stuccoTex, rosaceTex, gypseTex, arabesqueTex, semisTex, mosaiqueTex, losangeTex, quadrilleTex, friseTex, dalleMarbreTex, tileTex, woodTex, zelligeTex } from '../world/textures';
+import { asphaltTex, rubbleTex, brickTex, bronzeTex, carpetTex, fallTex, foamTex, carvedTex, pavingTex, piseTex, plasterTex, rippleTex, rockTex, stoneTex, stuccoTex, rosaceTex, gypseTex, alveoleTex, moquetteTex, arabesqueTex, semisTex, mosaiqueTex, losangeTex, quadrilleTex, friseTex, dalleMarbreTex, tileTex, woodTex, zelligeTex } from '../world/textures';
 
 export type P2 = [number, number];
 
@@ -22,7 +22,7 @@ export function createMaterials() { // teintes relevées sur des photos du site
     creme: std({ ...plaster, bumpScale: 2, color: '#ead2a6' }),
     ocre: std({ ...plaster, bumpScale: 2, color: '#dfae78' }),
     tuile: std({ ...tileTex(), bumpScale: 6 }),
-    arabesque: std({ ...arabesqueTex(), bumpScale: 1, roughness: 0.32 }), semis: std({ ...semisTex(), bumpScale: 1, roughness: 0.4 }), mosaique: std({ ...mosaiqueTex(), bumpScale: 1, roughness: 0.35 }), losange: std({ ...losangeTex(), bumpScale: 1, roughness: 0.55 }), onyx: std({ color: '#d9bf8a', roughness: 0.35 }),
+    murBeige: std({ ...plaster, bumpScale: 2, color: '#c4b796' }), briqueOcre: std({ ...brickTex(), bumpScale: 3, color: new THREE.Color(1.15, 1.35, 1.1) }), alveole: std({ ...alveoleTex(), bumpScale: 7 }), moquette: std({ ...moquetteTex(), bumpScale: 1 }), arabesque: std({ ...arabesqueTex(), bumpScale: 1, roughness: 0.32 }), semis: std({ ...semisTex(), bumpScale: 1, roughness: 0.4 }), mosaique: std({ ...mosaiqueTex(), bumpScale: 1, roughness: 0.35 }), losange: std({ ...losangeTex(), bumpScale: 1, roughness: 0.55 }), onyx: std({ color: '#d9bf8a', roughness: 0.35 }),
     tuilePale: std({ ...tileTex(), bumpScale: 6, color: '#e8c9a4' }),
     vernis: std({ ...tileTex(true), bumpScale: 6, roughness: 0.45 }),
     zellige: std({ ...zelligeTex(), bumpScale: 1, roughness: 0.3 }),
@@ -77,7 +77,7 @@ export function createMaterials() { // teintes relevées sur des photos du site
     enduitGris: std({ ...plaster, bumpScale: 2, color: '#d3cdc1' }), voletGris: std({ color: '#7d7a72', roughness: 0.8 }), boisRouge: std({ color: '#7a3524', roughness: 0.65 }), bache: std({ color: '#7d3f4a', side: THREE.DoubleSide }), toileNoire: std({ color: '#33363b', side: THREE.DoubleSide }),
     brun: std({ color: '#5a3b30', roughness: 0.75 }),
     azur: std({ color: '#3f7fae', roughness: 0.5 }), bleuPorte: std({ color: '#3c5670', roughness: 0.6 }), paveBleu: std({ ...pavingTex(false), bumpScale: 1, roughness: 0.55, color: '#a3b4cc' }), paveJaune: std({ ...pavingTex(false), bumpScale: 1, roughness: 0.55, color: '#f0cd7c' }), murDeco: std({ ...plaster, bumpScale: 2, color: '#e9e6de' }), murDecoGris: std({ ...plaster, bumpScale: 2, color: '#cfccc4' }), murPeche: std({ ...plaster, bumpScale: 2, color: '#f2cfae' }), gres: std({ ...stoneTex(), bumpScale: 2, color: new THREE.Color(1.35, 1.3, 1.2) }), opus: std({ ...rubbleTex(true), bumpScale: 2 }), agave: std({ color: '#7d9a86', side: THREE.DoubleSide, roughness: 0.7 }), broussaille: std({ color: '#66713f' }), zinc: std({ ...plaster, bumpScale: 2, color: '#98a5b0' }), paveRose: std({ ...pavingTex(false), bumpScale: 1, color: '#c99b8c' }),
-    toileRouge: std({ color: '#c2452f', side: THREE.DoubleSide }), toileVerte: std({ color: '#2f7d58', side: THREE.DoubleSide }), toileBleue: std({ color: '#2f6ea3', side: THREE.DoubleSide }), toileJaune: std({ color: '#e5b13c', side: THREE.DoubleSide }), toileBlanche: std({ color: '#f1ece0', side: THREE.DoubleSide }),
+    toileCreme: std({ color: '#dccb94', side: THREE.DoubleSide }), toileGrenat: std({ color: '#8e1f3c', side: THREE.DoubleSide }), toileRouge: std({ color: '#c2452f', side: THREE.DoubleSide }), toileVerte: std({ color: '#2f7d58', side: THREE.DoubleSide }), toileBleue: std({ color: '#2f6ea3', side: THREE.DoubleSide }), toileJaune: std({ color: '#e5b13c', side: THREE.DoubleSide }), toileBlanche: std({ color: '#f1ece0', side: THREE.DoubleSide }),
     agrume: std({ color: '#ef8a1f', roughness: 0.6 }), tomate: std({ color: '#cf3322', roughness: 0.4 }), verdure: std({ color: '#5b8f35' }), aubergine: std({ color: '#4a2550', roughness: 0.35 }), sardine: std({ color: '#b9c6cf', roughness: 0.25, metalness: 0.5 }),
     mer: std({ color: '#1f6286', roughness: 0.22, metalness: 0.05, bumpMap: rippleTex(), bumpScale: 0.8, envMapIntensity: 1.6 }),
     eau: std({ color: '#2f7478', roughness: 0.06, metalness: 0.1, bumpMap: rippleTex(), bumpScale: 0.6, envMapIntensity: 3 }),
@@ -85,7 +85,7 @@ export function createMaterials() { // teintes relevées sur des photos du site
 }
 export type Materials = ReturnType<typeof createMaterials>;
 export type MatKey = keyof Materials;
-export const TILE: Partial<Record<MatKey, number>> = { arabesque: 1.7, semis: 1.15, mosaique: 1.02, losange: 1.28, gypse: 1.7, tuilePale: 2.6, quadrille: 0.44, dalleMarbre: 2.6, paveBleu: 4, paveJaune: 4, murDeco: 5, murDecoGris: 5, murPeche: 4, gres: 3, opus: 7, zinc: 4, paveRose: 3.2, paveGris: 3.2, granit: 3, faienceVerte: 1.2, murSafranPale: 4, dome: 3, betonSombre: 4, moellon: 5, bitume: 6, dallePale: 5, murCitron: 4, murSafran: 4, roseVif: 4, rosePale: 4, bandeVerte: 4, ocreRouge: 4, gradinRouge: 4, enduitGris: 4, carrelage: 3, pierreBlanche: 5, pierreBlonde: 4, briqueJaune: 1.6, tomette: 6, beton: 4, sable: 4, piste: 4, pierre: 5, pise: 5.1, brique: 1.6, sculpte: 2.6, chaux: 4, creme: 4, ocre: 4, tuile: 2.6, vernis: 2.6, zellige: 1.8, rosace: 1.56, stuc: 1.5, stucOcre: 1.4, bronze: 1.5, bois: 1.6, dalle: 4, damier: 8, roche: 7, travertin: 5, humide: 6, falaise: 6, bassin: 9, eau: 5, chute: 5, grotte: 5 };
+export const TILE: Partial<Record<MatKey, number>> = { alveole: 1.9, murBeige: 4, briqueOcre: 1.6, moquette: 1.22, arabesque: 1.7, semis: 1.15, mosaique: 1.02, losange: 1.28, gypse: 1.7, tuilePale: 2.6, quadrille: 0.44, dalleMarbre: 2.6, paveBleu: 4, paveJaune: 4, murDeco: 5, murDecoGris: 5, murPeche: 4, gres: 3, opus: 7, zinc: 4, paveRose: 3.2, paveGris: 3.2, granit: 3, faienceVerte: 1.2, murSafranPale: 4, dome: 3, betonSombre: 4, moellon: 5, bitume: 6, dallePale: 5, murCitron: 4, murSafran: 4, roseVif: 4, rosePale: 4, bandeVerte: 4, ocreRouge: 4, gradinRouge: 4, enduitGris: 4, carrelage: 3, pierreBlanche: 5, pierreBlonde: 4, briqueJaune: 1.6, tomette: 6, beton: 4, sable: 4, piste: 4, pierre: 5, pise: 5.1, brique: 1.6, sculpte: 2.6, chaux: 4, creme: 4, ocre: 4, tuile: 2.6, vernis: 2.6, zellige: 1.8, rosace: 1.56, stuc: 1.5, stucOcre: 1.4, bronze: 1.5, bois: 1.6, dalle: 4, damier: 8, roche: 7, travertin: 5, humide: 6, falaise: 6, bassin: 9, eau: 5, chute: 5, grotte: 5 };
 
 /** Coordonnées de texture projetées selon la face dominante, à l'échelle du monde. Géométrie non indexée. */
 export function boxUV(g: THREE.BufferGeometry, tile: number) {
