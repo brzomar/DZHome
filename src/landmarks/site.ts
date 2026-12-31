@@ -31,9 +31,9 @@ export class Site {
   get monde() { return this.world; }
   private readonly inv: THREE.Matrix4;
   private v = new THREE.Vector3();
-  constructor(readonly place: Place, readonly hm: Heightmap, readonly mats: Materials) {
+  constructor(readonly place: Place, readonly hm: Heightmap, readonly mats: Materials, leve = 0) {
     this.b = new Builder(mats);
-    this.ground = hm.height(...place.position);
+    this.ground = hm.height(...place.position) + leve; // `leve` : monument surélevé au-dessus de son terrain
     this.world = new THREE.Matrix4().makeRotationY(place.cap).setPosition(place.position[0], this.ground, place.position[1]);
     this.inv = this.world.clone().invert();
   }

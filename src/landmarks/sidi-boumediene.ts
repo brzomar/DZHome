@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { arcade, archBand, at, Builder, gable, hip, horseshoe, type MatKey, merlons, type P2, pan, plate, pointed, rect, ribs, sebka, shift } from './kit';
-import { quartier } from './eubbad';
+import { H_COUR, H_MOSQUEE, quartier } from './eubbad';
 import { BAIES, baie as arcSalle, nefs, OMBRE } from '../interiors/nefs';
 import { Site } from './site';
 import type { LandmarkFactory } from './types';
@@ -69,8 +69,8 @@ function vantail(b: Builder, k: number, baie: P2[]) {
 }
 
 export const sidiBoumediene: LandmarkFactory = (place, hm, mats) => {
-  const s = new Site(place, hm, mats), b = s.b, W = 9.5, N = 1.4; // N : niveau de la cour, en haut des marches
-  const mur = (mat: MatKey, x0: number, z0: number, x1: number, z1: number, h: number, y = -1) => b.box(mat, x1 - x0, h - y, z1 - z0, (x0 + x1) / 2, (h + y) / 2, (z0 + z1) / 2);
+  const s = new Site(place, hm, mats, H_MOSQUEE), b = s.b, W = 9.5, N = 1.4; // N : niveau de la cour, en haut des marches
+  const mur = (mat: MatKey, x0: number, z0: number, x1: number, z1: number, h: number, y = -1 - H_MOSQUEE) => b.box(mat, x1 - x0, h - y, z1 - z0, (x0 + x1) / 2, (h + y) / 2, (z0 + z1) / 2);
 
   // --- Mosquée : murs chaulés, cinq nefs sous tuiles roses ----------------------
   // La salle de prière est bâtie dessous, sur place : murs minces, toits, et cinq arcs ouverts sur la cour.
@@ -89,7 +89,7 @@ export const sidiBoumediene: LandmarkFactory = (place, hm, mats) => {
 
   // --- Porche : arc festonné dans la faïence, bandeau semé d'étoiles, corniche ------
   const f = at(0, 0, -11.6, PI), cyA = 4.26, arcP = (R: number, y0: number) => horseshoe((2 * R) / 1.12, y0, cyA - (R / 1.12) * Math.sqrt(1.12 ** 2 - 1), 1.12), a0 = arcP(2.576, 0), a1 = arcP(2.78, 0);
-  b.add('chaux', plate(rect(-5, -1.5, 5, 10.7), [a0], -0.9, 0), f);
+  b.add('chaux', plate(rect(-5, -1 - H_MOSQUEE, 5, 10.7), [a0], -0.9, 0), f);
   b.add('arabesque', plate([[-4.25, 2.2], ...arcP(3.12, 2.2), [4.25, 2.2], [4.25, 7.75], [-4.25, 7.75]], [], 0, 0.07), f, false); b.add('semis', archBand(arcP(2.98, 2.2), arcP(2.78, 2.2), 0.02, 0.1), f, false);
   for (const k of [-1, 1]) { boite(b, f, 'brique', 0.12, 5.6, 0.12, k * 4.32, 5, 0.05); boite(b, f, 'chaux', 2.1, 0.14, 0.14, k * 3.55, 2.12, 0.05); }
   boite(b, f, 'brique', 8.76, 0.12, 0.12, 0, 7.8, 0.05); 
@@ -112,7 +112,7 @@ export const sidiBoumediene: LandmarkFactory = (place, hm, mats) => {
   }
   b.box('creme', 7.6, 0.2, 4.6, 0, 9.05, -9.1, false);
   // Escalier de faïence, seuils de marbre.
-  for (let i = 0; i < 7; i++) { b.box('semis', 7.6, 0.2 * (i + 1), 0.42, 0, 0.1 * (i + 1), -10.6 + i * 0.4); b.box('marbreGris', 7.6, 0.03, 0.42, 0, 0.2 * (i + 1) + 0.005, -10.6 + i * 0.4, false); }
+  for (let i = 0; i < 9; i++) { const h = (N / 9) * (i + 1), z = -11.41 + i * 0.378; b.box('semis', i < 3 ? 5.6 : 7.6, h + 0.4, 0.4, 0, h / 2 - 0.2, z); b.box('marbreGris', i < 3 ? 5.6 : 7.6, 0.03, 0.42, 0, h + 0.004, z, false); }
   b.box('dalleMarbre', 7.6, 1.4, 3.2, 0, 0.7, -6.6);
 
   // --- Vantaux de bronze : ils s'ouvrent à l'approche ---------------------------------
@@ -163,9 +163,9 @@ export const sidiBoumediene: LandmarkFactory = (place, hm, mats) => {
   po('eau', new THREE.CylinderGeometry(0.52, 0.52, 0.02, 20), 0, 0.31); for (const [y, r] of [[0.38, 0.2], [0.52, 0.12], [0.63, 0.08]]) po('onyx', new THREE.SphereGeometry(r, 14, 8), 0, y);
   b.solide(new THREE.CylinderGeometry(1.95, 1.95, 1.6, 20).translate(0, N + 0.8, 0));
 
-  minaret(b, at(-W - 2.7, 0, -6.5), 5.2, 21.6);
+  minaret(b, at(-W - 2.7, 0, -6.5), 5.2, 21.6); b.box('briqueOcre', 5.2, H_MOSQUEE + 1, 5.2, -W - 2.7, -(H_MOSQUEE + 1) / 2, -6.5);
 
-  // --- Le quartier : ruelle, montée, passage couvert et cour ---------------------------
+  // --- Le quartier : ruelle en pente, passage couvert et cour ---------------------------
   const q = quartier(s);
   // Les vantaux s'écartent quand le visiteur monte les marches.
   let ouvert = 0, avant = 0; const [ox, oz] = s.toWorld(0, -6.2);
@@ -175,9 +175,9 @@ export const sidiBoumediene: LandmarkFactory = (place, hm, mats) => {
   };
   const lieu = s.finish({
     anime,
-    zones: [[-W - 6, -13, W + 3, 22]], libres: [[-38, -44, -15, -11], [-20, -30.5, 14, -9], [-22, -12, -8, 20]],
-    arbres: [[-18, 24, 'cypres', 1], [-6, 26, 'cypres', 1.15], [6, 26, 'cypres', 1.05], [16, 23, 'cypres', 1.1], [15, 0, 'cypres', 0.95], [19, 9, 'olive', 1.1], [24, 2, 'olive', 1], [22, -14, 'olive', 1.1], [27, -22, 'olive', 0.95], [19, -24, 'cypres', 0.9], [-19, 4, 'olive', 1], [-20, 14, 'olive', 0.9], [-3.6, -25.6, 'feuillu', 0.95], [9.2, -17.8, 'oranger', 1]],
-    focus: [0, 9, -8], decor: { soir: { sobre: true, sol: 0.08, feuilles: [[-17, -19.4, 11, -13]], faces: [{ cap: PI, x: 0, z: -11.6, y: 5.6, l: 12, h: 12, saillie: 1.2 }] } },
+    zones: [[-W - 6, -13, W + 3, 22]], libres: [[-50, -27, -15, 22], [-20, -30.5, 14, -9], [-22, -12, -8, 20]],
+    arbres: [[-18, 24, 'cypres', 1], [-6, 26, 'cypres', 1.15], [6, 26, 'cypres', 1.05], [16, 23, 'cypres', 1.1], [15, 0, 'cypres', 0.95], [19, 9, 'olive', 1.1], [24, 2, 'olive', 1], [22, -14, 'olive', 1.1], [27, -22, 'olive', 0.95], [19, -24, 'cypres', 0.9], [-19, 4, 'olive', 1], [-20, 14, 'olive', 0.9], [-3.6, -25.6, 'feuillu', 0.95], [9.2, -17.8, 'oranger', 1, H_COUR - H_MOSQUEE + 0.15]],
+    focus: [0, 9, -8], decor: { soir: { sobre: true, sol: 0.08, feuillesY: H_COUR, feuilles: [[-17, -19.4, 11, -13]], faces: [{ cap: PI, x: 0, z: -11.6, y: 5.6, l: 12, h: 12, saillie: 1.2 }] } },
     plan: [[[-W, -11], [W, -11], [W, 20], [-W, 20]], ...q.plan],
   });
   lieu.group.userData.fleuries = q.fleurs.map((p) => { const v = new THREE.Vector3(...p.p).applyMatrix4(s.monde); return { ...p, p: [v.x, v.y, v.z], cap: p.cap + place.cap }; });

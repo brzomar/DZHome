@@ -13,6 +13,8 @@ import type { Pack } from './denrees';
 export interface Fenetre { m: THREE.Matrix4; x: number; y: number; z: number; l: number; h: number; vitrine: boolean }
 /** Ce qu'un lieu fournit à l'ambiance du soir, en coordonnées locales. */
 export interface DecorSoir {
+  /** Hauteur du sol jonché de feuilles, au-dessus du terrain. */
+  feuillesY?: number;
   /** Sans cette liste, vitres, lampes et ombres au sol sont relevées sur le monument lui-même. */
   fenetres?: Fenetre[];
   /** Fenêtres sans photo de pièce : lumière chaude et voilages seulement (lieux de culte, bâtiments publics). */
@@ -169,7 +171,7 @@ export class Soir {
 
   /** Feuilles sèches poussées par le vent, plus serrées près des bordures. */
   private joncher(r: () => number) {
-    const auto = !!this.auto, w = new THREE.Vector3(), y0 = this.groupe.matrixWorld.elements[13], sol = (x: number, z: number) => { if (!auto) return this.d.sol + 0.012; w.set(x, 0, z).applyMatrix4(this.groupe.matrixWorld); return this.alentours.hauteur(w.x, w.z) - y0 + this.d.sol + 0.012; };
+    const auto = !!this.auto, w = new THREE.Vector3(), y0 = this.groupe.matrixWorld.elements[13], sol = (x: number, z: number) => { if (!auto) return this.d.sol + 0.012; w.set(x, 0, z).applyMatrix4(this.groupe.matrixWorld); return this.alentours.hauteur(w.x, w.z) - y0 + this.d.sol + (this.d.feuillesY ?? 0) + 0.012; };
     const g = new THREE.BufferGeometry(), n = { haute: 1800, moyenne: 420, basse: 220 }[this.level];
     g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.04, -0.62, 0.16, 0.1, -0.22, 0.2, 0.13, 0.12, 0, 0.02, 0.5, -0.19, 0.1, 0.1, -0.15, 0.07, -0.24, 0, 0.01, -0.05], 3)); g.setIndex([6, 1, 0, 6, 2, 1, 6, 3, 2, 6, 4, 3, 6, 5, 4, 6, 0, 5]); g.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7 }), h = new THREE.InstancedMesh(g, m, n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();

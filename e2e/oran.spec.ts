@@ -163,8 +163,8 @@ test('on choisit sa ville sur la carte du pays, puis on en change', async ({ pag
   await page.getByRole('button', { name: /^Oran/ }).click();
   await expect(page.locator('#chargement')).toContainText('En route vers Oran');
   // La carte du pays se dessine et sa lumière court le long des frontières.
-  await expect(page.locator('#chargement .trace svg')).toBeVisible();
-  expect(await page.locator('#chargement .tete').evaluate((e) => e.getAnimations().length)).toBe(1);
+  await expect(page.locator('#chargement .trace canvas')).toBeVisible();
+  const dessin = await page.screenshot(); await page.waitForTimeout(250); expect(page.workers()).toHaveLength(1); expect((await page.screenshot()).equals(dessin)).toBe(false);
   await expect(page.locator('#carte')).toBeVisible({ timeout: 60_000 });
   await expect(page).toHaveTitle(/Oran/);
   expect(await page.evaluate(() => __dz.save.look)).toBe('homme');

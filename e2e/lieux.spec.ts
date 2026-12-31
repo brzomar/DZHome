@@ -51,20 +51,19 @@ test('les sept lieux se visitent et s’entrent à pied', async ({ page }) => {
   expect(p.z).toBeLessThan(31);
   await poser(page, 'sidi-boumediene');
   // Escalier de Sidi Boumediene jusqu'aux vantaux de bronze.
-  p = await marche(page, [118, 29, 0.3], 0, 12);
+  p = await marche(page, [118, 31, 2], 0, 13);
   expect(p.z).toBeGreaterThan(60); expect(p.z).toBeLessThan(67); // les vantaux s'ouvrent, on contourne la fontaine et l'on entre dans la salle
   // La salle de prière s'ouvre sur la cour : nef centrale jusqu'au mihrab, galerie jusqu'au bas-côté, chaire, puis retour dehors.
-  p = await marche(page, [118, 52, 1.7], 0, 8); expect(p.z).toBeGreaterThan(65.5); expect(p.z).toBeLessThan(67);
+  p = await marche(page, [118, 52, 4.5], 0, 8); expect(p.z).toBeGreaterThan(65.5); expect(p.z).toBeLessThan(67);
   await expect.poll(() => page.evaluate(() => [__dz.enSalle, __dz.town.group.visible, !!__dz.dedans])).toEqual([true, false, false]);
   await expect(page.locator('#banniere')).toContainText('Salle de prière');
-  p = await marche(page, [110.6, 45, 1.7], 0, 9); expect(p.z).toBeGreaterThan(65.5);
-  p = await marche(page, [116.28, 62.5, 1.7], 0, 3); expect(p.z).toBeLessThan(65);
-  p = await marche(page, [121.6, 57, 1.7], Math.PI, 5); expect(p.z).toBeLessThan(46);
+  p = await marche(page, [110.6, 45, 4.5], 0, 9); expect(p.z).toBeGreaterThan(65.5);
+  p = await marche(page, [116.28, 62.5, 4.5], 0, 3); expect(p.z).toBeLessThan(65);
+  p = await marche(page, [121.6, 57, 4.5], Math.PI, 5); expect(p.z).toBeLessThan(46);
   await expect.poll(() => page.evaluate(() => [__dz.enSalle, __dz.town.group.visible])).toEqual([false, true]);
-  // Le quartier : la ruelle descend au carrefour, la montée longe les maisons, la porte verte et le passage mènent à la cour.
-  p = await marche(page, [87.1, 4.5, 0.3], 0.476, 4); expect(p.z).toBeGreaterThan(17); expect(p.x).toBeGreaterThan(92.5);
-  p = await marche(page, [93.8, 19, 0.3], -0.15, 6); expect(p.z).toBeGreaterThan(29); expect(p.z).toBeLessThan(34);
-  p = await marche(page, [92, 31, 0.3], Math.PI / 2, 12); expect(p.x).toBeGreaterThan(126); expect(p.x).toBeLessThan(132);
+  // Le quartier : tout droit depuis la borne, la ruelle monte, puis la porte verte et le passage mènent à la cour.
+  p = await marche(page, [73, 31, 0.3], Math.PI / 2, 5); expect(p.x).toBeGreaterThan(82); expect(p.y - 40).toBeGreaterThan(0.3);
+  p = await marche(page, [73, 31, 0.3], Math.PI / 2, 23); expect(p.x).toBeGreaterThan(125); expect(p.x).toBeLessThan(132); expect(p.y - 40).toBeGreaterThan(1.4);
   await poser(page, 'lalla-setti');
   // La balustrade de Lalla Setti protège du vide.
   p = await marche(page, [8, 256, 0.3], Math.PI, 5);
