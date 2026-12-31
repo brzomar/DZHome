@@ -27,6 +27,16 @@ export const fondu = (d: number, volume: boolean, si = 'true') => ({
 /** Un arbuste modèle de largeur `t`, avec son feuillage du pied s'il en a un. Un petit sujet (`petit`) a des feuilles plus courtes et plus serrées, et tient dans sa photo même vu d'en haut. */
 const gabarit = (t: number, fin: number, graine: number, port: Port): THREE.BufferGeometry => { const [s, k] = (t < 1.5 && port.petit) || [1, 1], e = fin > 1 ? s : (1 + s) / 2, g = tiges([{ p: [0, 0, 0], t: t * k }], fin, graine, { ...port, l: port.l * e, pas: port.pas * (s < 1 && fin < 2 ? 0.7 * e : 0.4 + 0.6 * s) }); return port.dessous ? mergeGeometries([g, gabarit(t, fin, graine + 1, port.dessous)]) : g; };
 
+/** Creuse des touffes sombres et en éclaire d'autres : sans ces masses, l'ombre s'éparpille feuille par feuille et l'arbuste paraît plat. Une feuille garde une seule couleur, dont dépend son rang d'ouverture. */
+const masser = (g: THREE.BufferGeometry, t: number, graine: number, force = 0.4) => {
+  const p = g.getAttribute('position'), c = g.getAttribute('color'), o = 6.28 / (0.3 + 0.2 * t); let r = -1, v = -1, k = 1;
+  for (let i = 0; i < p.count; i++) {
+    if (c.getX(i) !== r || c.getY(i) !== v) { r = c.getX(i); v = c.getY(i); const x = p.getX(i) * o + graine, y = p.getY(i) * o + graine * 1.7, z = p.getZ(i) * o; k = Math.min(1.75, Math.max(0.5, Math.exp(force * (Math.sin(x + 0.8 * Math.sin(z)) + Math.sin(z * 0.9 + 0.8 * Math.sin(y)) + 0.6 * Math.sin(y * 1.1 + x * 0.5)) - force * force * 0.6))); }
+    c.setXYZ(i, r * k, v * k, c.getZ(i) * k);
+  }
+  return g;
+};
+
 /** Arbustes en volume autour du visiteur : quelques gabarits par essence, reposés là où sont les photos les plus proches. */
 export class BuissonsProches {
   readonly group = new THREE.Group();
@@ -38,7 +48,7 @@ export class BuissonsProches {
 
   private lot(port: number, g: number) {
     const k = `${port}-${g}`; let m = this.lots.get(k);
-    if (!m) { m = new THREE.InstancedMesh(gabarit(GABARITS[g], this.fin, port * 7 + g, PORTS[port]), this.matiere, 48); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.lots.set(k, m); this.group.add(m); }
+    if (!m) { m = new THREE.InstancedMesh(masser(gabarit(GABARITS[g], this.fin, port * 7 + g, PORTS[port]), GABARITS[g], port * 7 + g, PORTS[port].masses), this.matiere, 48); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.lots.set(k, m); this.group.add(m); }
     return m;
   }
 
