@@ -9,6 +9,7 @@ import { leafTex } from '../world/textures';
 import { brise, buissonVrai, face, type Kind } from '../world/vegetation';
 import { TILE, type MatKey, type Materials } from './kit';
 import type { Landmark } from './types';
+import { massifs } from './oran/massifs';
 import type { DecorSoir } from './soir';
 import TEINTES from './teintes.json';
 
@@ -17,14 +18,14 @@ export const REALISTES = ['oran', 'tlemcen'];
 type Photo = keyof typeof TEINTES;
 /** Taille réelle, en mètres, de ce que montre chaque photo. */
 const METRES: Record<Photo, number> = { marble_01: 3.4, sandstone_cracks: 2, plastered_wall: 2.6, floor_pavement: 2.6, granite_tile_03: 2.4, asphalt_02: 4, roof_slates_02: 2.2, leafy_grass: 1.8, palm_tree_bark: 1.6, rough_linen: 1, red_brick: 1.4, rock_face_03: 4, stone_wall: 2.4, wood_planks: 1.5, clay_roof_tiles_02: 2.5, rocky_trail: 2.4, pine_bark: 2, painted_metal_shutter: 1.4, patterned_cobblestone: 5, large_floor_tiles_02: 2.4 };
-interface Recette { photo?: Photo; teinte: string; relief?: number; rugueux?: number; metal?: number; /** Salissures en bas des murs et coulures, de 0 à 1. */ sale?: number; /** Garde le motif dessiné, trop particulier pour une photo. */ motif?: boolean; /** Photo qui donne son grain à un motif dessiné. */ grain?: Photo; /** Reprend de la photo le relief seul. */ trame?: boolean; /** Reflète la place autour de lui. */ miroir?: number }
+interface Recette { photo?: Photo; teinte: string; relief?: number; rugueux?: number; metal?: number; /** Salissures en bas des murs et coulures, de 0 à 1. */ sale?: number; /** Garde le motif dessiné, trop particulier pour une photo. */ motif?: boolean; /** Photo qui donne son grain à un motif dessiné. */ grain?: Photo; /** Reprend de la photo le relief seul. */ trame?: boolean; /** Reflète la place autour de lui. */ miroir?: number; /** Petits carreaux par motif : chacun prend sa propre nuance. */ carreaux?: number; /** Gradins ou sable des arènes, dessinés d'après leur cercle. */ cercle?: 'gradins' | 'piste' }
 /** Teinte moyenne voulue pour chaque matière, relevée sur les photos de la place. */
 const RECETTES: Partial<Record<MatKey, Recette>> = {
   pierreBlonde: { photo: 'marble_01', teinte: '#d6b685', relief: 1.1, rugueux: 1.5, sale: 0.8 }, pierreBlanche: { photo: 'plastered_wall', teinte: '#dfcfae', relief: 0.9, sale: 0.9 },
-  chaux: { photo: 'plastered_wall', teinte: '#e9e2d2', relief: 0.7, sale: 0.7 }, murSafranPale: { photo: 'plastered_wall', teinte: '#dfc58c', relief: 1, sale: 1 }, enduitGris: { photo: 'plastered_wall', teinte: '#c9c1b2', relief: 1, sale: 1 },
-  beton: { photo: 'plastered_wall', teinte: '#a9a59b', relief: 1, sale: 0.6 }, betonSombre: { photo: 'plastered_wall', teinte: '#6f6b63', relief: 1, sale: 0.3 }, sable: { photo: 'plastered_wall', teinte: '#ceb07c', sale: 0.5 }, dome: { photo: 'plastered_wall', teinte: '#c08a45', relief: 0.7, sale: 0.5 },
+  chaux: { photo: 'plastered_wall', teinte: '#e9e2d2', relief: 0.7, sale: 0.7 }, murSafranPale: { photo: 'plastered_wall', teinte: '#dfc58c', relief: 1, sale: 1 }, enduitGris: { photo: 'plastered_wall', teinte: '#c2b9a8', relief: 1, sale: 1, cercle: 'gradins' }, piste: { photo: 'rocky_trail', teinte: '#c99a62', relief: 0.22, sale: 0.2, cercle: 'piste' },
+  beton: { photo: 'plastered_wall', teinte: '#a9a59b', relief: 1, sale: 0.6 }, betonSombre: { photo: 'plastered_wall', teinte: '#8d877b', relief: 1, sale: 0.7, cercle: 'gradins' }, sable: { photo: 'plastered_wall', teinte: '#ceb07c', sale: 0.5 }, dome: { photo: 'plastered_wall', teinte: '#c08a45', relief: 0.7, sale: 0.5 },
   paveGris: { photo: 'floor_pavement', teinte: '#a08f7c', relief: 1, sale: 0.9 }, dallePale: { photo: 'granite_tile_03', teinte: '#a89c8b', relief: 0.9, sale: 0.9 }, granit: { photo: 'granite_tile_03', teinte: '#989089', relief: 0.8, sale: 0.7 },
-  marbre: { photo: 'marble_01', teinte: '#d3c9b6', relief: 0.8, sale: 0.7 }, marbreRouge: { photo: 'marble_01', teinte: '#a9684c', relief: 0.4, rugueux: 0.7 }, bitume: { photo: 'asphalt_02', teinte: '#605d59', relief: 1, sale: 0.6 }, ardoise: { photo: 'roof_slates_02', teinte: '#56606a', relief: 1.2, sale: 0.4 }, gazon: { photo: 'leafy_grass', teinte: '#465f25', relief: 1.2 },
+  marbre: { photo: 'marble_01', teinte: '#d3c9b6', relief: 0.8, sale: 0.7 }, marbreRouge: { photo: 'marble_01', teinte: '#a9684c', relief: 0.4, rugueux: 0.7 }, bitume: { photo: 'asphalt_02', teinte: '#68605a', relief: 1, sale: 0.6 }, ardoise: { photo: 'roof_slates_02', teinte: '#56606a', relief: 1.2, sale: 0.4 }, gazon: { photo: 'leafy_grass', teinte: '#556f2b', relief: 1.2 },
   // Tlemcen : pisé, pierre taillée, stuc sculpté, faïences et parois rocheuses.
   pise: { motif: true, teinte: '#dfe4e6', grain: 'sandstone_cracks', sale: 1 }, pierre: { motif: true, teinte: '#e6e8e8', grain: 'sandstone_cracks', sale: 0.9 }, sculpte: { motif: true, teinte: '#dfe2e2', grain: 'sandstone_cracks', sale: 0.7 }, stuc: { motif: true, teinte: '#e6dfd2', grain: 'plastered_wall', sale: 0.5 }, stucOcre: { motif: true, teinte: '#e6dccb', grain: 'plastered_wall', sale: 0.5 },
   enduit: { photo: 'plastered_wall', teinte: '#bd9d72', relief: 1, sale: 0.9 }, zellige: { motif: true, teinte: '#e9e6de', rugueux: 0.16, miroir: 0.8, sale: 0.3 }, rosace: { motif: true, teinte: '#e9e6de', rugueux: 0.16, miroir: 0.8, sale: 0.3 }, turquoise: { teinte: '#3f9a7e', rugueux: 0.16, miroir: 0.8, sale: 0.4 }, vernis: { motif: true, teinte: '#d9ddd6', rugueux: 0.24, miroir: 0.8, sale: 0.5 },
@@ -32,10 +33,10 @@ const RECETTES: Partial<Record<MatKey, Recette>> = {
   travertin: { photo: 'rock_face_03', teinte: '#b39a7c', relief: 1.1 }, falaise: { photo: 'rock_face_03', teinte: '#a68061', relief: 1.4 }, humide: { photo: 'rock_face_03', teinte: '#5d5a4e', relief: 1.5, rugueux: 0.6 }, grotte: { photo: 'rock_face_03', teinte: '#b3a591', relief: 0.65 },
   // Santa Cruz, front de mer, arènes, Disco Maghreb, la Bastille et la cathédrale.
   murPeche: { photo: 'plastered_wall', teinte: '#d9ac82', sale: 0.8 }, creme: { photo: 'plastered_wall', teinte: '#dcc294', sale: 0.8 }, ocre: { photo: 'plastered_wall', teinte: '#cb9a66', sale: 0.8 }, murDeco: { photo: 'plastered_wall', teinte: '#ddd8cc', relief: 0.8, sale: 0.9 }, murDecoGris: { photo: 'plastered_wall', teinte: '#bdb9b0', relief: 0.8, sale: 0.9 },
-  murCitron: { photo: 'plastered_wall', teinte: '#d9be45', sale: 0.8 }, murSafran: { photo: 'plastered_wall', teinte: '#dca544', sale: 0.8 }, roseVif: { photo: 'plastered_wall', teinte: '#a5696e', sale: 0.8 }, rosePale: { photo: 'plastered_wall', teinte: '#c99b98', sale: 0.8 }, bandeVerte: { photo: 'plastered_wall', teinte: '#3a6b57', sale: 0.6 }, ocreRouge: { photo: 'plastered_wall', teinte: '#a4624f', sale: 0.8 }, gradinRouge: { photo: 'plastered_wall', teinte: '#ad8172', sale: 0.7 }, zinc: { photo: 'plastered_wall', teinte: '#8a96a0', relief: 0.4, metal: 0.35, rugueux: 0.75, sale: 0.7 },
+  murCitron: { photo: 'plastered_wall', teinte: '#d9be45', sale: 0.8 }, murSafran: { photo: 'plastered_wall', teinte: '#dca544', sale: 0.8 }, roseVif: { photo: 'plastered_wall', teinte: '#a5696e', sale: 0.8 }, rosePale: { photo: 'plastered_wall', teinte: '#c99b98', sale: 0.8 }, bandeVerte: { photo: 'plastered_wall', teinte: '#3a6b57', sale: 0.6 }, ocreRouge: { photo: 'plastered_wall', teinte: '#a4624f', sale: 0.8, cercle: 'gradins' }, gradinRouge: { photo: 'plastered_wall', teinte: '#ad8172', sale: 0.7, cercle: 'gradins' }, zinc: { photo: 'plastered_wall', teinte: '#8a96a0', relief: 0.4, metal: 0.35, rugueux: 0.75, sale: 0.7 },
   gres: { photo: 'marble_01', teinte: '#c69f6d', relief: 1.3, rugueux: 1.6, sale: 0.9 }, briqueJaune: { photo: 'red_brick', teinte: '#c29a58', relief: 1.1, sale: 0.6 }, brique: { photo: 'red_brick', teinte: '#a2563b', relief: 0.9, sale: 0.5 }, moellon: { photo: 'stone_wall', teinte: '#a07c56', relief: 1.2, sale: 0.6 }, opus: { photo: 'stone_wall', teinte: '#a99c88', relief: 1, sale: 0.4 }, roche: { photo: 'rock_face_03', teinte: '#a48a6c', relief: 1.4 }, tuile: { photo: 'clay_roof_tiles_02', teinte: '#a8613f', relief: 1.2, sale: 0.4 },
-  bois: { photo: 'wood_planks', teinte: '#7a5233', relief: 0.8, sale: 0.2 }, brun: { photo: 'wood_planks', teinte: '#523628', relief: 0.8, sale: 0.3 }, rideau: { photo: 'painted_metal_shutter', teinte: '#93928c', metal: 0.3, sale: 0.8 }, rideauUse: { photo: 'painted_metal_shutter', teinte: '#7b7164', metal: 0.2, sale: 1 }, dalle: { motif: true, teinte: '#ffffff', sale: 0.7 }, paveRose: { photo: 'floor_pavement', teinte: '#a38a7b', sale: 0.7 },
-  tomette: { motif: true, teinte: '#ffffff', sale: 0.6 }, carrelage: { motif: true, teinte: '#ffffff', rugueux: 0.6, sale: 1 }, paveBleu: { photo: 'large_floor_tiles_02', teinte: '#97948f', relief: 1, sale: 0.8 }, paveJaune: { photo: 'large_floor_tiles_02', teinte: '#c0a066', relief: 1, sale: 0.8 }, bronze: { motif: true, teinte: '#ffffff', rugueux: 0.4, metal: 0.7, miroir: 1 },
+  bois: { photo: 'wood_planks', teinte: '#7a5233', relief: 0.8, sale: 0.2 }, brun: { photo: 'wood_planks', teinte: '#523628', relief: 0.8, sale: 0.3 }, rideau: { photo: 'painted_metal_shutter', teinte: '#93928c', metal: 0.3, sale: 0.8 }, rideauUse: { photo: 'painted_metal_shutter', teinte: '#7b7164', metal: 0.2, sale: 1 }, dalle: { motif: true, teinte: '#d9cdbb', grain: 'granite_tile_03', sale: 1, carreaux: 8 }, paveRose: { photo: 'floor_pavement', teinte: '#a38a7b', sale: 0.7 },
+  tomette: { motif: true, teinte: '#bcc4bb', grain: 'granite_tile_03', sale: 0.9, carreaux: 8 }, carrelage: { motif: true, teinte: '#ece0d6', rugueux: 0.6, sale: 1, carreaux: 8 }, paveBleu: { photo: 'large_floor_tiles_02', teinte: '#97948f', relief: 1, sale: 0.8 }, paveJaune: { photo: 'large_floor_tiles_02', teinte: '#c0a066', relief: 1, sale: 0.8 }, bronze: { motif: true, teinte: '#ffffff', rugueux: 0.4, metal: 0.7, miroir: 1 },
   volet: { teinte: '#54788a', rugueux: 0.65, sale: 0.7 }, voletGris: { teinte: '#737069', rugueux: 0.7, sale: 0.8 }, bleuPorte: { teinte: '#36506a', rugueux: 0.55, sale: 0.5 }, rouge: { teinte: '#94392a', rugueux: 0.6, sale: 0.6 }, jaune: { teinte: '#cf9b28', rugueux: 0.45, sale: 0.4 }, azur: { teinte: '#3a739e', rugueux: 0.5, sale: 0.5 }, cobalt: { teinte: '#1f3266', rugueux: 0.18, miroir: 0.7 }, fonte: { teinte: '#1c4336', rugueux: 0.45, metal: 0.5, sale: 0.4 }, laiton: { teinte: '#b98a3f', rugueux: 0.3, metal: 0.95, miroir: 1 }, sardine: { teinte: '#aab7bf', rugueux: 0.2, metal: 0.7, miroir: 1 }, mer: { teinte: '#14506f', rugueux: 0.22, miroir: 0.7 },
   toileRouge: { photo: 'rough_linen', trame: true, teinte: '#ab3e2b', relief: 0.6, sale: 0.5 }, toileVerte: { photo: 'rough_linen', trame: true, teinte: '#2b6e4e', relief: 0.6, sale: 0.5 }, toileBleue: { photo: 'rough_linen', trame: true, teinte: '#2c628f', relief: 0.6, sale: 0.5 }, toileJaune: { photo: 'rough_linen', trame: true, teinte: '#cc9d38', relief: 0.6, sale: 0.5 }, toileBlanche: { photo: 'rough_linen', trame: true, teinte: '#ddd7c9', relief: 0.6, sale: 0.6 }, bache: { photo: 'rough_linen', trame: true, teinte: '#70404a', relief: 0.6, sale: 0.5 },
   lion: { teinte: '#33463a', rugueux: 0.42, metal: 0.85, sale: 0.5, miroir: 1 }, bronzeNoir: { teinte: '#343b37', rugueux: 0.42, metal: 0.8, sale: 0.4, miroir: 1 }, or: { teinte: '#c9933f', rugueux: 0.34, metal: 0.9, miroir: 1 }, fer: { teinte: '#5a5c5c', rugueux: 0.42, metal: 0.8, sale: 0.3 }, mat: { teinte: '#87929a', rugueux: 0.45, metal: 0.55, sale: 0.4 },
@@ -63,17 +64,18 @@ function bruit() {
 /** Usure : teinte jamais tout à fait égale, pied des murs sali, coulures verticales. */
 /** Laine chinée des vêtements, dans l'ambiance du soir. */
 export const laine = { value: 0 };
-const sol = { value: 0 }, dehors = { value: 1 };
+const sol = { value: 0 }, dehors = { value: 1 }, centre = { value: new THREE.Vector2() };
 /** Sur téléphone, l'usure se contente d'une lecture de moins. */
 let leger = false;
 const MONDE = { sommet: (s: string) => 'varying vec3 vMonde;\n' + s.replace('#include <project_vertex>', '#include <project_vertex>\n vec4 mondeR = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n mondeR = instanceMatrix * mondeR;\n#endif\n vMonde = (modelMatrix * mondeR).xyz;') };
-function user(m: THREE.Material, sale: number, facade?: { photo: THREE.Texture; moyenne: number[] }, vitre = false, grain?: { photo: THREE.Texture; moyenne: number[]; metres: number }) {
+function user(m: THREE.Material, sale: number, facade?: { photo: THREE.Texture; moyenne: number[] }, vitre = false, grain?: { photo: THREE.Texture; moyenne: number[]; metres: number }, plus: { enduit?: boolean; carreaux?: number; cercle?: 'gradins' | 'piste' } = {}) {
   m.onBeforeCompile = (s) => {
+    s.uniforms.uCentre = centre;
     s.uniforms.uSale = { value: sale }; s.uniforms.uSol = sol; s.uniforms.uDehors = dehors; s.uniforms.uBruit = { value: bruit() };
     if (grain) { s.uniforms.uEnduit = { value: grain.photo }; s.uniforms.uMoyenne = { value: new THREE.Vector3(...grain.moyenne) }; }
     if (facade) { s.uniforms.uEnduit = { value: facade.photo }; s.uniforms.uMoyenne = { value: new THREE.Vector3(...facade.moyenne) }; }
     s.vertexShader = facade ? 'attribute float aBaie; varying float vBaieR; varying vec3 vMurR;\n' + MONDE.sommet(s.vertexShader).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vMurR = objectNormal; vBaieR = aBaie;') : MONDE.sommet(s.vertexShader);
-    s.fragmentShader = `varying vec3 vMonde; uniform float uSale, uSol, uDehors; uniform sampler2D uBruit;${facade ? ' uniform sampler2D uEnduit; uniform vec3 uMoyenne; float vitreR = 0.; varying float vBaieR; varying vec3 vMurR; vec3 soirV = vec3(0.); uniform sampler2D uPieces; uniform vec3 uNord; uniform vec3 uSoleil;' : grain ? ' uniform sampler2D uEnduit; uniform vec3 uMoyenne; float grainR;\n' + PLIS : ''}\n` + s.fragmentShader.replace('#include <color_fragment>', `${facade ? 'if (revR > .5) diffuseColor.rgb = vec3(.8, .77, .7); float clairR = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); vitreR = smoothstep(.07, .035, clairR) * step(diffuseColor.r, diffuseColor.b);' : ''}
+    s.fragmentShader = `varying vec3 vMonde; uniform float uSale, uSol, uDehors; uniform vec2 uCentre; uniform sampler2D uBruit;${facade ? ' uniform sampler2D uEnduit; uniform vec3 uMoyenne; float vitreR = 0.; varying float vBaieR; varying vec3 vMurR; vec3 soirV = vec3(0.); uniform sampler2D uPieces; uniform vec3 uNord; uniform vec3 uSoleil;' : grain ? ' uniform sampler2D uEnduit; uniform vec3 uMoyenne; float grainR;\n' + PLIS : ''}\n` + s.fragmentShader.replace('#include <color_fragment>', `${facade ? 'if (revR > .5) diffuseColor.rgb = vec3(.8, .77, .7); float clairR = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); vitreR = smoothstep(.07, .035, clairR) * step(diffuseColor.r, diffuseColor.b);' : ''}
       #include <color_fragment>
       vec3 nR = normalize(cross(dFdx(vMonde), dFdy(vMonde))); float mur = smoothstep(.35, .8, 1. - abs(nR.y)), hR0 = vMonde.y - uSol, saleR = uSale * uDehors;
       float tR = abs(nR.x) > abs(nR.z) ? vMonde.z : vMonde.x; vec2 pR = mix(vMonde.xz, vec2(tR, vMonde.y), step(.5, mur)); float gR = texture2D(uBruit, pR * .11).r${leger ? '' : ' * .6 + texture2D(uBruit, pR * .73).g * .4'};
@@ -83,7 +85,8 @@ function user(m: THREE.Material, sale: number, facade?: { photo: THREE.Texture; 
       ${facade ? PIECE_VILLE : ''}
       ${vitre ? RIDEAUX : ''}
       ${grain ? `vec3 phR = texture2D(uEnduit, pR / ${grain.metres.toFixed(2)}).rgb / uMoyenne; grainR = dot(phR, vec3(.333)); diffuseColor.rgb *= mix(vec3(1.), mix(vec3(grainR), phR, .5), .8);` : ''}
-      diffuseColor.rgb *= mix(1., .8 + gR * .4, .35 + saleR * .4) * (1. - saleR * vec3(.4, .43, .47) * pied) * (1. - saleR * vec3(.17, .19, .22) * coule) * (1. - saleR * .2 * tache);`);
+      diffuseColor.rgb *= mix(1., .8 + gR * .4, .35 + saleR * .4) * (1. - saleR * vec3(.4, .43, .47) * pied) * (1. - saleR * vec3(.17, .19, .22) * coule) * (1. - saleR * .2 * tache);
+      ${plus.enduit ? ECAILLES : ''}${plus.carreaux ? `{ vec2 cR = floor(vMapUv * ${plus.carreaux.toFixed(1)}); float hR = fract(sin(dot(cR, vec2(12.9898, 78.233))) * 43758.5453); diffuseColor.rgb *= mix(vec3(.8, .79, .77), vec3(1.1, 1.08, 1.04), hR); }` : ''}${plus.cercle === 'gradins' ? GRADINS : plus.cercle === 'piste' ? PISTE : ''}`);
     if (facade) {
       s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `${EMBRASURE}\n vec4 texR = textureGrad(map, mapR, dFdx(vMapUv), dFdy(vMapUv)); diffuseColor *= texR;`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .06, vitreR);')
@@ -92,8 +95,22 @@ function user(m: THREE.Material, sale: number, facade?: { photo: THREE.Texture; 
     if (grain && !leger) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = froisser(normal, grainR * .008 * smoothstep(16., 3., length(vViewPosition)), -vViewPosition, faceDirection);');
     ombrer(s, 'nR', facade ? 'reflectedLight.directDiffuse *= 1. - ombR * .95; reflectedLight.directSpecular *= 1. - ombR; reflectedLight.indirectDiffuse *= 1. - max(revR * .35, step(.1, creuxR) * step(1., length(mapR - vMapUv) * 1e5) * .3);' : '');
   };
-  m.customProgramCacheKey = () => (facade ? 'usure-facade' : vitre ? 'usure-vitre' : grain ? `grain${grain.metres}` : 'usure');
+  m.customProgramCacheKey = () => (facade ? 'usure-facade' : vitre ? 'usure-vitre' : grain ? `grain${grain.metres}` : 'usure') + (plus.enduit ? '-ecailles' : '') + (plus.carreaux ? `-c${plus.carreaux}` : '') + (plus.cercle ?? '');
 }
+/** Vieil enduit : quelques reprises au pied des murs, et passages de peinture d'un ton voisin. */
+const ECAILLES = `
+      { float eR = texture2D(uBruit, pR * .043 + .37).g * .62 + texture2D(uBruit, pR * .37 + .11).a * .3 + (gR - .5) * .3, seuil = .77 - .11 * smoothstep(1.6, .1, hR0) * smoothstep(-1., 0., hR0) + (1. - saleR) * .1, w = max(fwidth(eR), .004), nu = smoothstep(seuil - w, seuil + w, eR) * mur * uDehors;
+        float bordE = smoothstep(.022, 0., abs(eR - seuil)) * mur * uDehors, lumE = dot(diffuseColor.rgb, vec3(.3, .55, .15)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lumE) * vec3(1.05, .93, .78) * (.78 + gR * .3), nu * .4) * (1. - bordE * .1);
+        diffuseColor.rgb *= 1. + .13 * (smoothstep(.47, .5, texture2D(uBruit, pR * .029 + .7).b) - .5) * mur; }`;
+/** Gradins de béton : crasse au pied de chaque marche, nez usé et clair, joints de coulage, coulures de pluie. Cotes de src/landmarks/oran/arenes.ts. */
+const GRADINS = `
+      { vec2 cG = vMonde.xz - uCentre; float qG = length(cG), hautG = step(29.5, qG), HG = mix(.42, .66, hautG), fy = fract((hR0 - mix(1.5, 8.18, hautG)) / HG), fr = fract((qG - mix(18., 29.68, hautG)) / .84), netG = smoothstep(.5, .12, max(fwidth(qG) / .84, fwidth(hR0) / HG));
+        if (qG > 17.5 && qG < 36.5 && hR0 > 1.4) { float contreG = mix(.5, 1.06, smoothstep(0., .5, fy)) + .3 * smoothstep(.84, .93, fy), giron = mix(1.14, .62, smoothstep(.45, 1., fr)) + .16 * smoothstep(.12, .05, fr); diffuseColor.rgb *= mix(.86, mix(giron, contreG, step(.5, mur)), netG);
+          float aG = atan(cG.x, cG.y), jG = abs(fract(aG * 7.9577) - .5), gG = texture2D(uBruit, vec2(aG * 5., qG * .05)).g; diffuseColor.rgb *= (1. - .3 * smoothstep(.496, .4985, jG) * netG) * mix(.72, 1.14, smoothstep(.3, .68, gG)); } }`;
+/** Sable de la piste : cercles laissés par le râteau, traces de pas et zones humides plus sombres. */
+const PISTE = `
+      { vec2 cP = vMonde.xz - uCentre; float qP = length(cP), rP = texture2D(uBruit, vMonde.xz * .09).g, netP = smoothstep(.09, .02, fwidth(qP)); diffuseColor.rgb *= 1. + .11 * sin(qP * 34. + rP * 14.) * netP * smoothstep(.3, .55, rP);
+        diffuseColor.rgb *= mix(vec3(.66, .61, .56), vec3(1.12, 1.1, 1.05), smoothstep(.28, .7, texture2D(uBruit, vMonde.xz * .034 + .4).r)); diffuseColor.rgb *= 1. - .14 * smoothstep(.55, .75, texture2D(uBruit, vMonde.xz * .31).b + texture2D(uBruit, vMonde.zx * .057).a * .4 - .2); diffuseColor.rgb *= 1. - .3 * smoothstep(1.6, 0., abs(qP - 15.4)); }`;
 /** Plis d'une étoffe qui tombe : d'abord serrés et discrets, ils s'ouvrent vers l'ourlet ; rien sur la patte de devant. */
 const TOMBE = `float tombeR(vec2 u){ float w = textureLod(uBruit, vec2(u.x * 2., u.y * .35), 0.).r, k = sin(u.x * 62.83 + w * 9.) * .5 + .5; return mix(.5, pow(k, .7), smoothstep(.95, .25, u.y) * smoothstep(.015, .08, min(u.x, 1. - u.x)) * (.35 + w * .9)); }`;
 /** Grands plis tombants et petits froissés d'un vêtement, et leur relief. */
@@ -101,7 +118,7 @@ const PLIS = `float plisR(vec2 u){ return texture2D(uBruit, u * vec2(3., 1.2) + 
   ${TOMBE}
   vec3 froisser(vec3 n, float h, vec3 p, float f){ vec3 a = dFdx(p), b = dFdy(p), r1 = cross(b, n), r2 = cross(n, a); float d = dot(a, r1) * f; vec3 g = sign(d) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(d) * n - g); }\n`;
 /** Sol naturel : photo de terre à deux échelles, et roche projetée sur les pentes, sans étirement. */
-function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: THREE.Texture | null) {
+function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: THREE.Texture | null, maquis: boolean) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uRoche = { value: roche }; if (relief) s.uniforms.uRelief = { value: relief }; s.uniforms.uMS = { value: new THREE.Vector3(...TEINTES.rocky_trail) }; s.uniforms.uMR = { value: new THREE.Vector3(...TEINTES.rock_face_03) };
     s.vertexShader = 'varying vec3 vPente;\n' + MONDE.sommet(s.vertexShader).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vPente = objectNormal;');
@@ -110,13 +127,14 @@ function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: TH
       vec3 nP = normalize(vPente); rocR = smoothstep(.1, .3, 1. - nP.y); axeR = pow(abs(nP.xz), vec2(3.)); axeR /= axeR.x + axeR.y + 1e-4;
       vec3 terreR = texture2D(map, vMapUv).rgb / uMS; terreR = mix(terreR, vec3(1.), smoothstep(25., 120., -(viewMatrix * vec4(vMonde, 1.)).z) * .6) * mix(vec3(1.), texture2D(map, vMapUv.yx * .061 + .31).rgb / uMS, .6);
       vec3 rocheR = mix(vec3(1.), parois(uRoche, 4.).rgb / uMR, .75) * mix(vec3(1.), parois(uRoche, 46.).rgb / uMR, .7);
-      diffuseColor.rgb *= mix(terreR, rocheR, rocR) * .56;`); if (relief) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `vec3 lisseR = normal;
+      diffuseColor.rgb *= mix(terreR, rocheR, rocR) * vec3(.57, .6, .585);${maquis ? `
+      { float dT = distance(vMonde, cameraPosition); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .088, .036) * (.55 + .9 * dot(rocheR, vec3(.333))), smoothstep(-165., -215., vMonde.x) * smoothstep(120., 420., dT) * .8); }` : ''}`); if (relief) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `vec3 lisseR = normal;
       #include <normal_fragment_maps>
       vec2 bR = (parois(uRelief, 4.).xy * 2. - 1.) * 1.1 + (parois(uRelief, 46.).xy * 2. - 1.) * 1.2;
       normal = normalize(mix(normal, lisseR + (viewMatrix * vec4(bR.x * axeR.y, bR.y, bR.x * axeR.x, 0.)).xyz, rocR));`);
     ombrer(s, 'nP');
   };
-  m.customProgramCacheKey = () => (relief ? 'terrain' : 'terrain-leger');
+  m.customProgramCacheKey = () => (relief ? 'terrain' : 'terrain-leger') + (maquis ? '-maquis' : '');
 }
 /** Ombre douce, lueurs et brume du soir, sans usure. */
 function ombreSeule(m: THREE.Material) { m.onBeforeCompile = (s) => { s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'normalize(cross(dFdx(vMonde), dFdy(vMonde)))'); }; m.customProgramCacheKey = () => 'ombre-seule'; }
@@ -187,7 +205,7 @@ export class Realiste {
     const t = this.planche; if (!t) return undefined;
     return (k: Kind) => {
       const cle = k === 'pin' ? 'pin' : k === 'olive' ? 'olive' : k === 'buisson' ? 'buisson' : 'feuille'; if (this.flores.has(cle)) return this.flores.get(cle)!;
-      const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: this.level === 'haute' ? 0.12 : 0.5, alphaToCoverage: this.level === 'haute', side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 }); m.color.setRGB(...({ pin: [1.75, 2.35, 1.7], olive: [1.9, 2.3, 2.1], buisson: [1.6, 2.05, 1.5], feuille: [1.5, 2.25, 1.6] } as Record<string, [number, number, number]>)[cle]);
+      const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: this.level === 'haute' ? 0.12 : 0.5, alphaToCoverage: this.level === 'haute', side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 }); m.color.setRGB(...({ pin: [1.75, 2.35, 1.7], olive: [1.9, 2.3, 2.1], buisson: [1.1, 1.5, 1.15], feuille: [1.5, 2.25, 1.6] } as Record<string, [number, number, number]>)[cle]);
       face(m); const avant = m.onBeforeCompile;
       m.onBeforeCompile = (s, r) => { avant(s, r); s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .1; reflectedLight.indirectSpecular *= .2;
           #if NUM_DIR_LIGHTS > 0
@@ -215,7 +233,7 @@ export class Realiste {
     if (r.rugueux !== undefined) m.roughness = r.photo && detaillee ? r.rugueux : Math.min(1, r.rugueux); if (r.metal !== undefined) m.metalness = r.metal;
     if (r.miroir) { m.envMapIntensity = r.miroir; this.miroirs.add(m); }
     // Sur téléphone, seules les grandes surfaces reçoivent l'usure.
-    if (cle !== 'eau' && cle !== 'mer' && (this.level === 'haute' || (r.photo && !r.trame) || r.motif || cle === 'carreau')) user(m, r.sale ?? 0.2, undefined, cle === 'carreau', grain);
+    if (cle !== 'eau' && cle !== 'mer' && (this.level === 'haute' || (r.photo && !r.trame) || r.motif || cle === 'carreau')) user(m, r.sale ?? 0.2, undefined, cle === 'carreau', grain, { enduit: r.photo === 'plastered_wall' && !r.cercle && (r.sale ?? 0) >= 0.6, carreaux: r.carreaux, cercle: r.cercle });
     // Les petites pièces d'Oran gardent au moins leur ombre douce et la brume du soir.
     else if (this.cite === 'oran' && cle !== 'eau' && cle !== 'mer') ombreSeule(m);
     this.poser(de, m);
@@ -229,9 +247,9 @@ export class Realiste {
       m.envMapIntensity = 1; this.miroirs.add(m); user(m, 0.7, { photo: await this.photo('plastered_wall', 'diff'), moyenne: TEINTES.plastered_wall });
     } else if (k === 'terrain') {
       const [map, normalMap, roche, relief] = await Promise.all([this.photo('rocky_trail', 'diff', false), this.photo('rocky_trail', 'nor', false), this.photo('rock_face_03', 'diff', false), this.level === 'haute' ? this.photo('rock_face_03', 'nor', false) : null]);
-      m.map = map.clone(); m.normalMap = normalMap.clone(); for (const t of [m.map, m.normalMap]) t.repeat.setScalar(7 / METRES.rocky_trail); m.bumpMap = null; terrain(m, roche, relief);
+      m.map = map.clone(); m.normalMap = normalMap.clone(); for (const t of [m.map, m.normalMap]) t.repeat.setScalar(7 / METRES.rocky_trail); m.bumpMap = null; terrain(m, roche, relief, this.cite === 'oran');
     } else {
-      const [id, teinte, taille] = ({ asphalte: ['asphalt_02', '#63605c', 5], trottoir: ['floor_pavement', '#aa9b86', 5], pave: ['patterned_cobblestone', '#8d8172', 5], terre: ['rocky_trail', '#b39a78', 5], toit: ['clay_roof_tiles_02', '#a8613f', 2.6] } as Record<string, [Photo, string, number]>)[k];
+      const [id, teinte, taille] = ({ asphalte: ['asphalt_02', '#6b625b', 5], trottoir: ['floor_pavement', '#aa9b86', 5], pave: ['patterned_cobblestone', '#8d8172', 5], terre: ['rocky_trail', '#b39a78', 5], toit: ['clay_roof_tiles_02', '#a8613f', 2.6] } as Record<string, [Photo, string, number]>)[k];
       await this.regler(m, id, teinte, taille / METRES[id], 1, id !== 'rocky_trail' && id !== 'clay_roof_tiles_02'); user(m, 0.5);
     }
     this.poser(de, m);
@@ -244,6 +262,7 @@ export class Realiste {
   }
 
   private async construire(id: string, lieu: Landmark, salle: MatKey[], renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera) {
+    this.centres.set(id, id === 'arenes' ? new THREE.Vector2(lieu.group.position.x, lieu.group.position.z) : new THREE.Vector2(1e5, 1e5));
     const avant = new Set(this.echange.values()), noms = new Map(Object.entries(this.mats).map(([k, m]) => [m as THREE.Material, k as MatKey])), vues = new Set<THREE.Material>(salle.map((k) => this.mats[k])), monde = new Set<THREE.MeshStandardMaterial>(), taches: Promise<unknown>[] = [];
     lieu.group.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material; if (m && !Array.isArray(m)) vues.add(this.inverse.get(m) ?? m); });
     this.monde.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; if (m?.userData?.monde) monde.add(m); });
@@ -263,11 +282,17 @@ export class Realiste {
     await Promise.all(taches);
     if (!this.rues) {
       const r = this.rues = moulures(this.ville, this.level); user(r.mats[0], 0.45); user(r.mats[1], 0); r.group.visible = false; this.ville.group.add(r.group);
+      // Bougainvillées et balcons fleuris, à Oran où les plantes sont photographiées.
+      if (this.flore && r.plantes.length) {
+        const o = new THREE.Mesh(buissonVrai(r.plantes, 12), this.flore('buisson')); o.receiveShadow = true; const fl = r.plantes.filter((p) => p.fleurs), k = this.level === 'haute' ? 46 : 14;
+        const roses = ['#c2187a', '#d62f8c', '#b01468', '#e0559f'].map((c) => new THREE.Color(c)), f = massifs(fl.map(({ p, t }): [number, number, number] => [p[0], p[2], t * 1.05]), () => 0, k, roses, this.level === 'haute' ? 1.55 : 2.2), a = f.instanceMatrix.array as Float32Array;
+        fl.forEach(({ p }, i) => { for (let q = 0; q < k; q++) a[(i * k + q) * 16 + 13] += p[1]; }); f.frustumCulled = false; this.jardins.add(o, f); this.jardins.name = 'jardins'; this.ville.group.add(this.jardins);
+      }
       if (this.level !== 'haute') r.group.traverse((o) => { o.receiveShadow = this.level === 'moyenne'; o.castShadow = false; });
     }
     const details = new THREE.Group(), caches: THREE.Object3D[] = [], d = lieu.decor; details.name = 'realiste'; details.visible = false;
     if (d?.marches) this.arrondir(details, d.marches);
-    if (this.level !== 'basse') this.semer(details, lieu.group, this.level === 'haute' ? 14 : 4);
+    if (this.level !== 'basse') this.semer(details, lieu.group, this.level === 'haute' ? 24 : 7);
     if (d?.fines) this.affiner(details, lieu.group, d.fines, caches);
     this.buissonner(details, lieu.group, caches);
     lieu.group.add(details); lieu.group.updateMatrixWorld(true);
@@ -278,6 +303,12 @@ export class Realiste {
     for (const m of [...this.echange.values(), ...Object.values(this.troncs), ...(avant.size ? [] : this.rues.mats)]) if (!avant.has(m)) { const o = new THREE.Mesh(g, m); o.receiveShadow = true; essai.add(o); }
     const pret = renderer.compileAsync(essai, cam, scene); renderer.toneMapping = THREE.AgXToneMapping; await pret; g.dispose();
   }
+
+  /** Plantes des façades de la ville. */
+  private jardins = new THREE.Group();
+  private centres = new Map<string, THREE.Vector2>();
+  /** Matière du terrain, à la version affichée. */
+  terre(monde: THREE.Object3D) { let t!: THREE.Material; monde.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material, de = m && (this.inverse.get(m) ?? m); if (de?.userData?.monde === 'terrain') t = m; }); return t; }
 
   /** Prépare en tâche de fond les programmes de tout ce qui est visible : une fois pour la prise des reflets, une fois pour l'écran. Sans cela, la première image fige l'appareil. */
   async chauffer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, ciel: THREE.Texture | null, ecran: boolean) {
@@ -305,7 +336,7 @@ export class Realiste {
     for (const f of fines) {
       groupe.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (f.nom ? m.name === f.nom : m.material === this.mats[f.cle!])) caches.push(m); });
       const m = new THREE.MeshStandardMaterial({ color: f.nom ? '#58752f' : '#6d8674', side: THREE.DoubleSide, roughness: 0.55 }); if (this.level === 'haute') user(m, 0);
-      const o = new THREE.Mesh(f.geo({ haute: 8, moyenne: 5, basse: 4 }[this.level]), m); o.castShadow = this.level === 'haute'; o.receiveShadow = true; details.add(o);
+      const o = new THREE.Mesh(f.geo({ haute: 8, moyenne: 5, basse: 4 }[this.level]), m); o.receiveShadow = true; details.add(o);
     }
   }
 
@@ -354,7 +385,7 @@ export class Realiste {
       }
     });
     if (!places.size) return;
-    for (let i = 0; i < 16; i++) { const a = r() * 6.28, e = r() * 0.17, x = Math.cos(a) * e, z = Math.sin(a) * e, h = 0.07 + r() * 0.13, w = 0.005 + r() * 0.005, t = r() * 6.28, dx = Math.cos(t) * w, dz = Math.sin(t) * w; pos.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + (r() - 0.5) * 0.12, h, z + (r() - 0.5) * 0.12); for (let k = 0; k < 3; k++) { nor.push(0, 1, 0); const c = k === 2 ? 1.5 : 0.6; col.push(c * (0.9 + r() * 0.25), c, c * 0.8); } }
+    for (let i = 0; i < 16; i++) { const a = r() * 6.28, e = r() * 0.17, x = Math.cos(a) * e, z = Math.sin(a) * e, h = 0.08 + r() * 0.15, w = 0.006 + r() * 0.006, t = r() * 6.28, dx = Math.cos(t) * w, dz = Math.sin(t) * w; pos.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + (r() - 0.5) * 0.12, h, z + (r() - 0.5) * 0.12); for (let k = 0; k < 3; k++) { nor.push(0, 1, 0); const c = k === 2 ? 1.95 : 0.75; col.push(c * (0.9 + r() * 0.25), c, c * 0.8); } }
     const g = new THREE.BufferGeometry(); for (const [k, v] of [['position', pos], ['normal', nor], ['color', col]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3));
     const m = new THREE.MeshStandardMaterial({ color: '#557428', vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }); brise(m, 'position.y * .1');
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
@@ -378,19 +409,19 @@ export class Realiste {
   /** Affiche le mode sur toute la ville, réglé pour un lieu : altitude du sol et point de reflet. */
   appliquer(id: string, y: number, oeil: [number, number, number]) {
     this.changer(this.monde, this.echange);
-    this.lieu = id; sol.value = y; this.oeil.copy(this.ajouts.get(id)!.reflets ?? this.oeil.set(...oeil)); this.heure = -99;
+    centre.value.copy(this.centres.get(id)!); this.lieu = id; sol.value = y; this.oeil.copy(this.ajouts.get(id)!.reflets ?? this.oeil.set(...oeil)); this.heure = -99;
     for (const [k, a] of this.ajouts) a.details.visible = k === id;
-    this.rues!.group.visible = true; for (const [k, a] of this.ajouts) for (const o of a.caches) o.visible = k !== id;
+    this.rues!.group.visible = this.jardins.visible = true; for (const [k, a] of this.ajouts) for (const o of a.caches) o.visible = k !== id;
   }
   /** Revêtements de sol, dans ce mode : ceux du lieu, plus la chaussée et les trottoirs. */
   sols(cles: MatKey[]) { return new Set([...this.echange].filter(([de]) => ['asphalte', 'trottoir', 'pave'].includes(de.userData.monde) || cles.some((k) => this.mats[k] === de)).map(([, m]) => m)); }
   get mer() { return this.echange.get(this.mats.mer); }
   /** Vitres et façades vitrées, dans ce mode. */
   get vitres() { return new Set([...this.echange].filter(([de]) => de.userData.monde === 'facade' || de === this.mats.carreau).map(([, m]) => m)); }
-  retirer() { this.changer(this.monde, this.inverse); for (const a of this.ajouts.values()) { a.details.visible = false; for (const o of a.caches) o.visible = true; } if (this.rues) this.rues.group.visible = false; }
+  retirer() { this.changer(this.monde, this.inverse); for (const a of this.ajouts.values()) { a.details.visible = false; for (const o of a.caches) o.visible = true; } this.jardins.visible = false; if (this.rues) this.rues.group.visible = false; }
 
   /** Relève les volumes autour du lieu, pour ombrer rues, porches et cours. */
-  relever(renderer: THREE.WebGLRenderer, scene: THREE.Scene, plantes: THREE.Object3D, x: number, z: number) { const g = this.rues!.group; g.visible = false; relever(renderer, scene, (o) => (o === this.monde || o.parent === this.monde) && o !== plantes && o.visible, x, z, sol.value); g.visible = true; }
+  relever(renderer: THREE.WebGLRenderer, scene: THREE.Scene, plantes: THREE.Object3D, x: number, z: number) { const g = this.rues!.group; g.visible = this.jardins.visible = false; relever(renderer, scene, (o) => (o === this.monde || o.parent === this.monde) && o !== plantes && o.visible, x, z, sol.value); g.visible = this.jardins.visible = true; }
 
   /** Habille la salle où l'on entre, sans salissures ; rend ses matières d'origine à celle que l'on quitte. */
   interieur(salle: THREE.Object3D | null, quittee?: THREE.Object3D) {

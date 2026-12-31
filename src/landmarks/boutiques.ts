@@ -139,7 +139,7 @@ export class Boutiques {
   /** Ne garde que les boutiques proches et à l'écran : au-delà, la photo de la vitrine suffit. */
   suivre(oeil: THREE.Vector3, force: number, cam: THREE.Camera) {
     this.u.uForce.value = force; this.groupe.visible = force > 0.02; if (!this.groupe.visible) return; const suite = this.file.shift(); if (suite) { suite(); this.cle = '?'; }
-    const monde = this.groupe.matrixWorld, portee = this.pack.level === 'haute' ? 34 : 30, v = new THREE.Vector3(), z = new THREE.Vector3(), s = new THREE.Sphere();
+    const monde = this.groupe.matrixWorld, portee = this.pack.level === 'haute' ? 34 : 20, v = new THREE.Vector3(), z = new THREE.Vector3(), s = new THREE.Sphere();
     cam.updateMatrixWorld(); this.cone.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let cle = '';
     const vus = this.lots.map(({ l }) => l.filter((o, i) => {
       v.setFromMatrixPosition(o.m).applyMatrix4(monde); if (v.distanceToSquared(oeil) > portee * portee) return false;

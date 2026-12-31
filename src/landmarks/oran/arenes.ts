@@ -27,7 +27,7 @@ export const arenes: LandmarkFactory = (place, hm, mats) => {
 
   // --- Sols : sable de la piste, trottoir dallé et rue ------------------------------
   const COUR = 48;
-  s.pave('sable', [-18, -18, 18, 34], 0.1, (x, z) => Math.hypot(x, z) < 18.4 || Math.abs(x) < 2.6);
+  s.pave('piste', [-18, -18, 18, 34], 0.1, (x, z) => Math.hypot(x, z) < 18.4 || Math.abs(x) < 2.6);
   const couronne = (q1: number, a0: number, a1: number) => { // dallage en anneau, drapé sur le terrain
     const g = new THREE.RingGeometry(32, q1, Math.round((a1 - a0) / 0.05), 8, a0 - Math.PI / 2, a1 - a0).rotateX(-Math.PI / 2), p = g.getAttribute('position');
     for (let i = 0; i < p.count; i++) p.setY(i, s.sol(p.getX(i), p.getZ(i)) + 0.1);

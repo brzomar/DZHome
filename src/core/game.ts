@@ -33,6 +33,7 @@ import { laine, Realiste, REALISTES } from '../landmarks/realiste';
 import { HEURE_SOIR, photosSoir, Soir, type PhotosSoir } from '../landmarks/soir';
 import { chargerDenrees, type Pack } from '../landmarks/denrees';
 import { villeLointaine } from '../world/horizon';
+import { falaises } from '../world/falaises';
 import { releverFaces, soirU } from '../landmarks/ambiance';
 import { detect, LEVELS, lower, type Level } from './quality';
 import { finesse } from './toile';
@@ -251,6 +252,8 @@ export class Game {
       if (!voulu()) { if (this.lieu === l) this.ui.noteGraphisme(); return; }
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
+    if (!this.save.classique && this.city.id === 'oran' && !this.roches) { this.roches = falaises(this.hm, this.rendu!.terre(this.dehors), this.level === 'haute' ? 1.15 : 2.1); this.dehors.add(this.roches); }
+    if (this.roches) this.roches.visible = !this.save.classique;
     const r = this.save.classique ? null : this.rendu!;
     const etaitSoir = this.soir; this.soir?.retirer(); this.soir = null; this.sky.soir = 0; this.sky.photo = null;
     const change = this.vrai !== r, avait = !!etaitSoir;
@@ -267,19 +270,19 @@ export class Game {
       if (soir.faces) releverFaces(this.renderer, this.scene, group, soir.faces, this.level === 'haute' ? 2048 : 1024);
       this.sky.photo = photos.ciel; soirU.uFlou.value = photos.flou;
       if (!this.soirs.has(l.id)) this.soirs.set(l.id, new Soir(group, soir, this.level, photos, { hauteur: (x, z) => this.hm.height(x, z), lampadaires: this.town.lampadaires.filter(([x, , z]) => pres(x, z)), arbres: trees }, pack));
-      this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit', 'paveRose', 'dallePale', 'dalle', 'tomette', 'carrelage', 'bitume', 'opus']), r.vitres, r.mer);
+      this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit', 'paveRose', 'dallePale', 'dalle', 'tomette', 'carrelage', 'bitume', 'opus', 'piste']), r.vitres, r.mer);
     }
     if ((change || avait !== !!this.soir) && this.input.touch) this.resize();
     laine.value = this.soir ? 1 : 0; this.habiller();
     if (this.contact) this.contact.enabled = !!r && !this.soir && !this.sansContact;
     if (r) { this.fige++; try { await r.chauffer(this.renderer, this.scene, this.cam, this.sky.ciel, !this.composer); } finally { this.fige--; } }
   }
-  private horizon?: THREE.Object3D;
+  private horizon?: THREE.Object3D; private roches?: THREE.Object3D;
   /** Accorde l'exposition, et la salle visitée, au mode affiché. */
   private habiller() {
     this.vrai?.interieur(this.dedans?.salle.group ?? null);
     this.renderer.toneMapping = this.vrai ? THREE.CustomToneMapping : THREE.AgXToneMapping;
-    this.renderer.toneMappingExposure = this.vrai && !this.dedans ? (this.soir ? (this.sky.avecPhoto ? 0.66 : 1.16) : 1.38) : 1.55;
+    this.renderer.toneMappingExposure = this.vrai && !this.dedans ? (this.soir ? (this.sky.avecPhoto ? 0.72 : 1.16) : 1.38) : 1.55;
   }
 
   /** Ombres serrées autour du visiteur, ou étendues à toute la ville vue du ciel. */

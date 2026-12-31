@@ -5,6 +5,7 @@ import { rng } from '../../core/math';
 import { archBand, at, banc, Builder, horseshoe, plate, porteArc, rect, rocher, shift, type MatKey, type P2 } from '../kit';
 import { Site } from '../site';
 import type { LandmarkFactory } from '../types';
+import { mouettes } from './mouettes';
 import { boule, fuseau, TOUR, v3 } from './outils';
 
 /** Niveau des toits-terrasses, où monte l'escalier du cloître. */
@@ -137,7 +138,8 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
   for (const x of [-31, -26, -21.5, -17, -12.5, -8, 15, 19.5, 24]) { agave(x + r() * 2, 32 + r() * 2.5, 1 + r() * 0.8); buisson(x + 2 + r(), 32.5 + r() * 2, 1 + r() * 0.5); }
   for (const [x, z, t] of [[-15, 11.5, 1.5], [-17.6, 12, 1.2], [15, 11.6, 1.6], [17.5, 11.4, 1.1], [30, 13.5, 1.3], [-20, -4, 1.1]]) agave(x, z, t);
   const objets = det.build().group; objets.traverse((o) => { o.castShadow = false; }); s.extra.add(objets);
-  return { ...s.finish({
+  const vol = mouettes(24, 8, [-30, -55, 40, 5], 71); s.extra.add(vol.objet);
+  return { anime: vol.anime, ...s.finish({
     zones: [[-35, -37, 42, 31], [11, 54, 23, 66]],
     arbres: [[-29, 21, 'pin', 1], [-24, 25, 'pin', 0.85], [-30, 13, 'pin', 1.05], [-24.5, 15, 'pin', 0.9], [-29, 3, 'pin', 0.95], [-24, -3, 'pin', 0.8], [36, 22, 'pin', 1.05], [25.5, 27, 'palmier', 1.1], [38.5, 9.5, 'palmier', 0.9]],
     focus: [0, 19, -28.6],

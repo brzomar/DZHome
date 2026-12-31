@@ -3,9 +3,9 @@ import { hash2 } from '../core/math';
 import { FLOOR, Soup, type House, type Town } from './town';
 
 /** Relief des immeubles du mode réaliste : corniches, appuis, balcons, stores, climatiseurs, descentes d'eau, citernes, antennes et paraboles. */
-export interface Rues { group: THREE.Group; mats: THREE.MeshStandardMaterial[]; suivre(oeil: THREE.Vector3): void }
+export interface Rues { /** Bougainvillées contre les murs et pots des balcons, en coordonnées monde. */ plantes: { p: [number, number, number]; t: number; fleurs: boolean }[]; group: THREE.Group; mats: THREE.MeshStandardMaterial[]; suivre(oeil: THREE.Vector3): void }
 
-const STORES = ['#8d3a2c', '#2f6a4c', '#2f5d82', '#b98a35', '#7c4a3a'], VIDE = [0, 0, 0, 0];
+const STORES = ['#8d3a2c', '#2f6a4c', '#2f5d82', '#b98a35', '#7c4a3a'], VIDE = [0, 0, 0, 0], LINGE = ['#e9e6dc', '#dfe3e6', '#4d6f9c', '#b8483c', '#d9b45a', '#6e9a86', '#c98a9b', '#39455c'].map((c) => new THREE.Color(c));
 
 /** Garde-corps en fer forgé, répété tous les mètres. */
 function grille() {
@@ -20,9 +20,10 @@ function grille() {
 export function moulures(town: Town, niveau: 'haute' | 'moyenne' | 'basse'): Rues {
   const riche = niveau !== 'basse', portee = { haute: 190, moyenne: 60, basse: 42 }[niveau], T = 60;
   const lots = new Map<string, { mur: Soup; fer: Soup; x: number; z: number }>(), fer = new THREE.Color('#23282a'), blanc = new THREE.Color('#fff'), clim = new THREE.Color('#d9d7cf'), sombre = new THREE.Color('#3a3c3c'), zinc = new THREE.Color('#8d8f8c');
+  const plantes: Rues['plantes'] = [];
   const maison = (h: House, mur: Soup, grilles: Soup) => {
     const s = Math.sin(h.yaw), c = Math.cos(h.yaw), W = h.w / 2, D = h.d / 2, top = h.y0 + h.floors * FLOOR, P = (u: number, y: number, v: number) => [h.x + u * c + v * s, y, h.z - u * s + v * c];
-    const pierre = h.tint.clone().lerp(blanc, 0.35).multiplyScalar(0.86), style = hash2(h.seed, 21);
+    const pierre = h.tint.clone().lerp(blanc, 0.26).multiplyScalar(0.84), style = hash2(h.seed, 21);
     const quad = (a: number[], b: number[], d: number[], e: number[], t: THREE.Color) => mur.quad(a, b, d, e, VIDE, t);
     const double = (a: number[], b: number[], d: number[], e: number[], t: THREE.Color) => { quad(a, b, d, e, t); quad(b, a, e, d, t); };
     for (const { f, n, pas, u, v, du, dv, L } of town.faces(h)) {
@@ -38,6 +39,12 @@ export function moulures(town: Town, niveau: 'haute' | 'moyenne' | 'basse'): Rue
         if (h.floors > 1 && rue) boite(0, L, h.y0 + FLOOR - 0.12, h.y0 + FLOOR + 0.08, 0, 0.13, pierre);
       }
       if (!h.tiled) boite(-0.06, L + 0.06, top + 0.88, top + 0.97, -0.24, 0.07, pierre);
+      // Soubassement plus sombre, interrompu devant les portes et les boutiques ; chaînes d'angle ; câbles qui courent d'une maison à l'autre.
+      const bas = h.tint.clone().multiplyScalar(0.62).lerp(sombre, 0.25);
+      for (let i = 0; i < n; i++) if ((town.baie(h, f, i, 0, n)?.[1] ?? 0) !== 2) boite(i * pas, (i + 1) * pas, h.low, h.y0 + 0.52, 0, 0.055, bas, i === 0 || i === n - 1);
+      if (riche && style > 0.35) for (let y = h.y0 + 0.6, q = 0; y < top - 0.7; y += 0.52, q++) { const l = q % 2 ? 0.34 : 0.56; boite(0, l, y, y + 0.48, 0, 0.05, pierre); boite(L - l, L, y, y + 0.48, 0, 0.05, pierre); }
+      if (rue && riche) for (const [y, e] of [[2.82, 0.05], [2.74, 0.08]]) for (let i = 0; i < n; i++) boite(i * pas, (i + 1) * pas, h.y0 + y - (i % 2) * 0.03, h.y0 + y - (i % 2) * 0.03 + 0.022, 0.13, 0.13 + e, sombre, false);
+      if (riche && f !== 2 && !h.shop && hash2(h.seed + f, 71) < 0.42) { const a = L * (0.12 + hash2(h.seed + f, 72) * 0.76), haut = 2 + Math.floor(hash2(h.seed + f, 73) * 3); for (let i = 0; i < haut; i++) { const q = F(a + Math.sin(i * 2.3 + h.seed) * 0.35, h.y0 + i * 0.95 - 0.15, 0.32); plantes.push({ p: [q[0], q[1], q[2]], t: 1.45 - i * 0.12, fleurs: true }); } }
       if (rue && riche) { const g = hash2(h.seed, 22) < 0.5 ? 0.1 : L - 0.2; boite(g, g + 0.1, h.y0, top + 0.1, 0, 0.1, zinc, true); }
       for (let i = 0; i < n; i++) for (let j = 0; j < h.floors; j++) {
         const k = town.baie(h, f, i, j, n); if (!k) continue;
@@ -56,6 +63,9 @@ export function moulures(town: Town, niveau: 'haute' | 'moyenne' | 'basse'): Rue
             const g = (A: number[], B: number[], l: number) => grilles.quad([A[0], y + 0.04, A[2]], [B[0], y + 0.04, B[2]], [B[0], y1, B[2]], [A[0], y1, A[2]], [0, 0, l, 1], fer), [p, q, r, t] = [F(a0 + 0.04, 0, 0), F(a0 + 0.04, 0, o - 0.04), F(a1 - 0.04, 0, o - 0.04), F(a1 - 0.04, 0, 0)];
             g(p, q, 0.75); g(q, r, 1.875); g(r, t, 0.75); boite(a0 + 0.01, a1 - 0.01, y1, y1 + 0.045, o - 0.07, o - 0.01, fer);
           } else { boite(a0, a1, y + 0.04, y1 - 0.1, o - 0.1, o, pierre, false); for (const e of [a0, a1 - 0.1]) boite(e, e + 0.1, y + 0.04, y1 - 0.1, 0, o, pierre); boite(a0 - 0.04, a1 + 0.04, y1 - 0.1, y1 - 0.02, o - 0.14, o + 0.04, pierre); }
+          // Linge qui sèche sur la rambarde, et pots de fleurs.
+          const lingeR = H(6, 61); if (lingeR < 0.42) { let a = a0 + 0.12; for (let q = 0; q < 5 && a < a1 - 0.35; q++) { const w = 0.3 + H(q, 62) * 0.32, b = Math.min(a1 - 0.08, a + w), t = LINGE[Math.floor(H(q, 63) * LINGE.length)], yb = y1 - 0.42 - H(q, 64) * 0.45, mi = (a + b) / 2, g = 0.03 + H(q, 65) * 0.05; double(F(a, yb, o + 0.05), F(mi, yb + 0.02, o + 0.05 + g), F(mi, y1 + 0.05, o + 0.02), F(a, y1 + 0.05, o + 0.02), t); double(F(mi, yb + 0.02, o + 0.05 + g), F(b, yb - 0.02, o + 0.04), F(b, y1 + 0.05, o + 0.02), F(mi, y1 + 0.05, o + 0.02), t); a = b + 0.03 + H(q, 66) * 0.12; } }
+          else if (riche && lingeR > 0.72) for (const e of [a0 + 0.35, a1 - 0.4]) { const q = F(e, y + 0.62, o - 0.12); plantes.push({ p: [q[0], q[1], q[2]], t: 0.62, fleurs: lingeR > 0.86 }); }
         } else boite(m - 0.6, m + 0.6, y + 0.58, y + 0.67, 0, 0.15, pierre);
         if (!jumelles && riche) boite(m - 0.58, m + 0.58, y + 2.33, y + 2.45, 0, 0.12, pierre);
         // Climatiseur entre deux fenêtres, et son tuyau.
@@ -91,5 +101,5 @@ export function moulures(town: Town, niveau: 'haute' | 'moyenne' | 'basse'): Rue
   const pierre = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), ajour = new THREE.MeshStandardMaterial({ vertexColors: true, map: grille(), alphaTest: 0.32, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.3 });
   const group = new THREE.Group(); group.name = 'moulures';
   for (const { mur, fer: f, x, z } of lots.values()) { const g = new THREE.Group(); g.name = 'realiste'; g.userData.centre = [x, z]; g.add(mur.mesh(pierre)); if (f.pos.length) g.add(f.mesh(ajour)); group.add(g); }
-  return { group, mats: [pierre, ajour], suivre(o) { for (const g of group.children) g.visible = Math.hypot(g.userData.centre[0] - o.x, g.userData.centre[1] - o.z) < portee + T * 0.7; } };
+  return { group, plantes, mats: [pierre, ajour], suivre(o) { for (const g of group.children) g.visible = Math.hypot(g.userData.centre[0] - o.x, g.userData.centre[1] - o.z) < portee + T * 0.7; } };
 }

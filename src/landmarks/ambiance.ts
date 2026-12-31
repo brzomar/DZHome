@@ -4,7 +4,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 // --- Rendu des couleurs du mode réaliste : contraste de photo, tons chauds au soleil et froids à l'ombre. ---
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) {
   vec3 g = pow(max(AgXToneMapping(color), 0.), vec3(1. / 2.2)); float l = dot(g, vec3(.2126, .7152, .0722));
-  g = mix(vec3(l), g, 1.08); g = clamp(g, 0., 1.); g = mix(g, g * g * (3. - 2. * g), .3);
+  g = mix(vec3(l), g, 1.12); g = clamp(g, 0., 1.); g = mix(g, g * g * (3. - 2. * g), .42);
   g *= mix(vec3(.97, .99, 1.045), vec3(1.005, 1., .99), smoothstep(.12, .7, l)); return pow(clamp(g, 0., 1.), vec3(2.2)); }`);
 
 const uniforms = { uCiel: { value: null as THREE.Texture | null }, uCadre: { value: new THREE.Vector4(0, 0, 1, 0) }, uCielActif: { value: 0 }, uSoleil: { value: new THREE.Vector3(0, 1, 0) }, uFlou: { value: null as THREE.Texture | null }, uTour: { value: 0 }, uGrandSoir: { value: 0 }, uFace: { value: null as THREE.Texture | null }, uFaceA: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 1, 0, -1)) }, uFaceB: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 1)) }, uFaceN: { value: 1 }, uFaceActif: { value: 0 }, uPieces: { value: null as THREE.Texture | null }, uNord: { value: new THREE.Color() }, uLueur: { value: null as THREE.Texture | null }, uLueurO: { value: new THREE.Vector4() } };

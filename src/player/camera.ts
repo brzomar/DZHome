@@ -14,7 +14,7 @@ export class FollowCamera {
   regard = 1.52;
   constructor(readonly cam: THREE.PerspectiveCamera, private world: RAPIER.World) {}
 
-  reset(yaw: number) { this.yaw = yaw; this.pitch = 0.06; this.first = true; }
+  reset(yaw: number) { this.yaw = yaw; this.pitch = this.tactile ? 0.015 : 0.06; this.first = true; }
 
   /** Ramène doucement la caméra derrière le visiteur qui marche seul, tant qu'il ne regarde pas ailleurs. */
   suivre(cap: number, dt: number) { if (this.idle > 0.8) this.yaw += wrapAngle(cap - this.yaw) * (1 - Math.exp(-1.3 * dt)); }
@@ -46,7 +46,7 @@ export class FollowCamera {
     this.cam.position.copy(o).addScaledVector(back, this.dist);
     this.cam.position.y = Math.max(this.cam.position.y, floor(this.cam.position.x, this.cam.position.z) + 0.25);
     this.cam.lookAt(o.addScaledVector(back, -6));
-    if (this.tactile) this.cam.rotateX(-0.15);
+    if (this.tactile) this.cam.rotateX(-0.085);
     const fov = 58 + (car ? clamp(Math.abs(car.speed) / 30, 0, 1) * 15 : 0);
     if (Math.abs(fov - this.cam.fov) > 0.05) { this.cam.fov = damp(this.cam.fov, fov, 4, dt); this.cam.updateProjectionMatrix(); }
   }

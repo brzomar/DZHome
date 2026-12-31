@@ -189,7 +189,7 @@ export class Soir {
       de.onBeforeCompile(s, r); Object.assign(s.uniforms, this.u);
       s.fragmentShader = 'uniform float uLampe; uniform vec3 uOrigine, uAmbiance; uniform vec4 uRang; uniform sampler2D uTaches, uSolCarte; vec2 carteS;\n' + s.fragmentShader
         .replace('#include <lights_fragment_begin>', `{ vec2 usS = vMonde.xz; ${auto ? `vec2 cS = (usS - uOrigine.xz) / ${(PORTEE * 2).toFixed(1)} + .5; carteS = max(abs(cS.x - .5), abs(cS.y - .5)) < .497 ? texture2D(uSolCarte, cS).rg : vec2(0.); diffuseColor.rgb *= 1. - .72 * carteS.g;` : ''} diffuseColor.rgb *= 1. - .85 * texture2D(uTaches, usS * .083).r - .55 * ${this.level === 'haute' ? 'texture2D(uTaches, usS.yx * .19 + .3).g' : 'texture2D(uTaches, usS * .083).g'}; }\n #include <lights_fragment_begin>`)
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * uAmbiance * vec3(.86, 1.02, 1.16);')
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(vec3(dot(uAmbiance, vec3(.33, .47, .2))), uAmbiance, .55) * vec3(1.03, 1., .95);')
         .replace('#include <opaque_fragment>', auto ? '#include <opaque_fragment>' : `{ vec3 lS = vMonde - uOrigine; vec2 dS = vec2(mod(lS.x - uRang.x + uRang.y * .5, uRang.y) - uRang.y * .5, lS.z - uRang.z);
             float lueurS = exp(-dot(dS * vec2(1., .7), dS * vec2(1., .7)) / 13.) + .75 * exp(-abs(uRang.w - lS.z) / 2.6);
             outgoingLight += diffuseColor.rgb * vec3(1., .56, .22) * lueurS * uLampe * 2.4; }

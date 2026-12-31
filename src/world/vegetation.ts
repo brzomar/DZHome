@@ -4,6 +4,7 @@ import { fbm, hash2, rng } from '../core/math';
 import type { Heightmap } from './heightmap';
 import { charpente, tube, type Essence } from './arbres';
 import { leafTex } from './textures';
+import { saillie } from './falaises';
 
 export type Blocked = (x: number, z: number, margin: number) => boolean;
 export type Kind = 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier' | 'oranger' | 'buisson';
@@ -150,7 +151,7 @@ export function buissonVrai(l: { p: [number, number, number]; t: number }[], gra
 function arbreVrai(k: Kind, variante: number, fin: boolean) {
   if (k === 'buisson') return { leaf: buissonVrai([{ p: [0, 0, 0], t: 1.9 }], 5 + variante), wood: new THREE.BufferGeometry(), loin: buissonVrai([{ p: [0, 0, 0], t: 1.9 }], 5 + variante) };
   const c = charpente(k as Essence, 1 + variante), r = rng(40 + variante), [rang, sil] = CASES[k]!, cy = c.touffes.reduce((s, t) => s + t[1], 0) / c.touffes.length, y0 = Math.min(...c.touffes.map((t) => t[1])), y1 = Math.max(...c.touffes.map((t) => t[1]));
-  const l = c.touffes.filter((_, i) => fin || i % 3 !== 1).map(([x, y, z, t, creux]) => ({ p: [x, y, z] as [number, number, number], t: t * (k === 'pin' ? 0.86 : 1) * (fin ? 1 : 1.2), cas: [Math.floor(r() * 4), rang] as [number, number], roule: (r() - 0.5) * 0.9, clair: (0.5 + 0.5 * creux) * (0.72 + 0.38 * ((y - y0) / (y1 - y0))) * (0.9 + r() * 0.2), n: [x, (y - cy) * 1.1 + c.large * 0.45, z] as [number, number, number] }));
+  const l = c.touffes.filter((_, i) => fin || i % 3 !== 1).map(([x, y, z, t, creux]) => ({ p: [x, y, z] as [number, number, number], t: t * (k === 'pin' ? 0.78 : 1) * (fin ? 1 : 1.2), cas: [Math.floor(r() * 4), rang] as [number, number], roule: (r() - 0.5) * 0.9, clair: (0.5 + 0.5 * creux) * (0.72 + 0.38 * ((y - y0) / (y1 - y0))) * (0.9 + r() * 0.2), n: [x, (y - cy) * 1.1 + c.large * 0.45, z] as [number, number, number] }));
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], ix: number[] = []; for (const b of c.bois) { const e = b[0][3]; if (!fin && e < 0.035) continue; tube(b, e > 0.12 ? 9 : e > 0.05 ? 5 : 3, pos, nor, uv, ix); }
   const wood = new THREE.BufferGeometry(); wood.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wood.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); wood.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); wood.setIndex(ix);
   const T = Math.max(c.haut / 2, c.large) * 2.04;
@@ -169,11 +170,11 @@ export function face(mat: THREE.Material, vent = '.006') {
       #endif
       vec3 coteF = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), hautF = normalize(mix(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), vec3(0., 1., 0.), .55));
       float eF = dot(rotF[1], rotF[1]), wF = sin(uWind * 1.3 + lieuF.x * .13 + position.x) + .5 * sin(uWind * 2.7 + position.z * 1.7 + lieuF.z);
-      transformed += transpose(mat3(modelMatrix) * rotF) * (coteF * aCoin.x + hautF * (aCoin.y + wF * .02)) / sqrt(eF);
+      transformed += transpose(mat3(modelMatrix) * rotF) * (coteF * aCoin.x + hautF * (aCoin.y + wF * .02)) / sqrt(eF) * smoothstep(.7, 2., distance(cameraPosition, (modelMatrix * vec4(rotF * position + (lieuF == position ? vec3(0.) : lieuF), 1.)).xyz));
       transformed.xz += wF * position.y * ${vent};`);
     // La couverture se conserve quand la carte s'éloigne.
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', `#include <map_fragment>
-      vec2 finF = max(fwidth(vMapUv), vec2(1e-6)) * 1024.; diffuseColor.a *= 1. + max(0., .5 * log2(dot(finF, finF))) * .05;
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', `diffuseColor *= texture2D(map, vMapUv, -1.1);
+      vec2 finF = max(fwidth(vMapUv), vec2(1e-6)) * 1024.; diffuseColor.a *= 1. + max(0., .5 * log2(dot(finF, finF))) * .03;
       #ifdef ALPHA_TO_COVERAGE
         diffuseColor.a = clamp((diffuseColor.a - .5) / max(fwidth(diffuseColor.a), .02) * .8 + .5, 0., 1.);
       #endif
@@ -237,7 +238,7 @@ export class Vegetation {
       const a = hash2(gx, gz, 31), c = hash2(gx, gz, 32), x = gx + (a - 0.5) * 4, z = gz + (c - 0.5) * 4, p = hm.slope(x, z); if (p < 0.85 || p > 4.6 || hm.height(x, z) < hm.city.relief.mer + 4) continue;
       if (hash2(gx, gz, 33) > 0.62 + fbm(x / 22, z / 22, 3, 91) * 1.7 || blocked(x, z, 2) || hm.distToRoad(x, z) < 4) continue;
       // Décalé vers le vide : la touffe pousse devant la paroi, pas dedans.
-      const s = 0.9 + c * c * 1.8, dx = hm.height(x - 2, z) - hm.height(x + 2, z), dz = hm.height(x, z - 2) - hm.height(x, z + 2), n = Math.hypot(dx, dz) || 1, e = Math.min(1, p / 2) * 0.62 * s;
+      const s = 0.9 + c * c * 1.8, dx = hm.height(x - 2, z) - hm.height(x + 2, z), dz = hm.height(x, z - 2) - hm.height(x, z + 2), n = Math.hypot(dx, dz) || 1, e = Math.min(1, p / 2) * 0.62 * s + saillie(hm, x, z) * 0.8;
       spots.buisson.push({ x: x + (dx / n) * e, z: z + (dz / n) * e, s, a: a * 6.28, y: hm.height(x, z) - 0.55 * s });
     }
     const bark = new THREE.MeshStandardMaterial({ color: '#6f5b48', roughness: 1 });

@@ -212,7 +212,7 @@ export const bastille: LandmarkFactory = (place, hm, mats) => {
   avant.add(fleurs); let vrai: THREE.Group | undefined;
   /** En mode réaliste, de vraies marchandises remplacent les étals dessinés. */
   const marchandises = (pack: Pack | null) => {
-    if (pack && !vrai) { const m = marcheVrai(pack, etalages, devantures); vrai = m.groupe; s.extra.add(vrai); for (const { objet, x: lx, fond, suivre } of m.troncons) { const [wx, wz] = s.toWorld(lx, 0); proches.push({ objet, x: wx, z: wz, portee: fond ? (pack.level === 'haute' ? 1e9 : 48) : pack.level === 'haute' ? 26 : 16, suivre }); } }
+    if (pack && !vrai) { const m = marcheVrai(pack, etalages, devantures); vrai = m.groupe; s.extra.add(vrai); for (const { objet, x: lx, fond, suivre } of m.troncons) { const [wx, wz] = s.toWorld(lx, 0); proches.push({ objet, x: wx, z: wz, portee: fond ? (pack.level === 'haute' ? 1e9 : 38) : pack.level === 'haute' ? 26 : 12, suivre }); } }
     avant.visible = !pack; if (vrai) vrai.visible = !!pack;
   };
   proches.push({ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 });

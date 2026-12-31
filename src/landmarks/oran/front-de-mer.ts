@@ -4,18 +4,8 @@ import { at, Builder, hip, plate, rocher, type MatKey } from '../kit';
 import { Site } from '../site';
 import type { LandmarkFactory } from '../types';
 import type { Fenetre } from '../soir';
+import { mouettes } from './mouettes';
 import { bancFonte, boule, peinture, v3 } from './outils';
-
-/** Mouettes qui tournent au-dessus du port : ailes battues dans le calcul des sommets, un seul dessin pour toutes. */
-function mouettes(y: number) {
-  const n = 11, g = new THREE.BufferGeometry(), P: number[] = [], C: number[] = [], tri = (c: number, ...p: number[][]) => { for (const q of p) { P.push(...q); C.push(c, c, c * 1.02); } };
-  for (const k of [-1, 1]) { tri(0.82, [0, 0, 0.13], [k * 0.34, 0.07, 0.12], [k * 0.34, 0.07, -0.08]); tri(0.82, [0, 0, 0.13], [k * 0.34, 0.07, -0.08], [0, 0, -0.1]); tri(0.62, [k * 0.34, 0.07, 0.12], [k * 0.7, 0.03, -0.06], [k * 0.34, 0.07, -0.08]); tri(0.12, [k * 0.6, 0.041, -0.015], [k * 0.78, 0.0, -0.12], [k * 0.58, 0.04, -0.072]); tri(0.9, [0, 0.02, 0.3], [k * 0.055, 0, 0.08], [0, -0.05, 0.05]); tri(0.86, [k * 0.055, 0, 0.08], [0, 0, -0.3], [0, -0.05, 0.05]); tri(0.95, [0, 0.02, 0.3], [k * 0.055, 0, 0.08], [0, 0.04, 0.05]); tri(0.92, [k * 0.055, 0, 0.08], [k * 0.05, 0, -0.32], [0, 0.03, 0]); }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
-  const temps = { value: 0 }, m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), o = new THREE.InstancedMesh(g, m, n), M = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), r = rng(515), vols = Array.from({ length: n }, () => ({ x: -45 + r() * 90, z: -34 - r() * 26, R: 9 + r() * 16, h: r() * 11, v: (0.16 + r() * 0.1) * (r() < 0.5 ? -1 : 1), a: r() * 6.28 }));
-  m.onBeforeCompile = (s) => { s.uniforms.uTemps = temps; s.vertexShader = 'uniform float uTemps;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float iR = float(gl_InstanceID), batR = smoothstep(-.3, .5, sin(uTemps * .5 + iR * 2.1)); transformed.y += position.x * position.x * (.25 + sin(uTemps * 8.5 + iR * 1.7) * .75 * batR);'); };
-  o.frustumCulled = false; o.castShadow = false;
-  return { objet: o, anime: (t: number) => { temps.value = t; vols.forEach((v, i) => { const a = v.a + t * v.v, s = Math.sign(v.v); o.setMatrixAt(i, M.compose(new THREE.Vector3(v.x + Math.cos(a) * v.R, y + v.h + Math.sin(a * 2 + i) * 1.6, v.z + Math.sin(a) * v.R * 0.7), q.setFromEuler(e.set(0, s > 0 ? -a : Math.PI - a, -s * 0.38, 'YXZ')), new THREE.Vector3(1.15, 1.15, 1.15))); }); o.instanceMatrix.needsUpdate = true; } };
-}
 
 export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
   const s = new Site(place, hm, mats), b = s.b, det = new Builder(mats), r = rng(88), M = hm.city.relief.mer! - s.ground, L = 150;
@@ -92,6 +82,11 @@ export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
     // Travées : une sur trois porte un balcon arrondi, les autres de larges fenêtres.
     // Descentes d'eau, et ce que les habitants ajoutent : climatiseurs, pots de fleurs, paraboles.
     for (const k of [0, nb]) b.add('voletGris', cyl(0.06, 0.06, H - 4.2, x0 + k * pas + (k ? -0.42 : 0.42), 4.4, 0.13, 6), m, false);
+    // Façade sur cour, vue depuis la place : fenêtres simples, loggias et bandeaux.
+    for (let j = -1; j < n; j++) {
+      const y = j < 0 ? 1.2 : Y0 + j * e; box(b, m, clair, lg, 0.12, 0.1, xc, y + 0.3, -d - 0.04);
+      for (let i = 0; i < nb; i++) { const x = x0 + (i + 0.5) * pas, loggia = i % 4 === 2, l = loggia ? 2.2 : 1.15, h = loggia ? 2.1 : 1.45, yc = y + (loggia ? 1.4 : 1.65); box(b, m, clair, l + 0.22, h + 0.2, 0.08, x, yc, -d - 0.02); box(b, m, 'carreau', l, h, 0.08, x, yc, -d - 0.05); box(b, m, clair, 0.07, h, 0.08, x, yc, -d - 0.08); if ((i * 7 + j * 3) % 5 < 2) box(b, m, 'voletGris', l, h * 0.45, 0.08, x, yc + h * 0.275, -d - 0.08); if (loggia && j >= 0) { box(b, m, clair, l + 0.5, 0.12, 0.8, x, y + 0.3, -d - 0.4); box(b, m, 'voletGris', l + 0.5, 0.05, 0.05, x, y + 1.2, -d - 0.76); for (let q = 0; q < 9; q++) box(b, m, 'voletGris', 0.03, 0.85, 0.03, x + (q / 8 - 0.5) * (l + 0.44), y + 0.78, -d - 0.76); } }
+    }
     for (let j = 0; j < n; j++) {
       const y = Y0 + j * e; box(b, m, clair, lg, 0.14, 0.18, xc, y + 0.62, 0.06);
       for (let i = 0; i < nb; i++) {
