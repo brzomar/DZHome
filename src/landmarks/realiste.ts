@@ -51,7 +51,7 @@ const RECETTES: Partial<Record<MatKey, Recette>> = {
 /** Réglages propres à une ville, quand la même matière n'y a pas la même couleur. */
 const PAR_VILLE: Record<string, Partial<Record<MatKey, Partial<Recette> & { teinte: string }>>> = {
   tlemcen: {
-    brique: { teinte: '#a87c5e', sale: 0.7 }, chaux: { teinte: '#ddd5c4' }, creme: { teinte: '#d3b98c' }, ocre: { teinte: '#c08f5e' }, marbre: { teinte: '#b8a585' }, tuile: { teinte: '#a35f3e' }, roche: { teinte: '#9a8468' },
+    murSafran: { teinte: '#c49a58', relief: 1, sale: 1 }, brique: { teinte: '#a87c5e', sale: 0.7 }, chaux: { teinte: '#ddd5c4' }, creme: { teinte: '#d3b98c' }, ocre: { teinte: '#c08f5e' }, marbre: { teinte: '#b8a585' }, tuile: { teinte: '#a35f3e' }, roche: { teinte: '#9a8468' },
     dalle: { teinte: '#cdc3b2', grain: 'granite_tile_03' }, cobalt: { teinte: '#22376f' }, bois: { teinte: '#6d4529' }, eau: { teinte: '#1c4a4a' }, bassin: { teinte: '#33492a', rugueux: 0.05, miroir: 1.2 }, fer: { teinte: '#2b2f30' }, buis: { teinte: '#26361a', rugueux: 1 },
   },
 };
@@ -329,6 +329,7 @@ export class Realiste {
     if (!this.rues) {
       const r = this.rues = moulures(this.ville, this.level); user(r.mats[0], 0.45); user(r.mats[1], 0); r.group.visible = false; this.ville.group.add(r.group);
       // Bougainvillées et balcons fleuris, tirés des plantes photographiées.
+      this.monde.traverse((o) => { if (o.userData.fleuries) r.plantes.push(...o.userData.fleuries); });
       if (this.flore && r.plantes.length) {
         this.facades = new Facades(r.plantes, this.rameaux(false), this.level); this.jardins = this.facades.group; this.ville.group.add(this.jardins);
       }

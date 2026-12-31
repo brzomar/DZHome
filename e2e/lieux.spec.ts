@@ -61,11 +61,10 @@ test('les sept lieux se visitent et s’entrent à pied', async ({ page }) => {
   p = await marche(page, [116.28, 62.5, 1.7], 0, 3); expect(p.z).toBeLessThan(65);
   p = await marche(page, [121.6, 57, 1.7], Math.PI, 5); expect(p.z).toBeLessThan(46);
   await expect.poll(() => page.evaluate(() => [__dz.enSalle, __dz.town.group.visible])).toEqual([false, true]);
-  // Médersa : le bassin arrête le visiteur, la galerie mène à la salle.
-  p = await marche(page, [88, 33, 0.3], 0, 8);
-  expect(p.z).toBeGreaterThan(42.5); expect(p.z).toBeLessThan(44.5);
-  p = await marche(page, [88, 51.5, 0.3], 0, 6);
-  expect(p.z).toBeGreaterThan(59); expect(p.z).toBeLessThan(62);
+  // Le quartier : la ruelle descend au carrefour, la montée longe les maisons, la porte verte et le passage mènent à la cour.
+  p = await marche(page, [87.1, 4.5, 0.3], 0.476, 4); expect(p.z).toBeGreaterThan(17); expect(p.x).toBeGreaterThan(92.5);
+  p = await marche(page, [93.8, 19, 0.3], -0.15, 6); expect(p.z).toBeGreaterThan(29); expect(p.z).toBeLessThan(34);
+  p = await marche(page, [92, 31, 0.3], Math.PI / 2, 12); expect(p.x).toBeGreaterThan(126); expect(p.x).toBeLessThan(132);
   await poser(page, 'lalla-setti');
   // La balustrade de Lalla Setti protège du vide.
   p = await marche(page, [8, 256, 0.3], Math.PI, 5);

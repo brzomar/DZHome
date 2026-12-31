@@ -123,8 +123,8 @@ export const tlemcen: City = {
       nom: 'Sidi Boumediene',
       sousTitre: 'Le sanctuaire d’El Eubbad',
       position: [118, 47], cap: 0, rayon: 46, plateforme: 44, raccord: 26,
-      borne: { position: [113, 13], cap: Math.PI },
-      zone: [-41, -44, 34, 30],
+      borne: { position: [87.3, 9.4], cap: 0.476 + Math.PI },
+      zone: [-36, -44, 12, 22],
       interieur: true,
       resume: 'Sur les hauteurs d’El Eubbad, un portail de céramique ouvre sur la mosquée du saint patron de Tlemcen.',
       histoire: [
