@@ -2,8 +2,6 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import type { City, Place, Vec2 } from '../data/types';
 import { Bornes } from '../world/bornes';
 import { LANDMARKS } from '../landmarks';
@@ -38,6 +36,7 @@ import { falaises } from '../world/falaises';
 import { releverFaces, soirU } from '../landmarks/ambiance';
 import { detect, LEVELS, lower, type Level } from './quality';
 import { finesse } from './toile';
+import { Halo, Sortie } from './halo';
 import { clamp, hash2, smoothstep, wrapAngle } from './math';
 import { load, store } from './save';
 
@@ -212,15 +211,16 @@ export class Game {
     const q = LEVELS[l];
     this.ombres();
     this.veg.setGrass(q.grass, q.grassRadius);
+    // Sur ordinateur, du plus proche au plus lointain : ce qui est caché n'est pas calculé. Le sol, le plus coûteux, passe en dernier, juste avant le ciel.
+    this.renderer.setOpaqueSort(q.post ? (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id : null as never);
+    this.dehors.traverse((o) => { if (((o as THREE.Mesh).material as THREE.Material)?.userData?.monde === 'terrain') o.renderOrder = q.post ? 4 : 0; });
     this.composer?.dispose();
     this.composer = undefined;
     if (q.post) {
       this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) }));
       this.composer.addPass(new RenderPass(this.scene, this.cam));
       this.contact = new Occlusion(this.cam); this.contact.enabled = !!this.vrai && !this.sansContact; this.composer.addPass(this.contact);
-      // Halo calculé sur une image deux fois plus petite : même douceur, bien moins de travail.
-      const halo = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.16, 0.5, 1.6), taille = halo.setSize.bind(halo); halo.setSize = (w, h) => taille(Math.round(w / 2), Math.round(h / 2)); this.composer.addPass(halo);
-      this.composer.addPass(new OutputPass());
+      const halo = new Halo(); this.composer.addPass(halo); this.composer.addPass(new Sortie(halo));
     }
     this.slow = 0; this.echelle = 1;
     this.resize();
@@ -255,7 +255,7 @@ export class Game {
       if (!voulu()) { if (this.lieu === l) this.ui.noteGraphisme(); return; }
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
-    if (!this.save.classique && !this.roches) { if (this.city.relief.mer === undefined) this.hm.retenue = (x, z) => this.retenue(x, z); this.roches = falaises(this.hm, this.rendu!.terre(this.dehors), this.level === 'haute' ? 1.15 : 2.1); this.dehors.add(this.roches); }
+    if (!this.save.classique && !this.roches) { if (this.city.relief.mer === undefined) this.hm.retenue = (x, z) => this.retenue(x, z); this.roches = falaises(this.hm, this.rendu!.terre(this.dehors), this.level === 'haute' ? 1.15 : 2.1); if (LEVELS[this.level].post) this.roches.renderOrder = 3; this.dehors.add(this.roches); }
     if (this.roches && !this.maquis && this.rendu?.flore) { const [pas, portee, herbes] = ({ haute: [1.9, 420, 5], moyenne: [2.1, 330, 3], basse: [4.4, 65, 2] } as const)[this.level]; this.maquis = garrigue(this.hm, this.rendu.flore('buisson', true), this.rendu.flore('sauvage', true), this.rendu.terre(this.dehors), pas, portee, herbes, (x, z) => this.placeGarrigue(x, z), (a) => this.rendu!.proches.inscrire(a)); this.dehors.add(this.maquis.group); this.veg.arbustes().forEach((a) => this.rendu!.proches.inscrire(a)); }
     if (this.roches) this.roches.visible = !this.save.classique; if (this.maquis) this.maquis.group.visible = !this.save.classique;
     const r = this.save.classique ? null : this.rendu!;
@@ -626,9 +626,10 @@ export class Game {
     // Au couchant arrêté, sur téléphone, les ombres du décor ne changent pas : on ne les redessine qu'après quelques pas, sans à-coup régulier.
     const fixes = !!soir && this.input.touch && this.avantSoir !== null;
     this.character.ombre = !fixes;
-    if (fixes ? this.ombreEn.distanceToSquared(p) > 64 : this.image++ % (soir ? Math.max(2, q.shadowEvery) : q.shadowEvery) === 0) { this.renderer.shadowMap.needsUpdate = true; this.ombreEn.copy(p); }
+    if (fixes ? this.ombreEn.distanceToSquared(p) > 64 : this.image++ % (soir ? (this.input.touch || this.character.speed > 0.05 ? Math.max(2, q.shadowEvery) : 4) : q.shadowEvery) === 0) { this.renderer.shadowMap.needsUpdate = true; this.ombreEn.copy(p); }
     if (!fixes) this.ombreEn.set(1e9, 0, 0);
-    if (this.composer) this.composer.render(dt); else this.renderer.render(this.scene, this.cam);
+    // La profondeur n'est lissée que si les ombres de contact la lisent.
+    if (this.composer) { for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) t.resolveDepthBuffer = !!this.contact?.enabled; this.composer.render(dt); } else this.renderer.render(this.scene, this.cam);
   }
 
   private tick() {
