@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { agaveFin, parterre } from '../plantes';
+import { agaveFin, parterre, penombre } from '../plantes';
 import { rng } from '../../core/math';
 import { archBand, at, banc, Builder, horseshoe, plate, porteArc, rect, rocher, shift, type MatKey, type P2 } from '../kit';
 import { Site } from '../site';
@@ -150,5 +150,5 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
     arbres: [[-29, 21, 'pin', 1], [-24, 25, 'pin', 0.85], [-30, 13, 'pin', 1.05], [-24.5, 15, 'pin', 0.9], [-29, 3, 'pin', 0.95], [-24, -3, 'pin', 0.8], [36, 22, 'pin', 1.05], [25.5, 27, 'palmier', 1.1], [38.5, 9.5, 'palmier', 0.9]],
     focus: [0, 19, -28.6],
     plan: [[[-17, -20], [17, -20], [17, 9], [-17, 9]], [[18.5, -17.5], [37.5, -17.5], [37.5, 3.5], [18.5, 3.5]]],
-  }), decor: { fines: [{ cle: 'agave', geo: (n) => mergeGeometries(plantes.map(({ x, y, z, a, t, dur }, i) => agaveFin(t, n, i + 1, !dur).applyMatrix4(at(x, y + (dur ? 0.1 : -0.02), z, a)))), sol: () => mergeGeometries(plantes.filter((p) => p.dur).map(({ x, y, z, t }, i) => parterre(0.5 * t, x, y + 0.02, z, i))) }], soir: { sobre: true, sol: 0.09, feuilles: [[-32, 10, 38, 29]] } }, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
+  }), decor: { fines: [{ cle: 'agave', geo: (n) => mergeGeometries(plantes.map(({ x, y, z, a, t, dur }, i) => agaveFin(t, n, i + 1, !dur).applyMatrix4(at(x, y + (dur ? 0.1 : -0.02), z, a)))), pied: () => mergeGeometries([false, true].map((d) => penombre(plantes.filter((p) => p.dur === d).map(({ x, z, t }) => ({ x, z, r: t * 1.2 })), (x, z) => s.sol(x, z) + (d ? 0.1 : 0.05)))), sol: () => mergeGeometries(plantes.filter((p) => p.dur).map(({ x, y, z, t }, i) => parterre(0.5 * t, x, y + 0.02, z, i))) }], soir: { sobre: true, sol: 0.09, feuilles: [[-32, 10, 38, 29]] } }, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };

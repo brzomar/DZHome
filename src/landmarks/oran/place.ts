@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { touffeFine } from '../plantes';
+import { penombre, touffeFine } from '../plantes';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../../core/math';
 import { archBand, at, Builder, horseshoe, plate, rect, shift, type MatKey, type P2 } from '../kit';
@@ -218,5 +218,5 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   return { ...s.finish({
     zones: [[-22, -44, 72, 47], [-31, -26, -22, 47], ...tram.zones], arbres, focus: [8, 10, -20],
     plan: [[[-21, -39], [37, -39], [37, -24], [-21, -24]], [[47.5, 4], [70, 4], [70, 24], [47.5, 24]], [[4.6, 0], [11.4, 0], [11.4, 7], [4.6, 7]], eau, tram.plan],
-  }), decor: { fines: [{ nom: 'touffes', geo: (n) => mergeGeometries(souples.map(([x, z, l, q, a]) => touffeFine(l, q, a, n).translate(x, 0.42, z))) }], marches: [...Array.from({ length: 14 }, (_, i) => ({ m: V, l: 12.6, y: (SOL * (i + 1)) / 14, z: 1 + (14 - i) * 0.4 })), ...Array.from({ length: 11 }, (_, i) => ({ m: T, l: 11.4 + (11 - i) * 0.36, y: (F0 * (i + 1)) / 11, z: (11 - i) * 0.36 + 0.1 }))], reflets: [8, 2.2, 20], soir: { sobre: true, sol: 0.09, feuilles: [[-28, -8, 44, 46]], faces: [{ cap: 0, x: 8, z: -25.5, y: 11.5, l: 60, h: 25, saillie: 4.2 }, { cap: -Math.PI / 2, x: 48.4, z: 15, y: 11, l: 55, h: 24, saillie: 2.6 }] } }, anime: tram.anime, rame: tram.rame, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
+  }), decor: { fines: [{ nom: 'touffes', geo: (n) => mergeGeometries(souples.map(([x, z, l, q, a]) => touffeFine(l, q, a, n).translate(x, 0.42, z))), pied: () => penombre(souples.map(([x, z, l]) => ({ x, z, r: l * 0.75 })), () => 0.45, 0.62) }], marches: [...Array.from({ length: 14 }, (_, i) => ({ m: V, l: 12.6, y: (SOL * (i + 1)) / 14, z: 1 + (14 - i) * 0.4 })), ...Array.from({ length: 11 }, (_, i) => ({ m: T, l: 11.4 + (11 - i) * 0.36, y: (F0 * (i + 1)) / 11, z: (11 - i) * 0.36 + 0.1 }))], reflets: [8, 2.2, 20], soir: { sobre: true, sol: 0.09, feuilles: [[-28, -8, 44, 46]], faces: [{ cap: 0, x: 8, z: -25.5, y: 11.5, l: 60, h: 25, saillie: 4.2 }, { cap: -Math.PI / 2, x: 48.4, z: 15, y: 11, l: 55, h: 24, saillie: 2.6 }] } }, anime: tram.anime, rame: tram.rame, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };

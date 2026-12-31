@@ -64,6 +64,17 @@ export function parterre(R: number, x: number, y: number, z: number, graine: num
   const g = new THREE.BufferGeometry(); for (const [k, v, q] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, q)); g.computeVertexNormals(); return g;
 }
 
+/** Pénombre au pied des plantes : un voile sombre posé sur le sol, dense sous le cœur, déchiqueté comme les feuilles au bord et étiré à l'opposé du couchant. `r` : portée des feuilles. */
+export function penombre(plantes: { x: number; z: number; r: number }[], sol: (x: number, z: number) => number, force = 0.95) {
+  const pos: number[] = [], col: number[] = [], idx: number[] = [], N = 26, K = [0, 0.25, 0.45, 0.65, 0.83, 1];
+  plantes.forEach(({ x, z, r }, j) => {
+    const i0 = pos.length / 3, h = rng(j * 17 + 3), lobe = Array.from({ length: N }, () => 0.82 + h() * 0.36);
+    for (const k of K) for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, q = r * k * (1 + (lobe[i] - 1) * k) * (1 + 0.75 * Math.max(0, Math.cos(a) * 0.97 + Math.sin(a) * 0.24) ** 2), X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q; pos.push(X, sol(X, Z), Z); col.push(0, 0, 0, force * (1 - k * k) ** 1.3); }
+    for (let k = 0; k < K.length - 1; k++) for (let i = 0; i < N; i++) { const a = i0 + k * N + i, b = i0 + k * N + ((i + 1) % N); idx.push(a, b, a + N, b, b + N, a + N); }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); return g;
+}
+
 /** Touffe de longues feuilles souples qui montent, s'arquent et retombent ; `l` : longueur, `q` : ouverture. */
 export function touffeFine(l: number, q: number, a: number, n: number) {
   const r = rng(Math.floor(a * 1000) + 7), g = Math.max(1, n > 9 ? 4 : n > 5 ? 3 : 1);

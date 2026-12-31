@@ -138,6 +138,11 @@ function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: TH
   };
   m.customProgramCacheKey = () => (relief ? 'terrain' : 'terrain-plat') + (leger ? '-leger' : '') + (maquis ? '-maquis' : '');
 }
+/** Des lames si fines se strieraient de leur propre ombre : on cherche ce qui les couvre à partir de 2,5 m vers le soleil (murs, arbres), pas plus près. */
+const SANS_STRIES = `#include <shadowmap_vertex>
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    { mat4 mO = directionalShadowMatrix[0]; vDirectionalShadowCoord[0].z -= 2.5 * length(vec3(mO[0].z, mO[1].z, mO[2].z)); }
+  #endif`;
 /** Ombre douce, lueurs et brume du soir, sans usure. */
 function ombreSeule(m: THREE.Material) { m.onBeforeCompile = (s) => { s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'normalize(cross(dFdx(vMonde), dFdy(vMonde)))'); }; m.customProgramCacheKey = () => 'ombre-seule'; }
 const lineaire = (c: string) => new THREE.Color(c);
@@ -146,7 +151,7 @@ function physique(m: THREE.MeshStandardMaterial, o: THREE.MeshPhysicalMaterialPa
   const p = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(p, m); p.defines = { STANDARD: '', PHYSICAL: '' }; p.setValues(o); return p;
 }
 
-export interface Decor { /** Plantes redessinées en plus fin, à la place de celles d'une matière ou d'un nom ; `n` : tronçons par feuille. */ fines?: { cle?: MatKey; nom?: string; geo: (n: number) => THREE.BufferGeometry; /** Terre et pierres au pied des plantes. */ sol?: () => THREE.BufferGeometry }[]; /** Arêtes de marches à arrondir, en marbre : repère, puis largeur, hauteur et avancée. */ marches?: { m: THREE.Matrix4; l: number; y: number; z: number }[]; /** Point d'où l'on capte les reflets, en local ; par défaut, devant la borne du lieu. */ reflets?: [number, number, number]; /** Ambiance du soir : sol mouillé, fenêtres et lampadaires allumés. */ soir?: DecorSoir }
+export interface Decor { /** Plantes redessinées en plus fin, à la place de celles d'une matière ou d'un nom ; `n` : tronçons par feuille. */ fines?: { cle?: MatKey; nom?: string; geo: (n: number) => THREE.BufferGeometry; /** Terre et pierres au pied des plantes. */ sol?: () => THREE.BufferGeometry; /** Pénombre au pied des plantes. */ pied?: () => THREE.BufferGeometry }[]; /** Arêtes de marches à arrondir, en marbre : repère, puis largeur, hauteur et avancée. */ marches?: { m: THREE.Matrix4; l: number; y: number; z: number }[]; /** Point d'où l'on capte les reflets, en local ; par défaut, devant la borne du lieu. */ reflets?: [number, number, number]; /** Ambiance du soir : sol mouillé, fenêtres et lampadaires allumés. */ soir?: DecorSoir }
 interface Ajout { details: THREE.Group; caches: THREE.Object3D[]; reflets?: THREE.Vector3 }
 
 /** Mode réaliste d'une ville : seconde série de matières, échangée d'un coup avec l'originale, qui n'est jamais modifiée. */
@@ -339,7 +344,7 @@ export class Realiste {
       groupe.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (f.nom ? m.name === f.nom : m.material === this.mats[f.cle!])) caches.push(m); });
       const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 }), souple = !!f.nom;
       m.onBeforeCompile = (s) => {
-        s.uniforms.uBruit = { value: bruit() }; s.vertexShader = FEUILLE.sommet(MONDE.sommet(s.vertexShader));
+        s.uniforms.uBruit = { value: bruit() }; s.vertexShader = FEUILLE.sommet(MONDE.sommet(s.vertexShader)).replace('#include <shadowmap_vertex>', SANS_STRIES);
         s.fragmentShader = 'varying vec3 vMonde, vFeuille; varying vec2 vLong; uniform sampler2D uBruit;\n' + s.fragmentShader.replace('#include <map_fragment>', FEUILLE.teinte(souple));
         ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .35; reflectedLight.indirectSpecular *= .45;
           #if NUM_DIR_LIGHTS > 0
@@ -347,7 +352,13 @@ export class Realiste {
           #endif`);
       };
       m.customProgramCacheKey = () => (souple ? 'feuille-souple' : 'feuille-charnue');
-      const o = new THREE.Mesh(f.geo({ haute: 11, moyenne: 7, basse: 4 }[this.level]), m); o.receiveShadow = true; details.add(o); // sans ombre portée : des lames si fines se strieraient elles-mêmes
+      const o = new THREE.Mesh(f.geo({ haute: 11, moyenne: 7, basse: 4 }[this.level]), m); o.castShadow = o.receiveShadow = true; details.add(o);
+      if (f.pied) {
+        const v = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        // Sans la chaîne d'effets du PC, l'écran mélange des couleurs déjà éclaircies : le même voile y paraîtrait bien plus noir.
+        if (this.level !== 'haute') { v.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a = 1. - pow(1. - diffuseColor.a, .45);'); }; v.customProgramCacheKey = () => 'penombre'; }
+        details.add(new THREE.Mesh(f.pied(), v));
+      }
       if (f.sol) { const t = this.terre(this.monde), p = new THREE.Mesh(f.sol(), this.echange.get(t) ?? t); p.receiveShadow = true; details.add(p); }
     }
   }
