@@ -6,7 +6,7 @@ import { EMBRASURE, PIECE_VILLE, RIDEAUX, ombrer, relever, sansCiel, soleil } fr
 import { moulures, type Rues } from '../world/moulures';
 import type { Town } from '../world/town';
 import { leafTex } from '../world/textures';
-import { brise, type Kind } from '../world/vegetation';
+import { brise, buissonVrai, face, type Kind } from '../world/vegetation';
 import { TILE, type MatKey, type Materials } from './kit';
 import type { Landmark } from './types';
 import type { DecorSoir } from './soir';
@@ -181,6 +181,21 @@ export class Realiste {
     }
     return this.feuilles.get(de)!;
   };
+  /** Plantes photographiées, à Oran : une même image pour les touffes, les buissons et les silhouettes lointaines. */
+  private planche?: THREE.Texture; private flores = new Map<string, THREE.MeshStandardMaterial>();
+  get flore() {
+    const t = this.planche; if (!t) return undefined;
+    return (k: Kind) => {
+      const cle = k === 'pin' ? 'pin' : k === 'olive' ? 'olive' : k === 'buisson' ? 'buisson' : 'feuille'; if (this.flores.has(cle)) return this.flores.get(cle)!;
+      const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: this.level === 'haute' ? 0.12 : 0.5, alphaToCoverage: this.level === 'haute', side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 }); m.color.setRGB(...({ pin: [1.75, 2.35, 1.7], olive: [1.9, 2.3, 2.1], buisson: [1.6, 2.05, 1.5], feuille: [1.5, 2.25, 1.6] } as Record<string, [number, number, number]>)[cle]);
+      face(m); const avant = m.onBeforeCompile;
+      m.onBeforeCompile = (s, r) => { avant(s, r); s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .1; reflectedLight.indirectSpecular *= .2;
+          #if NUM_DIR_LIGHTS > 0
+            float contreR = pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.15, 1.1, .5) * directionalLights[0].color * (contreR * .55 + .05) * RECIPROCAL_PI;
+          #endif`); };
+      m.customProgramCacheKey = () => 'flore'; const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.52, side: THREE.DoubleSide }); face(d); d.customProgramCacheKey = () => 'flore-ombre'; m.userData.ombre = d; this.flores.set(cle, m); return m;
+    };
+  }
   /** Teinte des touffes sauvages : moins blondes sur les prairies de Tlemcen. */
   get paille() { return this.cite === 'tlemcen' ? '#a9ad78' : '#ffffff'; }
   get richesse() { return this.level === 'haute' ? 2 : 0; }
@@ -239,10 +254,11 @@ export class Realiste {
       if (this.echange.has(m)) continue;
       if (cle && r) taches.push(this.matiere(cle, r));
       // Carrosserie du tramway : peinture vernie qui reflète la place.
-      else if (!cle && this.cite === 'oran' && m instanceof THREE.MeshStandardMaterial && !m.userData.monde && !(m.map && m.roughnessMap)) { const p = m.clone(); ombreSeule(p); this.poser(m, p); }
+      else if (!cle && this.cite === 'oran' && m instanceof THREE.MeshStandardMaterial && !m.userData.monde && !m.userData.propre && !(m.map && m.roughnessMap)) { const p = m.clone(); ombreSeule(p); this.poser(m, p); }
       else if (!cle && m instanceof THREE.MeshStandardMaterial && m.map && m.roughnessMap) { const p = physique(m, { clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 1 }); this.miroirs.add(p); this.poser(m, p); }
     }
     for (const t of new Set(lieu.trees.map((a) => a.kind))) taches.push(this.tronc(t === 'palmier' ? 'palm_tree_bark' : 'pine_bark'));
+    if (this.cite === 'oran' && !this.planche) taches.push(new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}matieres/flore-1-${this.level === 'haute' ? 2048 : 1024}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.level === 'haute' ? 4 : 1; this.planche = t; }));
     taches.push(this.photo('rough_linen', 'nor').then((t) => { this.trame = t; }));
     await Promise.all(taches);
     if (!this.rues) {
@@ -293,8 +309,21 @@ export class Realiste {
     }
   }
 
+  /** Broussailles d'Oran : un vrai buisson par volume d'origine, assez gros pour le recouvrir. */
+  private plants(details: THREE.Group, groupe: THREE.Group, caches: THREE.Object3D[]) {
+    const l: { p: [number, number, number]; t: number }[] = [], b = new THREE.Box3(), v = new THREE.Vector3();
+    groupe.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh || (this.inverse.get(m.material as THREE.Material) ?? m.material) !== this.mats.broussaille) return; caches.push(m);
+      const p = m.geometry.getAttribute('position'); let i0 = 0;
+      for (const n of (m.userData.parts as number[] | undefined) ?? [p.count]) { b.makeEmpty(); for (let i = i0; i < i0 + n; i++) b.expandByPoint(v.fromBufferAttribute(p, i)); i0 += n; const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), t = Math.max(s.x, s.y, s.z); l.push({ p: [c.x, b.min.y + s.y * 0.12, c.z], t: Math.min(2.6, Math.max(0.55, t * 1.25)) }); }
+    });
+    if (!l.length) return;
+    const o = new THREE.Mesh(buissonVrai(l), this.flore!('buisson')); o.name = 'buissons'; o.receiveShadow = true; o.frustumCulled = false; details.add(o);
+  }
+
   /** Broussailles : bouquets de feuilles semés sur les volumes d'origine, qu'ils remplacent. */
   private buissonner(details: THREE.Group, groupe: THREE.Group, caches: THREE.Object3D[]) {
+    if (this.flore) { this.plants(details, groupe, caches); return; }
     const r = rng(77), M = new THREE.Matrix4(), ms: THREE.Matrix4[] = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), d = { haute: 9, moyenne: 3.5, basse: 2.5 }[this.level];
     groupe.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh || (this.inverse.get(m.material as THREE.Material) ?? m.material) !== this.mats.broussaille && (m.material !== this.mats.buis || this.cite !== 'tlemcen')) return;

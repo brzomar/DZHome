@@ -169,7 +169,7 @@ export class Sky {
       this.dir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
       this.sun.intensity *= smoothstep(0, 0.035, Math.min(dayT, 1 - dayT)) * 0.9 + 0.1;
     } else this.dir.set(-0.45, 0.62, -0.5).normalize();
-    if (f && this.u.photo.value) { this.dir.y = 0.115; this.dir.normalize(); this.sun.color.setRGB(1, 0.43, 0.2); this.sun.intensity = 5.2; this.hemi.intensity = 0.1; this.u.tour.value = 0.668 - Math.atan2(-this.dir.z, -this.dir.x) / (2 * Math.PI); }
+    if (f && this.u.photo.value) { this.dir.y = 0.24; this.dir.normalize(); this.sun.color.setRGB(1, 0.56, 0.27); this.sun.intensity = 6.6; this.hemi.intensity = 0.1; this.u.tour.value = 0.668 - Math.atan2(-this.dir.z, -this.dir.x) / (2 * Math.PI); }
     this.u.sunDir.value.copy(this.dir);
     this.u.time.value = elapsed; if (!this.clos) this.peindre(hour);
 

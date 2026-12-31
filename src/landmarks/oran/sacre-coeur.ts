@@ -1,3 +1,4 @@
+import { massifs } from './massifs';
 import * as THREE from 'three';
 import { rng } from '../../core/math';
 import { archBand, at, banc, Builder, hip, horseshoe, plate, rect, shift, type MatKey, type P2 } from '../kit';
@@ -165,7 +166,15 @@ export const sacreCoeur: LandmarkFactory = (place, hm, mats) => {
     for (const z of [26, 47, 52]) banc(b, undefined, k * 6.9, z, (-k * Math.PI) / 2, 0.08);
     for (const [x, z] of [[24.6, 11.5], [7.2, 21.5], [7.2, 39.5]]) lanterne(k * x, z);
   }
-  const objets = det.build().group; objets.traverse((o) => { o.castShadow = false; }); s.extra.add(objets);
+  // Massifs : une haie basse le long des bordures, piquée de géraniums et de lauriers roses.
+  const fleurs: [number, number, number][] = [];
+  for (const k of [-1, 1]) for (const z0 of [23, 42]) {
+    const x0 = k * 17.5 - 9.5;
+    for (let i = 0; i < 19; i++) for (const c of [0, 1]) { const x = x0 + 0.95 + i * 0.95, z = z0 + (c ? 12.9 : 1.1); if (arbres.some((a) => a[2] !== 'buisson' && Math.hypot(a[0] - x, a[1] - z) < 1.3)) continue; arbres.push([x, z, 'buisson', 0.36 + r() * 0.12]); fleurs.push([x, z, 1]); }
+    // Au milieu de chaque pelouse, une corbeille ronde.
+    for (let i = 0; i < 7; i++) { const a = i * 1.05, d = i ? 1.25 : 0; arbres.push([k * 17.5 + Math.cos(a) * d, z0 + 9.6 + Math.sin(a) * d, 'buisson', i ? 0.34 : 0.55]); fleurs.push([k * 17.5 + Math.cos(a) * d, z0 + 9.6 + Math.sin(a) * d, i ? 1.1 : 1.7]); }
+  }
+  const objets = det.build().group; objets.traverse((o) => { o.castShadow = false; }); objets.add(massifs(fleurs, (x, z) => s.sol(x, z))); s.extra.add(objets);
   return { ...s.finish({
     zones: [[-32, -56, 32, 60]], arbres, focus: [0, 14, 0], portes: [{ x: 0, y: Y, z: -2.6, cap: 0 }],
     plan: [[[-18, -46], [18, -46], [18, 1], [-18, 1]], [[-19, 1], [19, 1], [24, 9.2], [-24, 9.2]]],

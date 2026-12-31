@@ -31,6 +31,8 @@ import { addTerrain, addTrimesh, addTrunks, GROUPS } from './physics';
 import { Occlusion } from './occlusion';
 import { laine, Realiste, REALISTES } from '../landmarks/realiste';
 import { HEURE_SOIR, photosSoir, Soir, type PhotosSoir } from '../landmarks/soir';
+import { chargerDenrees, type Pack } from '../landmarks/denrees';
+import { villeLointaine } from '../world/horizon';
 import { releverFaces, soirU } from '../landmarks/ambiance';
 import { detect, LEVELS, lower, type Level } from './quality';
 import { finesse } from './toile';
@@ -240,12 +242,12 @@ export class Game {
   /** Met l'image en accord avec le réglage « Graphisme » et le lieu visité. */
   async graphisme() {
     const l = this.lieu, voulu = () => !this.save.classique && this.lieu === l;
-    if (!l) return; let photos: PhotosSoir | undefined;
+    if (!l) return; let photos: PhotosSoir | undefined, pack: Pack | undefined;
     if (!REALISTES.includes(this.city.id)) { this.ui.noteGraphisme(!this.save.classique ? 'Le mode réaliste n’existe pas encore dans cette ville.' : undefined); return; }
     if (!this.save.classique) {
       const r = this.rendu ??= new Realiste(this.dehors, this.mats, this.level, this.town, this.city.id);
       this.ui.noteGraphisme('Chargement des matières…');
-      try { if (this.soirVoulu) photos = await photosSoir(this.level); await r.preparer(l.id, this.landmarks.get(l)!, this.interieurs[l.id]?.matieres ?? [], this.renderer, this.scene, this.cam); } catch { if (voulu()) this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
+      try { if (this.soirVoulu) { [photos, pack] = await Promise.all([photosSoir(this.level), chargerDenrees(this.level)]); this.landmarks.get(l)!.marchandises?.(pack); } await r.preparer(l.id, this.landmarks.get(l)!, this.interieurs[l.id]?.matieres ?? [], this.renderer, this.scene, this.cam); } catch { if (voulu()) this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
       if (!voulu()) { if (this.lieu === l) this.ui.noteGraphisme(); return; }
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
@@ -254,15 +256,17 @@ export class Game {
     const change = this.vrai !== r, avait = !!etaitSoir;
     if (change) this.repit = 4;
     if (!r && this.vrai) { this.vrai.retirer(); this.vrai.tisser(this.character.object, false); }
-    this.vrai = r;
+    this.vrai = r; if (!r) for (const m of this.landmarks.values()) m.marchandises?.(null);
     if (r) { r.appliquer(l.id, this.hm.height(...l.position), [l.borne.position[0], this.hm.height(...l.borne.position) + 2.4, l.borne.position[1]]); r.tisser(this.character.object, true); }
+    if (r && this.city.id === 'oran' && !this.horizon) { this.horizon = villeLointaine(this.hm, this.level === 'haute'); this.scene.add(this.horizon); }
+    if (this.horizon) this.horizon.visible = !!r;
     this.sky.realiste = !!r; this.veg.ecorces(r ?? undefined); this.habiller();
     if (r) r.relever(this.renderer, this.scene, this.veg.group, ...l.position); else this.sky.alentours = null;
     if (r && this.soirVoulu && photos) {
       const { group, decor, trees } = this.landmarks.get(l)!, soir = decor!.soir!, [lx, lz] = l.position, pres = (x: number, z: number) => Math.hypot(x - lx, z - lz) < 85;
       if (soir.faces) releverFaces(this.renderer, this.scene, group, soir.faces, this.level === 'haute' ? 2048 : 1024);
       this.sky.photo = photos.ciel; soirU.uFlou.value = photos.flou;
-      if (!this.soirs.has(l.id)) this.soirs.set(l.id, new Soir(group, soir, this.level, photos, { hauteur: (x, z) => this.hm.height(x, z), lampadaires: this.town.lampadaires.filter(([x, , z]) => pres(x, z)), arbres: trees }));
+      if (!this.soirs.has(l.id)) this.soirs.set(l.id, new Soir(group, soir, this.level, photos, { hauteur: (x, z) => this.hm.height(x, z), lampadaires: this.town.lampadaires.filter(([x, , z]) => pres(x, z)), arbres: trees }, pack));
       this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit', 'paveRose', 'dallePale', 'dalle', 'tomette', 'carrelage', 'bitume', 'opus']), r.vitres, r.mer);
     }
     if ((change || avait !== !!this.soir) && this.input.touch) this.resize();
@@ -270,6 +274,7 @@ export class Game {
     if (this.contact) this.contact.enabled = !!r && !this.soir && !this.sansContact;
     if (r) { this.fige++; try { await r.chauffer(this.renderer, this.scene, this.cam, this.sky.ciel, !this.composer); } finally { this.fige--; } }
   }
+  private horizon?: THREE.Object3D;
   /** Accorde l'exposition, et la salle visitée, au mode affiché. */
   private habiller() {
     this.vrai?.interieur(this.dedans?.salle.group ?? null);
@@ -315,7 +320,9 @@ export class Game {
     this.dehors.visible = true;
     this.lieu = l; this.plafond = 1; if (!this.input.touch && this.echelle < 1) { this.echelle = 1; this.resize(); } this.horloge();
     this.solidifier(l);
-    this.pret = this.graphisme();
+    // Derrière le rideau, inutile de dessiner le lieu à moitié prêt : sur téléphone, cette image perdue figeait l'arrivée plusieurs secondes.
+    this.fige++; let rendu = false; const degeler = () => { if (!rendu) { rendu = true; this.fige--; } };
+    this.pret = this.graphisme().finally(degeler); setTimeout(degeler, 2800);
     this.aerien.vol = 0; this.sky.setHaze(); this.ombres();
     const { position: [bx, bz], cap } = l.borne, [px, pz] = l.position, sn = Math.sin(cap), cs = Math.cos(cap);
     const k = (px - bx) * cs - (pz - bz) * sn > 0 ? 2.2 : -2.2, x = bx + sn * 4.6 + cs * k, z = bz + cs * 4.6 - sn * k;
@@ -571,7 +578,7 @@ export class Game {
     this.veg.update(new THREE.Vector3(p.x, 0, p.z), q.detail, q.view, ciel || this.aerien.vol > 0.35);
     // Vue du ciel toujours en plein jour, pour rester lisible.
     if (this.soir) this.soir.actif = !ciel && !this.dedans; if (ciel) this.soir?.regler(12, p);
-    const soir = !ciel && !this.dedans && this.soir ? this.soir.regler(this.hour, this.character.object.position, this.sky.tour, this.elapsed) : null; this.sky.soir = soir?.couchant ?? 0;
+    const soir = !ciel && !this.dedans && this.soir ? this.soir.regler(this.hour, this.character.object.position, this.sky.tour, this.elapsed, this.cam) : null; this.sky.soir = soir?.couchant ?? 0;
     this.sky.update(ciel ? clamp(this.hour, 9.5, 15.5) : this.hour, ciel ? this.aerien.regard : p, this.elapsed);
     this.town.setNight(Math.max(this.sky.night, (soir?.lampes ?? 0) * 0.6));
     this.mats.lampe.emissiveIntensity = this.dedans ? 2.2 : 0.25 + Math.max(this.sky.night, (soir?.lampes ?? 0) * 1.6) * 2.6;
@@ -587,7 +594,7 @@ export class Game {
     this.ecouter(dt);
     const haut = ciel || this.aerien.vol > 0.35;
     for (const [l, m] of this.landmarks) m.group.visible = haut || l.repere || l === this.lieu || Math.hypot(l.position[0] - p.x, l.position[1] - p.z) < q.monuments;
-    for (const [l, m] of this.landmarks) for (const d of m.proches ?? []) d.objet.visible = l === this.lieu && !haut && Math.hypot(d.x - p.x, d.z - p.z) < d.portee;
+    for (const [l, m] of this.landmarks) for (const d of m.proches ?? []) { const e = Math.hypot(d.x - p.x, d.z - p.z); if (d.objet.visible = l === this.lieu && !haut && e < d.portee) d.suivre?.(e); }
     // Au couchant arrêté, sur téléphone, les ombres du décor ne changent pas : on ne les redessine qu'après quelques pas, sans à-coup régulier.
     const fixes = !!soir && this.input.touch && this.avantSoir !== null;
     this.character.ombre = !fixes;

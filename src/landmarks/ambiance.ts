@@ -34,7 +34,7 @@ const DECLARE = `
 export function ombrer(s: THREE.WebGLProgramParametersWithUniforms, n: string, extra = '') {
   Object.assign(s.uniforms, uniforms);
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${DECLARE}`).replace('#include <aomap_fragment>', `#include <aomap_fragment>
-    float aR = cielR(vMonde, ${n}); reflectedLight.indirectDiffuse *= aR; reflectedLight.indirectSpecular *= aR * aR;
+    if (uGrandSoir > .5) reflectedLight.indirectDiffuse *= vec3(.84, 1.02, 1.2); float aR = cielR(vMonde, ${n}); reflectedLight.indirectDiffuse *= aR; reflectedLight.indirectSpecular *= aR * aR;
     if (uFaceActif > .5) { float fR = faceR(vMonde, ${n}); reflectedLight.indirectDiffuse *= fR; reflectedLight.directDiffuse *= mix(.55, 1., fR); reflectedLight.indirectSpecular *= fR * fR; }
     // Le soir, lampes et vitrines éclairent aussi les murs, les étals et le visiteur, jusqu'à hauteur d'étage.
     if (uLueurO.w > .01 && uGrandSoir > .5) { vec2 cL = (vMonde.xz - uLueurO.xz) / 152. + .5; float hL = vMonde.y - uLueurO.y; if (hL < 8. && max(abs(cL.x - .5), abs(cL.y - .5)) < .497) reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1., .56, .22) * (textureLod(uLueur, cL, 0.).r * smoothstep(7., 2., hL) * mix(1., .6, smoothstep(.2, 1.2, hL)) * uLueurO.w); }

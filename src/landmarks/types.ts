@@ -14,10 +14,13 @@ export interface Rame {
   elan: number;
   pousser(x: number, z: number): [number, number];
 }
+import type { Pack } from './denrees';
 export interface Landmark {
   group: THREE.Group;
   /** Petits détails, dessinés seulement à moins de `portee` mètres du visiteur (position monde). */
-  proches?: { objet: THREE.Object3D; x: number; z: number; portee: number }[];
+  proches?: { objet: THREE.Object3D; x: number; z: number; portee: number; /** Prévenu de la distance du visiteur. */ suivre?: (d: number) => void }[];
+  /** Remplace les marchandises dessinées par les vraies, ou les remet avec `null`. */
+  marchandises?: (pack: Pack | null) => void;
   /** Triangles du collisionneur, en coordonnées monde. */
   vertices: Float32Array;
   blocked: (x: number, z: number, margin: number) => boolean;

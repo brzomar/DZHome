@@ -238,7 +238,7 @@ test('les lieux où l’on peut entrer sont signalés', async ({ page }) => {
   const errors = await start(page, 'sacre-coeur');
   const r = await page.evaluate(async () => {
     const g = __dz, vus: Record<string, unknown> = {};
-    for (const l of g.city.lieux) { g.poser(l); await new Promise((k) => requestAnimationFrame(() => requestAnimationFrame(k))); vus[l.id] = [!!l.interieur, l.id in g.interieurs, (g.entrees.get(l) ?? []).filter((e: any) => e.objet.visible).length]; }
+    for (const l of g.city.lieux) { g.poser(l); for (let i = 0; i < 2; i++) { const t = g.elapsed; while (g.elapsed === t) await new Promise((k) => setTimeout(k, 15)); } vus[l.id] = [!!l.interieur, l.id in g.interieurs, (g.entrees.get(l) ?? []).filter((e: any) => e.objet.visible).length]; }
     return vus;
   });
   for (const [id, v] of Object.entries(r)) expect(v, id).toEqual(id === 'sacre-coeur' ? [true, true, 1] : [false, false, 0]);
@@ -256,7 +256,7 @@ test('le graphisme réaliste se choisit, se quitte et suit le visiteur dans Oran
   await expect.poll(() => page.evaluate(() => __dz.entrees.size)).toBeGreaterThan(0);
   await poser(page, 'place-1er-novembre');
   // Matières de toute la ville : monuments, immeubles, chaussées, terrain et arbres.
-  const matieres = () => page.evaluate(() => { const m: string[] = []; __dz.dehors.traverse((o: any) => { if (o.isMesh && o.parent.name !== 'realiste') m.push(o.material.uuid); }); return m; });
+  const matieres = () => page.evaluate(() => { const m: string[] = [], ajout = (o: any): boolean => !!o && (['realiste', 'boutiques', 'etalage'].includes(o.name) || ajout(o.parent)); __dz.dehors.traverse((o: any) => { if (o.isMesh && !ajout(o)) m.push(o.material.uuid); }); return m; });
   const lumiere = () => page.evaluate(() => [__dz.renderer.toneMappingExposure, __dz.scene.environmentIntensity, __dz.renderer.toneMapping, __dz.scene.environment === __dz.sky.ciel]);
   const actif = () => page.evaluate(() => !!__dz.vrai && __dz.vrai.lieu === __dz.lieu.id);
   const choisir = (v: string) => page.locator('#graphisme').evaluate((s: HTMLSelectElement, k) => { s.value = k; s.dispatchEvent(new Event('change')); }, v);
@@ -289,6 +289,8 @@ test('le graphisme réaliste se choisit, se quitte et suit le visiteur dans Oran
   await choisir('classique');
   await expect.poll(() => page.evaluate(() => !!__dz.vrai)).toBe(false);
   expect(await matieres()).toEqual(avant);
+  // Les boutiques, les étals et la ville au loin n'existent qu'en mode réaliste.
+  expect(await page.evaluate(() => { let n = 0; const vu = (o: any): boolean => !o || (o.visible && vu(o.parent)); __dz.scene.traverse((o: any) => { if (['boutiques', 'etalage', 'horizon'].includes(o.name) && vu(o)) n++; }); return n; })).toBe(0);
   await expect.poll(lumiere).toEqual(clair);
   expect(await page.evaluate(() => JSON.parse(localStorage.dzhome).classique)).toBe(true);
   expect(errors).toEqual([]);

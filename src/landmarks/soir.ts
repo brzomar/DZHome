@@ -6,6 +6,8 @@ import { canvasTex } from './soir-dessins';
 import { CIEL_FLOU, soirU, type Face } from './ambiance';
 import { boutique, PORTEE, releverLieu, type Alentours, type Releve, type Vitrage } from './soir-auto';
 import { bruit } from './realiste';
+import { Boutiques, type Ouverture } from './boutiques';
+import type { Pack } from './denrees';
 
 /** Fenêtre ou vitrine qui peut s'éclairer : repère de la façade, centre, taille. */
 export interface Fenetre { m: THREE.Matrix4; x: number; y: number; z: number; l: number; h: number; vitrine: boolean }
@@ -15,6 +17,8 @@ export interface DecorSoir {
   fenetres?: Fenetre[];
   /** Fenêtres sans photo de pièce : lumière chaude et voilages seulement (lieux de culte, bâtiments publics). */
   sobre?: boolean;
+  /** Commerces connus : x, z et genre ; les autres boutiques en reçoivent un au hasard, dans `genres` s'il est donné. */
+  commerces?: [number, number, number][]; genres?: number[]; /** Boutiques sans vitre, ouvertes sur la rue. */ ouvertes?: boolean;
   /** Têtes des lampadaires. */
   lampes?: [number, number, number][];
   /** Feux lointains du port et des navires : position, puis teinte (0 : blanc chaud, 1 : rouge, 2 : vert). */
@@ -79,14 +83,15 @@ export class Soir {
   private echanges: [THREE.Mesh, THREE.Material][] = [];
   private readonly vitres: THREE.MeshBasicMaterial; private readonly halos: THREE.PointsMaterial; private readonly pied: THREE.Mesh;
 
-  constructor(private readonly groupe: THREE.Group, private readonly d: DecorSoir, private readonly level: Level, readonly photos: PhotosSoir, private readonly alentours: Alentours) {
+  constructor(private readonly groupe: THREE.Group, private readonly d: DecorSoir, private readonly level: Level, readonly photos: PhotosSoir, private readonly alentours: Alentours, pack?: Pack) {
     this.objets.name = 'realiste';
     groupe.updateMatrixWorld(true); this.u.uOrigine.value.set(0, d.sol, 0).applyMatrix4(groupe.matrixWorld); if (d.rang) this.u.uRang.value.set(...d.rang, d.vitrines ?? 0);
     if (!d.fenetres) { this.auto = releverLieu(groupe, alentours, level); this.u.uSolCarte.value = this.auto.carte; }
     const r = rng(1911);
+    if (pack && !d.sobre) { const l = this.ouvrir(); if (l.length) { this.boutiques = new Boutiques(pack, l); this.objets.add(this.boutiques.groupe); } }
     // Derrière chaque vitre, la photo d'une vraie pièce, en retrait : elle glisse quand on marche. Près d'une fenêtre sur deux est allumée, et toutes les vitrines ouvertes.
     const geos = this.auto ? this.auto.vitrages.map((e) => this.vitre(e, r)) : d.fenetres!.map((f, i) => {
-      const g = new THREE.PlaneGeometry(f.l, f.h).translate(f.x, f.y, f.z).applyMatrix4(f.m), allume = f.vitrine || r() < 0.44, k = f.vitrine ? (i * 5 + Math.floor(r() * 2)) % 6 : 6 + Math.floor(r() * 8), v = allume ? (f.vitrine ? 1.25 + r() * 0.35 : 0.55 + r() * 0.75) : 0;
+      const g = new THREE.PlaneGeometry(f.l, f.h).translate(f.x, f.y, f.z).applyMatrix4(f.m), allume = f.vitrine || r() < 0.44, k = f.vitrine ? (this.boutiques && f.l > 1.4 ? -1 : (i * 5 + Math.floor(r() * 2)) % 6) : 6 + Math.floor(r() * 8), v = allume ? (f.vitrine ? 1.25 + r() * 0.35 : 0.55 + r() * 0.75) : 0;
       const c = f.vitrine ? new THREE.Color(1, 0.86 + r() * 0.1, 0.66 + r() * 0.24) : new THREE.Color(1, 0.72 + r() * 0.16, 0.42 + r() * 0.3), a = new THREE.Vector3().setFromMatrixColumn(f.m, 0).normalize(), plein = (v4: number[]) => new THREE.Float32BufferAttribute([0, 1, 2, 3].flatMap(() => v4), v4.length);
       g.setAttribute('color', plein(c.multiplyScalar(v).toArray())); g.setAttribute('aCase', plein([k, f.vitrine ? 1 : 0, r(), r()])); g.setAttribute('aPiece', plein([f.l, f.h, r()])); g.setAttribute('aAxe', plein(a.toArray())); return g;
     });
@@ -144,11 +149,20 @@ export class Soir {
     this.pied.renderOrder = 1; this.objets.add(this.pied); this.objets.visible = false;
   }
 
+  private readonly boutiques?: Boutiques;
+  /** Devantures du lieu, et le commerce de chacune. */
+  private ouvrir(): Ouverture[] {
+    const { d } = this, G = d.genres ?? [10, 8, 1, 9, 11, 0, 5, 7], choisir = (x: number, z: number) => { let k = -1, m = 1.5; for (const [X, Z, g] of d.commerces ?? []) { const e = Math.hypot(X - x, Z - z); if (e < m) { m = e; k = g; } } return k >= 0 ? k : d.commerces ? -1 : G[Math.abs(Math.round(x * 1.3) + Math.round(z * 1.7) * 3) % G.length]; };
+    const l = this.auto ? this.auto.vitrages.filter(boutique).map((e): Ouverture => { const b = new THREE.Box3().setFromArray(e.pos), c = b.getCenter(new THREE.Vector3()), z = e.axe.clone().cross(new THREE.Vector3(0, 1, 0)); return { m: new THREE.Matrix4().makeBasis(e.axe, new THREE.Vector3(0, 1, 0), z).setPosition(c.x, b.min.y, c.z), l: e.l, h: e.h, genre: choisir(c.x, c.z), vitree: !d.ouvertes }; })
+      : d.fenetres!.filter((f) => f.vitrine && f.l > 1.4).map((f, i): Ouverture => ({ m: f.m.clone().multiply(new THREE.Matrix4().makeTranslation(f.x, f.y - f.h / 2, f.z)), l: f.l, h: f.h, genre: G[i % G.length], vitree: true }));
+    return l.filter((o) => o.genre >= 0);
+  }
+
   /** Vitre relevée sur le monument : ses menuiseries existent déjà en relief. */
   private vitre(e: Vitrage, r: () => number) {
     const n = e.pos.length / 3, shop = boutique(e), plein = (v: number[]) => new THREE.Float32BufferAttribute(Array.from({ length: n }, () => v).flat(), v.length), g = new THREE.BufferGeometry();
     // Les deux faces d'une même vitre tirent les mêmes nombres, à une près : seule celle de la rue se voit.
-    const v = e.vitrail ? 0.75 : shop ? 1.25 + r() * 0.35 : r() < (this.d.sobre ? 0.6 : 0.44) ? 0.55 + r() * 0.75 : 0, k = e.vitrail ? -2 : shop ? [0, 2, 4, 5][Math.floor(r() * 4)] : this.d.sobre ? -1 : 6 + Math.floor(r() * 8);
+    const v = e.vitrail ? 0.75 : shop ? 1.25 + r() * 0.35 : r() < (this.d.sobre ? 0.6 : 0.44) ? 0.55 + r() * 0.75 : 0, k = e.vitrail ? -2 : shop ? (this.boutiques ? -1 : [0, 2, 4, 5][Math.floor(r() * 4)]) : this.d.sobre ? -1 : 6 + Math.floor(r() * 8);
     g.setAttribute('position', new THREE.Float32BufferAttribute(e.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(e.uv, 2)); g.setAttribute('normal', plein([0, 0, 1]));
     g.setAttribute('color', plein((this.d.sobre && !e.vitrail ? new THREE.Color(1, 0.68 + r() * 0.1, 0.34 + r() * 0.16) : new THREE.Color(1, 0.76 + r() * 0.16, 0.5 + r() * 0.28)).multiplyScalar(v).toArray())); g.setAttribute('aCase', plein([k, shop ? 3 : 2, r(), r()])); g.setAttribute('aPiece', plein([e.l, e.h, r()])); g.setAttribute('aAxe', plein(e.axe.toArray())); return g;
   }
@@ -175,7 +189,7 @@ export class Soir {
       de.onBeforeCompile(s, r); Object.assign(s.uniforms, this.u);
       s.fragmentShader = 'uniform float uLampe; uniform vec3 uOrigine, uAmbiance; uniform vec4 uRang; uniform sampler2D uTaches, uSolCarte; vec2 carteS;\n' + s.fragmentShader
         .replace('#include <lights_fragment_begin>', `{ vec2 usS = vMonde.xz; ${auto ? `vec2 cS = (usS - uOrigine.xz) / ${(PORTEE * 2).toFixed(1)} + .5; carteS = max(abs(cS.x - .5), abs(cS.y - .5)) < .497 ? texture2D(uSolCarte, cS).rg : vec2(0.); diffuseColor.rgb *= 1. - .72 * carteS.g;` : ''} diffuseColor.rgb *= 1. - .85 * texture2D(uTaches, usS * .083).r - .55 * ${this.level === 'haute' ? 'texture2D(uTaches, usS.yx * .19 + .3).g' : 'texture2D(uTaches, usS * .083).g'}; }\n #include <lights_fragment_begin>`)
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * uAmbiance;')
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.indirectDiffuse += diffuseColor.rgb * uAmbiance * vec3(.86, 1.02, 1.16);')
         .replace('#include <opaque_fragment>', auto ? '#include <opaque_fragment>' : `{ vec3 lS = vMonde - uOrigine; vec2 dS = vec2(mod(lS.x - uRang.x + uRang.y * .5, uRang.y) - uRang.y * .5, lS.z - uRang.z);
             float lueurS = exp(-dot(dS * vec2(1., .7), dS * vec2(1., .7)) / 13.) + .75 * exp(-abs(uRang.w - lS.z) / 2.6);
             outgoingLight += diffuseColor.rgb * vec3(1., .56, .22) * lueurS * uLampe * 2.4; }
@@ -209,9 +223,9 @@ export class Soir {
   /** Rend au lieu ses matières. */
   retirer() { soirU.uGrandSoir.value = soirU.uFaceActif.value = 0; for (const [m, de] of this.echanges) m.material = de; this.echanges = []; this.objets.visible = false; for (const o of this.auto?.caches ?? []) o.visible = true; }
 
-  regler(heure: number, pieds: THREE.Vector3, tour = 0, t = 0) {
+  regler(heure: number, pieds: THREE.Vector3, tour = 0, t = 0, cam?: THREE.Camera) {
     const c = couchant(heure), l = lampes(heure), jour = smoothstep(5.5, 8, heure) * (1 - smoothstep(16.5, 20.4, heure));
-    this.u.uAmbiance.value.setRGB(0.05 + jour * 0.62, 0.065 + jour * 0.66, 0.1 + jour * 0.72).lerp(this.photos.sol, c); soirU.uTour.value = tour; temps.value = t; this.u.uLampe.value = l;
+    this.u.uAmbiance.value.setRGB(0.05 + jour * 0.62, 0.065 + jour * 0.66, 0.1 + jour * 0.72).lerp(this.photos.sol, c); soirU.uTour.value = tour; temps.value = t; this.u.uLampe.value = l; if (cam) this.boutiques?.suivre(pieds, l * 1.15, cam);
     this.vitres.color.setScalar(l * 1.1); this.halos.opacity = clamp(l, 0, 1) * 0.75; this.objets.children[0].visible = this.objets.children[1].visible = this.feux.visible = l > 0.02;
     this.objets.worldToLocal(this.pied.position.copy(pieds)); this.pied.position.y += this.auto ? this.d.sol + 0.02 : 0.015;
     return { couchant: c, lampes: l };

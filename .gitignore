@@ -3,3 +3,7 @@ dist
 test-results
 playwright-report
 .claude
+
+scripts/objets/node_modules
+scripts/objets/brut
+scripts/objets/sortie

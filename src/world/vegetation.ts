@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fbm, hash2, rng } from '../core/math';
 import type { Heightmap } from './heightmap';
+import { charpente, tube, type Essence } from './arbres';
 import { leafTex } from './textures';
 
 export type Blocked = (x: number, z: number, margin: number) => boolean;
@@ -133,12 +134,61 @@ function stipe() {
   return mergeGeometries(geos);
 }
 
+/** Case de l'atlas de plantes photographiées, 4 × 4 : colonne et rangée depuis le haut. */
+const CASES: Partial<Record<Kind, [number, number[]]>> = { pin: [0, [0, 1]], feuillu: [1, [2]], olive: [1, [3]], oranger: [1, [2]], buisson: [2, []] };
+/** Cartes de feuillage toujours tournées vers l'œil : centre, coin, puis normale « en boule ». */
+function touffes(l: { p: [number, number, number]; t: number; h?: number; cas: [number, number]; roule: number; clair: number; n: [number, number, number] }[]) {
+  const pos: number[] = [], coin: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = [];
+  l.forEach((c, i) => { const s = Math.sin(c.roule), k = Math.cos(c.roule), d = Math.hypot(...c.n) || 1; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = (a * c.t) / 2, y = (b * (c.h ?? c.t)) / 2; pos.push(...c.p); coin.push(x * k - y * s, x * s + y * k); nor.push(...c.n.map((e) => e / d)); uv.push((c.cas[0] + 0.5 + a * 0.496) / 4, 1 - (c.cas[1] + 0.5 - b * 0.496) / 4); col.push(c.clair, c.clair, c.clair); } ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
+  const g = new THREE.BufferGeometry(); for (const [n, a, q] of [['position', pos, 3], ['aCoin', coin, 2], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, q)); g.setIndex(ix); return g;
+}
+/** Buisson isolé, posé en `p` : plusieurs plants vus de face, serrés les uns contre les autres. */
+export function buissonVrai(l: { p: [number, number, number]; t: number }[], graine = 5) {
+  const r = rng(graine); return touffes(l.flatMap(({ p, t }) => [0, 1, 2].map((i) => { const a = i * 2.1 + r() * 2, d = t * 0.3, e = t * (0.8 + r() * 0.35) * (i ? 0.8 : 1); return { p: [p[0] + Math.cos(a) * d, p[1] + e * 0.44, p[2] + Math.sin(a) * d] as [number, number, number], t: e * 1.15, h: e, cas: [Math.floor(r() * 4), 2] as [number, number], roule: 0, clair: 0.8 + r() * 0.3, n: [Math.cos(a) * 0.4, 1, Math.sin(a) * 0.4] as [number, number, number] }; })));
+}
+/** Arbre réaliste : bois ramifié, touffes photographiées, et silhouette d'une seule carte pour le lointain. */
+function arbreVrai(k: Kind, variante: number, fin: boolean) {
+  if (k === 'buisson') return { leaf: buissonVrai([{ p: [0, 0, 0], t: 1.9 }], 5 + variante), wood: new THREE.BufferGeometry(), loin: buissonVrai([{ p: [0, 0, 0], t: 1.9 }], 5 + variante) };
+  const c = charpente(k as Essence, 1 + variante), r = rng(40 + variante), [rang, sil] = CASES[k]!, cy = c.touffes.reduce((s, t) => s + t[1], 0) / c.touffes.length, y0 = Math.min(...c.touffes.map((t) => t[1])), y1 = Math.max(...c.touffes.map((t) => t[1]));
+  const l = c.touffes.filter((_, i) => fin || i % 3 !== 1).map(([x, y, z, t, creux]) => ({ p: [x, y, z] as [number, number, number], t: t * (k === 'pin' ? 0.86 : 1) * (fin ? 1 : 1.2), cas: [Math.floor(r() * 4), rang] as [number, number], roule: (r() - 0.5) * 0.9, clair: (0.5 + 0.5 * creux) * (0.72 + 0.38 * ((y - y0) / (y1 - y0))) * (0.9 + r() * 0.2), n: [x, (y - cy) * 1.1 + c.large * 0.45, z] as [number, number, number] }));
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], ix: number[] = []; for (const b of c.bois) { const e = b[0][3]; if (!fin && e < 0.035) continue; tube(b, e > 0.12 ? 9 : e > 0.05 ? 5 : 3, pos, nor, uv, ix); }
+  const wood = new THREE.BufferGeometry(); wood.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wood.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); wood.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); wood.setIndex(ix);
+  const T = Math.max(c.haut / 2, c.large) * 2.04;
+  return { leaf: touffes(l), wood, loin: touffes([{ p: [0, T / 2, 0], t: T, cas: [sil[variante % sil.length], 3], roule: 0, clair: 1, n: [0, 1, 0] }]) };
+}
+/** Tourne chaque carte vers l'œil, puis laisse le vent la balancer. */
+export function face(mat: THREE.Material, vent = '.006') {
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uWind = wind;
+    s.vertexShader = 'uniform float uWind; attribute vec2 aCoin;\n' + s.vertexShader.replace('#include <begin_vertex>', `
+      vec3 transformed = position;
+      #ifdef USE_INSTANCING
+        mat3 rotF = mat3(instanceMatrix); vec3 lieuF = instanceMatrix[3].xyz;
+      #else
+        mat3 rotF = mat3(1.); vec3 lieuF = position;
+      #endif
+      vec3 coteF = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), hautF = normalize(mix(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), vec3(0., 1., 0.), .55));
+      float eF = dot(rotF[1], rotF[1]), wF = sin(uWind * 1.3 + lieuF.x * .13 + position.x) + .5 * sin(uWind * 2.7 + position.z * 1.7 + lieuF.z);
+      transformed += transpose(mat3(modelMatrix) * rotF) * (coteF * aCoin.x + hautF * (aCoin.y + wF * .02)) / sqrt(eF);
+      transformed.xz += wF * position.y * ${vent};`);
+    // La couverture se conserve quand la carte s'éloigne.
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', `#include <map_fragment>
+      vec2 finF = max(fwidth(vMapUv), vec2(1e-6)) * 1024.; diffuseColor.a *= 1. + max(0., .5 * log2(dot(finF, finF))) * .05;
+      #ifdef ALPHA_TO_COVERAGE
+        diffuseColor.a = clamp((diffuseColor.a - .5) / max(fwidth(diffuseColor.a), .02) * .8 + .5, 0., 1.);
+      #endif
+      diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.3)) * 1.7;`);
+  };
+}
+
 export interface TreeSpot { x: number; y: number; z: number; r: number }
 
+const VIDE = new THREE.BufferGeometry();
 export class Vegetation {
   readonly group = new THREE.Group();
   readonly trunks: TreeSpot[] = [];
-  private especes: { kind: Kind; list: { x: number; z: number }[]; mats: Float32Array; teintes: Float32Array; pres: THREE.InstancedMesh[]; loin: THREE.InstancedMesh[] }[] = [];
+  private especes: { kind: Kind; variante: number; /** Rang du premier arbre réservé au mode réaliste. */ plus: number; list: { x: number; z: number }[]; mats: Float32Array; teintes: Float32Array; pres: THREE.InstancedMesh[]; loin: THREE.InstancedMesh[] }[] = [];
+  private vrais = false;
   private rangeEn = { x: 1e9, z: 1e9, cle: '' };
   private grass?: THREE.InstancedMesh;
   private grassAt = new THREE.Vector2(1e9, 1e9);
@@ -172,10 +222,28 @@ export class Vegetation {
       spots[kind].push({ x, z, s: 0.75 + h2 * 0.55, a: h3 * 6.28 });
     }
 
+    // Pinède du Murdjadjo : des silhouettes très légères, montrées seulement avec les arbres photographiés.
+    const base = spots.pin.length, { hauteur } = hm.city.relief, nappe = (i: number, j: number) => hauteur(i * 100, j * 100);
+    /** Hauteur du relief lointain, tel qu'il est dessiné : une maille de 100 m. */
+    const lointain = (x: number, z: number) => { const i = Math.floor(x / 100), j = Math.floor(z / 100), u = x / 100 - i, v = z / 100 - j, b = nappe(i + 1, j), c = nappe(i, j + 1); return u + v < 1 ? nappe(i, j) * (1 - u - v) + b * u + c * v : nappe(i + 1, j + 1) * (u + v - 1) + b * (1 - v) + c * (1 - u); };
+    if (hm.city.relief.mer !== undefined) for (let gx = -1500; gx < -120; gx += gx < -520 ? 15 : 8.5) for (let gz = -520; gz < 640; gz += gx < -520 ? 15 : 8.5) {
+      const a = hash2(gx, gz, 21), c = hash2(gx, gz, 22), x = gx + (a - 0.5) * 11, z = gz + (c - 0.5) * 11, f = fbm(x / 95, z / 95, 3, 77);
+      if (hash2(gx, gz, 23) > 0.74 + f * 1.5 || !hm.city.relief.pinede(x, z) || (gx < 40 - hm.halfX ? lointain(x, z) : hm.height(x, z)) < hm.city.relief.mer + 5 || hm.slope(x, z) > 1.25 || blocked(x, z, 5) || hm.distToRoad(x, z) < 6 || (Math.abs(x) < hm.halfX - 20 && spots.pin.some((p) => Math.abs(p.x - x) < 4 && Math.abs(p.z - z) < 4))) continue;
+      spots.pin.push({ x, z, s: (0.55 + c * 0.55) * (gx < -520 ? 1.35 : 1), a: a * 6.28, ...(x < 1 - hm.halfX ? { y: lointain(x, z) - 0.6 } : {}) });
+    }
+    // Falaises : lentisques et genévriers accrochés dans la roche, plus serrés en bas et le long des failles.
+    const baseB = spots.buisson.length;
+    if (hm.city.relief.mer !== undefined) for (let gx = -420; gx < -90; gx += 3.6) for (let gz = -160; gz < 260; gz += 3.6) {
+      const a = hash2(gx, gz, 31), c = hash2(gx, gz, 32), x = gx + (a - 0.5) * 4, z = gz + (c - 0.5) * 4, p = hm.slope(x, z); if (p < 0.85 || p > 4.6 || hm.height(x, z) < hm.city.relief.mer + 4) continue;
+      if (hash2(gx, gz, 33) > 0.62 + fbm(x / 22, z / 22, 3, 91) * 1.7 || blocked(x, z, 2) || hm.distToRoad(x, z) < 4) continue;
+      // Décalé vers le vide : la touffe pousse devant la paroi, pas dedans.
+      const s = 0.9 + c * c * 1.8, dx = hm.height(x - 2, z) - hm.height(x + 2, z), dz = hm.height(x, z - 2) - hm.height(x, z + 2), n = Math.hypot(dx, dz) || 1, e = Math.min(1, p / 2) * 0.62 * s;
+      spots.buisson.push({ x: x + (dx / n) * e, z: z + (dz / n) * e, s, a: a * 6.28, y: hm.height(x, z) - 0.55 * s });
+    }
     const bark = new THREE.MeshStandardMaterial({ color: '#6f5b48', roughness: 1 });
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
-    for (const kind of Object.keys(spots) as Kind[]) {
-      const list = spots[kind], n = list.length;
+    for (const [kind, variante] of (Object.keys(spots) as Kind[]).flatMap((k): [Kind, number][] => (k === 'pin' ? [[k, 0], [k, 1]] : [[k, 0]]))) {
+      const list = kind === 'pin' ? spots.pin.filter((_, i) => i % 2 === variante) : spots[kind], n = list.length;
       if (!n) continue;
       const { leaf, wood, radius } = KINDS[kind](false), futLoin = kind === 'palmier' ? new THREE.CylinderGeometry(0.19, 0.23, HAUT, 6, 1, true).translate(0.06, HAUT / 2, 0) : new THREE.CylinderGeometry(radius * 0.6, radius, 3, 5, 1, true).translate(0, 1.5, 0);
       const mat = new THREE.MeshStandardMaterial({ map: leafTex(kind), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.95 });
@@ -186,7 +254,7 @@ export class Vegetation {
         m.compose(new THREE.Vector3(s.x, y, s.z), q.setFromAxisAngle(Y, s.a), new THREE.Vector3(s.s, s.s * (0.9 + hash2(s.x, s.z, 8) * 0.25), s.s)).toArray(mats, i * 16);
         const l = 0.82 + hash2(s.x, s.z, 9) * 0.36;
         tint.setRGB(l * 1.04, l, l * 0.92).toArray(teintes, i * 3);
-        this.trunks.push({ x: s.x, y, z: s.z, r: radius * s.s });
+        if (kind === 'buisson' ? i < baseB : kind !== 'pin' || i < Math.ceil((base - variante) / 2)) this.trunks.push({ x: s.x, y, z: s.z, r: radius * s.s });
       });
       const lot = (g: THREE.BufferGeometry, mt: THREE.Material, couleur: boolean, pres: boolean) => {
         const o = new THREE.InstancedMesh(g, mt, n);
@@ -195,23 +263,31 @@ export class Vegetation {
         this.group.add(o);
         return o;
       };
-      this.especes.push({ kind, list, mats, teintes, pres: [lot(leaf, mat, true, true), lot(wood, bark, false, true)], loin: [lot(KINDS[kind](true).leaf, mat, true, false), ...(kind === 'buisson' ? [] : [lot(futLoin, bark, false, false)])] });
+      this.especes.push({ kind, variante, plus: kind === 'pin' ? Math.ceil((base - variante) / 2) : kind === 'buisson' ? baseB : n, list, mats, teintes, pres: [lot(leaf, mat, true, true), lot(wood, bark, false, true)], loin: [lot(KINDS[kind](true).leaf, mat, true, false), ...(kind === 'buisson' ? [] : [lot(futLoin, bark, false, false)])] });
     }
   }
 
-  private origine?: { bois: THREE.Material; plus: Map<Kind, { avant: THREE.BufferGeometry; apres: THREE.BufferGeometry; feuille: THREE.MeshStandardMaterial }> };
+  private origine?: { bois: THREE.Material; plus: Map<string, { tronc?: THREE.BufferGeometry; loin?: THREE.BufferGeometry; futLoin?: THREE.BufferGeometry; vrai?: ReturnType<typeof arbreVrai>; avant: THREE.BufferGeometry; apres: THREE.BufferGeometry; feuille: THREE.MeshStandardMaterial }> };
   /** Écorces véritables et palmes plus fournies ; sans argument, retour à l'original. */
-  ecorces(r?: { ecorce: (k: Kind) => THREE.Material | undefined; feuillage: (k: Kind, m: THREE.MeshStandardMaterial) => THREE.Material; richesse: number; paille: string }) {
+  ecorces(r?: { ecorce: (k: Kind) => THREE.Material | undefined; feuillage: (k: Kind, m: THREE.MeshStandardMaterial) => THREE.Material; richesse: number; paille: string; flore?: (k: Kind) => THREE.Material }) {
     this.paille = r?.paille ?? '#ffffff'; if (this.grass) (this.grass.material as THREE.MeshStandardMaterial).color.set(this.paille);
-    const de = r?.ecorce;
+    const de = r?.ecorce; if (this.vrais !== !!r?.flore) { this.vrais = !!r?.flore; this.rangeEn.cle = ''; }
     if (!de && !this.origine) return;
     for (const e of this.especes) {
       const [feuilles, tronc] = e.pres, o = this.origine ??= { bois: tronc.material as THREE.Material, plus: new Map() };
-      if (!o.plus.has(e.kind)) {
+      const cle = e.kind + e.variante;
+      if (!o.plus.has(cle)) {
         const g = feuilles.geometry, n = r!.richesse, tours: [number, number][] = !n ? [] : e.kind === 'palmier' ? [] : ([[1.1, 0.94], [2.3, 0.82]] as [number, number][]).slice(0, n);
-        o.plus.set(e.kind, { avant: g, feuille: feuilles.material as THREE.MeshStandardMaterial, apres: tours.length ? mergeGeometries([g, ...tours.map(([a, k]) => g.clone().rotateY(a).scale(k, k * 1.02, k))]) : g });
+        o.plus.set(cle, { avant: g, feuille: feuilles.material as THREE.MeshStandardMaterial, apres: tours.length ? mergeGeometries([g, ...tours.map(([a, k]) => g.clone().rotateY(a).scale(k, k * 1.02, k))]) : g });
       }
-      const p = o.plus.get(e.kind)!, f = r ? r.feuillage(e.kind, p.feuille) : p.feuille;
+      const p = o.plus.get(cle)!, flore = CASES[e.kind] && r?.flore;
+      if (flore) {
+        p.vrai ??= arbreVrai(e.kind, e.variante, r!.richesse > 0); p.tronc ??= tronc.geometry; p.loin ??= e.loin[0].geometry; p.futLoin ??= e.loin[1]?.geometry;
+        feuilles.geometry = p.vrai.leaf; tronc.geometry = p.vrai.wood; e.loin[0].geometry = p.vrai.loin; if (e.loin[1]) e.loin[1].geometry = VIDE;
+        const mf = flore(e.kind); feuilles.material = e.loin[0].material = mf; feuilles.customDepthMaterial = mf.userData.ombre; tronc.material = de?.(e.kind) ?? o.bois; continue;
+      }
+      if (p.tronc) { feuilles.customDepthMaterial = undefined; tronc.geometry = p.tronc; e.loin[0].geometry = p.loin!; if (e.loin[1]) e.loin[1].geometry = p.futLoin!; }
+      const f = r ? r.feuillage(e.kind, p.feuille) : p.feuille;
       feuilles.geometry = r ? p.apres : p.avant; feuilles.material = f; e.loin[0].material = f;
       tronc.material = de?.(e.kind) ?? o.bois; if (e.loin[1]) e.loin[1].material = tronc.material;
     }
@@ -248,8 +324,9 @@ export class Vegetation {
     for (const e of this.especes) {
       let n = 0, l = 0;
       e.list.forEach((s, i) => {
+        if (i >= e.plus && !this.vrais) return;
         const d = Math.hypot(s.x - p.x, s.z - p.z);
-        if (d > view) return;
+        if (d > view * (this.vrais && (e.kind === 'pin' || i >= e.plus) ? 3 : 1)) return;
         const pres = d < (e.kind === 'palmier' ? detail * this.palmes : detail), k = pres ? n++ : l++, src = i * 16;
         for (const o of pres ? e.pres : e.loin) {
           (o.instanceMatrix.array as Float32Array).set(e.mats.subarray(src, src + 16), k * 16);
