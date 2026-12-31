@@ -50,7 +50,7 @@ export class BuissonsProches {
     for (let i = Math.floor((o.x - R) / MAILLE); i <= Math.floor((o.x + R) / MAILLE); i++) for (let j = Math.floor((o.z - R) / MAILLE); j <= Math.floor((o.z + R) / MAILLE); j++) for (const a of this.cases.get(`${i},${j}`) ?? []) {
       p.set(a.x, a.y, a.z); e.copy(p).sub(o); const l = e.length(); if (l > R + 0.6 || (l > a.t + 1.5 && e.dot(d) < 0.2 * l)) continue;
       const g = a.t > 1.55 ? 1 : 0, m = this.lot(a.cas + 1, g); if (m.count >= m.instanceMatrix.count) continue;
-      const k = a.t / GABARITS[g], n = m.count++; m.setMatrixAt(n, M.compose(p, q.setFromAxisAngle(Y, a.x * 7.3 + a.z * 3.1), e.set(k, k, k))); m.setColorAt(n, a.ton ? c.setRGB(...a.ton) : c.setRGB(1, 1, 1));
+      const k = a.t / GABARITS[g], n = m.count++; m.setMatrixAt(n, M.compose(p, q.setFromAxisAngle(Y, a.x * 7.3 + a.z * 3.1), e.set(k, k, k))); const [r, v, b] = PORTS[a.cas + 1].teinte ?? [1, 1, 1], [R1, V1, B1] = a.ton ?? [1, 1, 1]; m.setColorAt(n, c.setRGB(r * R1, v * V1, b * B1));
     }
     for (const m of this.lots.values()) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
   }
