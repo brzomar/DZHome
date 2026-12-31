@@ -25,7 +25,7 @@ export const fondu = (d: number, volume: boolean, si = 'true') => ({
 });
 
 /** Un arbuste modèle de largeur `t`, avec son feuillage du pied s'il en a un. Un petit sujet (`petit`) a des feuilles plus courtes et plus serrées, et tient dans sa photo même vu d'en haut. */
-const gabarit = (t: number, fin: number, graine: number, port: Port): THREE.BufferGeometry => { const s = t < 1.5 ? port.petit ?? 1 : 1, e = fin > 1 ? s : (1 + s) / 2, g = tiges([{ p: [0, 0, 0], t: s < 1 ? t * 0.88 : t }], fin, graine, { ...port, l: port.l * e, pas: port.pas * (s < 1 && fin < 2 ? 0.7 * e : 0.4 + 0.6 * s) }); return port.dessous ? mergeGeometries([g, gabarit(t, fin, graine + 1, port.dessous)]) : g; };
+const gabarit = (t: number, fin: number, graine: number, port: Port): THREE.BufferGeometry => { const [s, k] = (t < 1.5 && port.petit) || [1, 1], e = fin > 1 ? s : (1 + s) / 2, g = tiges([{ p: [0, 0, 0], t: t * k }], fin, graine, { ...port, l: port.l * e, pas: port.pas * (s < 1 && fin < 2 ? 0.7 * e : 0.4 + 0.6 * s) }); return port.dessous ? mergeGeometries([g, gabarit(t, fin, graine + 1, port.dessous)]) : g; };
 
 /** Arbustes en volume autour du visiteur : quelques gabarits par essence, reposés là où sont les photos les plus proches. */
 export class BuissonsProches {
