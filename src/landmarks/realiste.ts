@@ -9,9 +9,9 @@ import { leafTex } from '../world/textures';
 import { brise, buissonVrai, face, type Kind, sauvages, wind } from '../world/vegetation';
 import { FEUILLE, tiges } from './plantes';
 import { TILE, type MatKey, type Materials } from './kit';
+import { Facades } from '../world/fleurir';
 import { BuissonsProches, fondu } from '../world/buissons';
 import type { Landmark } from './types';
-import { massifs } from './oran/massifs';
 import type { DecorSoir } from './soir';
 import TEINTES from './teintes.json';
 
@@ -236,7 +236,7 @@ export class Realiste {
   private rameaux(pres: boolean) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.55 });
     m.onBeforeCompile = (s) => {
-      s.uniforms.uWind = wind; s.vertexShader = 'uniform float uWind; varying vec2 vLong;\n' + MONDE.sommet(s.vertexShader).replace('#include <begin_vertex>', '#include <begin_vertex>\n vLong = uv; transformed.xz += (sin(uWind * 1.4 + position.x * .8 + position.z * .6) + .5 * sin(uWind * 3.1 + position.x * 2.3 + position.y * 3.)) * .011;');
+      s.uniforms.uWind = wind; s.vertexShader = 'uniform float uWind; varying vec2 vLong;\n' + MONDE.sommet(s.vertexShader).replace('#include <begin_vertex>', '#include <begin_vertex>\n vLong = uv; transformed.xz += (sin(uWind * 1.4 + position.x * .8 + position.z * .6) + .5 * sin(uWind * 3.1 + position.x * 2.3 + position.y * 3.)) * .011 * step(uv.x, 3.5);');
       if (pres) { const f = fondu(this.portee, true); s.vertexShader = f.sommet(s.vertexShader); s.fragmentShader = f.pixel(s.fragmentShader); }
       s.fragmentShader = 'varying vec3 vMonde; varying vec2 vLong;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', `if (length(vViewPosition) < .55 + .12 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard; // rien ne bouche la vue
         if (vLong.x < 1.5) { float dF = abs(vLong.y), prF = 1. - smoothstep(3., 9., length(vViewPosition)), nF = abs(fract(vLong.x * 7. - dF * 1.6) - .5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24, .3, .1), smoothstep(.12, .03, dF) * .6 * prF) * (1. - .16 * smoothstep(.12, .02, nF) * prF) * mix(1., .84, smoothstep(.8, 1., dF) * prF); }`);
@@ -318,9 +318,7 @@ export class Realiste {
       const r = this.rues = moulures(this.ville, this.level); user(r.mats[0], 0.45); user(r.mats[1], 0); r.group.visible = false; this.ville.group.add(r.group);
       // Bougainvillées et balcons fleuris, à Oran où les plantes sont photographiées.
       if (this.flore && r.plantes.length) {
-        const o = new THREE.Mesh(buissonVrai(r.plantes, 12), this.flore('buisson')); o.receiveShadow = true; const fl = r.plantes.filter((p) => p.fleurs), k = this.level === 'haute' ? 46 : 14;
-        const roses = ['#c2187a', '#d62f8c', '#b01468', '#e0559f'].map((c) => new THREE.Color(c)), f = massifs(fl.map(({ p, t }): [number, number, number] => [p[0], p[2], t * 1.05]), () => 0, k, roses, this.level === 'haute' ? 1.55 : 2.2), a = f.instanceMatrix.array as Float32Array;
-        fl.forEach(({ p }, i) => { for (let q = 0; q < k; q++) a[(i * k + q) * 16 + 13] += p[1]; }); f.frustumCulled = false; this.jardins.add(o, f); this.jardins.name = 'jardins'; this.ville.group.add(this.jardins);
+        this.facades = new Facades(r.plantes, this.rameaux(false), this.level); this.jardins = this.facades.group; this.ville.group.add(this.jardins);
       }
       if (this.level !== 'haute') r.group.traverse((o) => { o.receiveShadow = this.level === 'moyenne'; o.castShadow = false; });
     }
@@ -339,7 +337,7 @@ export class Realiste {
   }
 
   /** Plantes des façades de la ville. */
-  private jardins = new THREE.Group();
+  private jardins = new THREE.Group(); private facades?: Facades;
   private centres = new Map<string, THREE.Vector2>();
   /** Matière du terrain, à la version affichée. */
   terre(monde: THREE.Object3D) { let t!: THREE.Material; monde.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material, de = m && (this.inverse.get(m) ?? m); if (de?.userData?.monde === 'terrain') t = m; }); return t; }
@@ -460,7 +458,7 @@ export class Realiste {
 
   /** Ne garde que l'herbe proche de la caméra. */
   suivre(cam: THREE.Camera) {
-    const oeil = cam.position; this.rues?.suivre(oeil); this.volumes?.suivre(cam);
+    const oeil = cam.position; this.rues?.suivre(oeil); this.volumes?.suivre(cam); this.facades?.suivre(cam);
     const a = this.ajouts.get(this.lieu); if (!a) return;
     const p = a.details.worldToLocal(oeil.clone()), loin = (this.level === 'haute' ? 22 : 9) + 3.5;
     for (const h of a.details.children) if (h instanceof THREE.InstancedMesh && h.name !== 'buissons') h.visible = h.boundingSphere!.center.distanceTo(p) < loin;

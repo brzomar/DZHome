@@ -1,9 +1,10 @@
+import type { Fleurie } from './fleurir';
 import * as THREE from 'three';
 import { hash2 } from '../core/math';
 import { FLOOR, Soup, type House, type Town } from './town';
 
 /** Relief des immeubles du mode réaliste : corniches, appuis, balcons, stores, climatiseurs, descentes d'eau, citernes, antennes et paraboles. */
-export interface Rues { /** Bougainvillées contre les murs et pots des balcons, en coordonnées monde. */ plantes: { p: [number, number, number]; t: number; fleurs: boolean }[]; group: THREE.Group; mats: THREE.MeshStandardMaterial[]; suivre(oeil: THREE.Vector3): void }
+export interface Rues { /** Bougainvillées contre les murs, jardinières et pots des balcons. */ plantes: Fleurie[]; group: THREE.Group; mats: THREE.MeshStandardMaterial[]; suivre(oeil: THREE.Vector3): void }
 
 const STORES = ['#8d3a2c', '#2f6a4c', '#2f5d82', '#b98a35', '#7c4a3a'], VOLETS = ['#38685c', '#3f6485', '#7a4a2e', '#8d8f86'].map((c) => new THREE.Color(c)), VIDE = [0, 0, 0, 0], LINGE = ['#e9e6dc', '#dfe3e6', '#4d6f9c', '#b8483c', '#d9b45a', '#6e9a86', '#c98a9b', '#39455c'].map((c) => new THREE.Color(c));
 
@@ -43,6 +44,7 @@ export function moulures(town: Town, niveau: 'haute' | 'moyenne' | 'basse'): Rue
         quad(F(a0, y0, o1), F(a1, y0, o1), F(a1, y1, o1), F(a0, y1, o1), t); quad(F(a0, y1, o1), F(a1, y1, o1), F(a1, y1, o0), F(a0, y1, o0), t); quad(F(a0, y0, o0), F(a1, y0, o0), F(a1, y0, o1), F(a0, y0, o1), t);
         if (bouts) { quad(F(a0, y0, o0), F(a0, y0, o1), F(a0, y1, o1), F(a0, y1, o0), t); quad(F(a1, y0, o1), F(a1, y0, o0), F(a1, y1, o0), F(a1, y1, o1), t); }
       };
+      const planter = (a: number, y: number, o: number, ha: number, genre: Fleurie['genre'], graine: number) => { const q = F(a, y, o), d = F(a, y, o + 1); plantes.push({ p: [q[0], q[1], q[2]], cap: Math.atan2(d[0] - q[0], d[2] - q[2]), h: ha, genre, graine }); };
       const rue = f === 0, libre = (a: number, y: number) => { const q = F(a, y, 1.3); return town.toit(q[0], q[2]) < y; };
       const climatiseur = (a: number, q: number) => {
         const C = (r: number, z: number) => { const t = (z / 8) * Math.PI * 2; return F(a - 0.08 + Math.cos(t) * r, q + 0.29 + Math.sin(t) * r, 0.385); };
@@ -72,7 +74,7 @@ export function moulures(town: Town, niveau: 'haute' | 'moyenne' | 'basse'): Rue
       for (let i = 0; i < n; i++) if ((town.baie(h, f, i, 0, n)?.[1] ?? 0) !== 2) boite(i * pas, (i + 1) * pas, h.low, h.y0 + 0.52, 0, 0.055, bas, i === 0 || i === n - 1);
       if (riche && style > 0.35) for (let y = h.y0 + 0.6, q = 0; y < top - 0.7; y += 0.52, q++) { const l = q % 2 ? 0.34 : 0.56; boite(0, l, y, y + 0.48, 0, 0.05, pierre); boite(L - l, L, y, y + 0.48, 0, 0.05, pierre); }
       if (rue && riche) for (const [y, e] of [[2.82, 0.05], [2.74, 0.08]]) for (let i = 0; i < n; i++) boite(i * pas, (i + 1) * pas, h.y0 + y - (i % 2) * 0.03, h.y0 + y - (i % 2) * 0.03 + 0.022, 0.13, 0.13 + e, sombre, false);
-      if (riche && f !== 2 && !h.shop && hash2(h.seed + f, 71) < 0.42) { const a = L * (0.12 + hash2(h.seed + f, 72) * 0.76), haut = 2 + Math.floor(hash2(h.seed + f, 73) * 3); for (let i = 0; i < haut; i++) { const q = F(a + Math.sin(i * 2.3 + h.seed) * 0.35, h.y0 + i * 0.95 - 0.15, 0.32); plantes.push({ p: [q[0], q[1], q[2]], t: 1.45 - i * 0.12, fleurs: true }); } }
+      if (riche && f !== 2 && !h.shop && hash2(h.seed + f, 71) < 0.42) { const a = n > 1 ? pas * (1 + Math.floor(hash2(h.seed + f, 72) * (n - 1))) : L * 0.24; if (libre(a, h.y0 + 1.5)) planter(a, h.y0, 0, 2.7 + hash2(h.seed + f, 73) * 2, 'mur', Math.floor(hash2(h.seed + f, 70) * 1e4)); } // entre deux travées, pour laisser les fenêtres
       if (rue && riche) { const g = hash2(h.seed, 22) < 0.5 ? 0.1 : L - 0.2; boite(g, g + 0.1, h.y0, top + 0.1, 0, 0.1, zinc, true); }
       for (let i = 0; i < n; i++) for (let j = 0; j < h.floors; j++) {
         const k = town.baie(h, f, i, j, n), m = (i + 0.5) * pas, y = h.y0 + j * FLOOR, H = (a: number, b: number) => hash2(h.seed + i * 13 + f * 5, j * 3 + a, b);
@@ -105,7 +107,7 @@ export function moulures(town: Town, niveau: 'haute' | 'moyenne' | 'basse'): Rue
           } else { boite(a0, a1, y + 0.04, y1 - 0.1, o - 0.1, o, pierre, false); for (const e of [a0, a1 - 0.1]) boite(e, e + 0.1, y + 0.04, y1 - 0.1, 0, o, pierre); boite(a0 - 0.04, a1 + 0.04, y1 - 0.1, y1 - 0.02, o - 0.14, o + 0.04, pierre); }
           // Linge qui sèche sur la rambarde, et pots de fleurs.
           const lingeR = H(6, 61); if (lingeR < 0.42) { let a = a0 + 0.12; for (let q = 0; q < 5 && a < a1 - 0.35; q++) { const w = 0.3 + H(q, 62) * 0.32, b = Math.min(a1 - 0.08, a + w), t = LINGE[Math.floor(H(q, 63) * LINGE.length)], yb = y1 - 0.42 - H(q, 64) * 0.45, mi = (a + b) / 2, g = 0.03 + H(q, 65) * 0.05; double(F(a, yb, o + 0.05), F(mi, yb + 0.02, o + 0.05 + g), F(mi, y1 + 0.05, o + 0.02), F(a, y1 + 0.05, o + 0.02), t); double(F(mi, yb + 0.02, o + 0.05 + g), F(b, yb - 0.02, o + 0.04), F(b, y1 + 0.05, o + 0.02), F(mi, y1 + 0.05, o + 0.02), t); a = b + 0.03 + H(q, 66) * 0.12; } }
-          else if (riche && lingeR > 0.72) for (const e of [a0 + 0.35, a1 - 0.4]) { const q = F(e, y + 0.62, o - 0.12); plantes.push({ p: [q[0], q[1], q[2]], t: 0.62, fleurs: lingeR > 0.86 }); }
+          else if (riche && lingeR > 0.72) for (const [q, e] of [a0 + 0.4, a1 - 0.4].entries()) { const g = Math.floor(H(q, 67) * 1e4); if (lingeR > 0.84) planter(e, y1 - 0.15, o + 0.1, 1, 'jardiniere', g - (g % 2) + (h.seed & 1)); else planter(e, y + 0.04, o - 0.24, 1, 'pot', g); }
         } else boite(m - 0.6, m + 0.6, y + 0.58, y + 0.67, 0, 0.15, pierre);
         if (!jumelles && riche) boite(m - 0.58, m + 0.58, y + 2.33, y + 2.45, 0, 0.12, pierre);
         // Climatiseur entre deux fenêtres, et son tuyau.
