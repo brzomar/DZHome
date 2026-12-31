@@ -8,14 +8,14 @@ const V = THREE.Vector3, BOIS: T3 = [0.13, 0.095, 0.065], CUIT: T3 = [0.4, 0.15,
 /** Bractées de bougainvillées, puis fleurs de géraniums. */
 const BRACTEES: T3[] = [[0.62, 0.025, 0.24], [0.42, 0.03, 0.36], [0.66, 0.06, 0.17]], GERANIUMS: T3[] = [[0.62, 0.025, 0.03], [0.68, 0.13, 0.27]];
 
-/** Accumule les facettes. `uv` : le long de la feuille et en travers ; 2 à 3 pour le bois, 4 pour ce que le vent ne bouge pas. */
+/** Accumule les facettes. `uv` : le long de la feuille (moins 10 par forme) et en travers ; 2 à 3 pour le bois, 4 pour ce que le vent ne bouge pas. */
 class Tas {
   private pos: number[] = []; private nor: number[] = []; private uv: number[] = []; private col: number[] = []; private ix: number[] = [];
   met(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, c: T3, l: number) { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.uv.push(u, v); this.col.push(c[0] * l, c[1] * l, c[2] * l); return this.pos.length / 3 - 1; }
-  /** Feuille ou pétale plié en deux ; `nervure` : dessin de feuille, sinon aplat de papier. */
-  feuille(p: THREE.Vector3, long: THREE.Vector3, haut: THREE.Vector3, l: number, w: number, c: T3, lum: number, nervure: boolean, plie = 0.3) {
-    const t = long.clone().cross(haut); if (t.lengthSq() < 1e-4) t.set(1, 0, 0); t.normalize(); const h = t.clone().cross(long).normalize(), m = p.clone().addScaledVector(long, l * 0.42).addScaledVector(h, w * plie), v = nervure ? 1 : 0.5;
-    const a = this.met(p, h, 0, nervure ? 0 : v, c, lum * 0.85), b = this.met(m.clone().addScaledVector(t, w), h.clone().addScaledVector(t, -0.35).normalize(), 0.42, v, c, lum), d = this.met(p.clone().addScaledVector(long, l).addScaledVector(h, -l * 0.12), h, 1, nervure ? 0 : v, c, lum), e = this.met(m.addScaledVector(t, -w), h.clone().addScaledVector(t, 0.35).normalize(), 0.42, v, c, lum);
+  /** Feuille ou pétale plié en deux ; `forme` : 0 feuille pointue, 1 bractée, 2 feuille ronde, 3 pétale. Le losange déborde du contour, que la matière découpe (voir LIMBE). */
+  feuille(p: THREE.Vector3, long: THREE.Vector3, haut: THREE.Vector3, l: number, w: number, c: T3, lum: number, forme: 0 | 1 | 2 | 3, plie = 0.3) {
+    const t = long.clone().cross(haut); if (t.lengthSq() < 1e-4) t.set(1, 0, 0); t.normalize(); const h = t.clone().cross(long).normalize(), rond = forme > 1, [u0, um, u1, W] = rond ? [-0.21, 0.5, 1.21, 1.42] : [-0.25, 0.3, 1.05, 1.45], d0 = -10 * forme, m = p.clone().addScaledVector(long, l * um).addScaledVector(h, w * W * plie); w *= W;
+    const a = this.met(p.clone().addScaledVector(long, l * u0), h, d0 + u0, 0, c, lum * 0.85), b = this.met(m.clone().addScaledVector(t, w), h.clone().addScaledVector(t, -0.35).normalize(), d0 + um, W, c, lum), d = this.met(p.clone().addScaledVector(long, l * u1).addScaledVector(h, -l * 0.12), h, d0 + u1, 0, c, lum), e = this.met(m.addScaledVector(t, -w), h.clone().addScaledVector(t, 0.35).normalize(), d0 + um, -W, c, lum);
     this.ix.push(a, b, d, a, d, e);
   }
   /** Tige le long de points, de l'épaisseur `e0` à `e1`. */
@@ -47,14 +47,14 @@ function grimpante(fin: number, graine: number) {
   const point = () => { const L = lobes[Math.floor(r() * lobes.length)], y = r() * 2 - 1, w = r() * Math.PI, s = Math.sqrt(1 - y * y), n = new V(Math.cos(w) * s, y, Math.sin(w) * s), e = 0.72 + r() * 0.36; return { q: new V(L.c.x + n.x * L.a * e, L.c.y + n.y * L.b * e, Math.max(0.03, L.c.z + n.z * L.d * e)), n, e }; };
   const ombre = (q: THREE.Vector3, e: number) => { let c = 1; for (const L of lobes) { const d = Math.hypot((q.x - L.c.x) / L.a, (q.y - L.c.y) / L.b, (q.z - L.c.z) / L.d); if (d < 1) c -= (1 - d) * 0.32; } return Math.max(0.28, c) * (0.62 + 0.38 * Math.min(1, e)); };
   const g = [1.75, 1.3, 1][fin];
-  const vert = (q: THREE.Vector3, n: THREE.Vector3, lum: number) => { const long = new V(r() - 0.5, r() * 0.5 - 0.75, r() - 0.3).addScaledVector(n, 0.45).normalize(), k = r(), l = (0.072 + r() * 0.034) * g; t.feuille(q, long, n.clone().add(new V(0, 0.55, 0.35)).normalize(), l, l * 0.37, [0.075 + 0.05 * k, 0.16 + 0.07 * k, 0.035], lum, true); };
+  const vert = (q: THREE.Vector3, n: THREE.Vector3, lum: number) => { const long = new V(r() - 0.5, r() * 0.5 - 0.75, r() - 0.3).addScaledVector(n, 0.45).normalize(), k = r(), l = (0.072 + r() * 0.034) * g; t.feuille(q, long, n.clone().add(new V(0, 0.55, 0.35)).normalize(), l, l * 0.37, [0.075 + 0.05 * k, 0.16 + 0.07 * k, 0.035], lum, 0); };
   const bouquet = (q: THREE.Vector3, n: THREE.Vector3, lum: number) => {
     const a0 = r() * 6.28, X = new V(0, 1, 0).cross(n); if (X.lengthSq() < 0.01) X.set(1, 0, 0); X.normalize(); const Z = n.clone().cross(X), k = 0.72 + r() * 0.5, c: T3 = [ton[0] * k, ton[1] * k + 0.02 * r(), ton[2] * (k + (r() - 0.5) * 0.3)], l = (0.042 + r() * 0.016) * g;
-    for (let i = 0; i < 3; i++) { const a = a0 + i * 2.094 + (r() - 0.5) * 0.3, long = X.clone().multiplyScalar(Math.cos(a)).addScaledVector(Z, Math.sin(a)).addScaledVector(n, 0.75).normalize(); t.feuille(q, long, n, l, l * 0.42, c, lum, false, -0.35); }
-    if (fin > 1) t.feuille(q.clone().addScaledVector(n, 0.012), n, X, 0.02, 0.005, [0.75, 0.68, 0.42], lum, false, 0);
+    for (let i = 0; i < 3; i++) { const a = a0 + i * 2.094 + (r() - 0.5) * 0.3, long = X.clone().multiplyScalar(Math.cos(a)).addScaledVector(Z, Math.sin(a)).addScaledVector(n, 0.75).normalize(); t.feuille(q, long, n, l, l * 0.42, c, lum, 1, -0.35); }
+    if (fin > 1) t.feuille(q.clone().addScaledVector(n, 0.012), n, X, 0.02, 0.005, [0.75, 0.68, 0.42], lum, 3, 0);
   };
   // Fond sombre de vieilles feuilles contre le mur, puis le feuillage de surface.
-  for (let i = 0, N = [90, 170, 300][fin]; i < N; i++) { const L = lobes[Math.floor(r() * lobes.length)], a = r() * 6.28, e = 0.6 * Math.sqrt(r()), l = 0.13 + r() * 0.05, q = new V(L.c.x + Math.cos(a) * L.a * e, L.c.y + Math.sin(a) * L.b * e + l * 0.4, 0.04 + r() * 0.06); t.feuille(q, new V(r() - 0.5, r() - 0.8, 0.12).normalize(), new V(r() - 0.5, 0.2, 1).normalize(), l, l * 0.42, [0.05, 0.1, 0.025], 0.42 + r() * 0.2, true); }
+  for (let i = 0, N = [90, 170, 300][fin]; i < N; i++) { const L = lobes[Math.floor(r() * lobes.length)], a = r() * 6.28, e = 0.6 * Math.sqrt(r()), l = 0.13 + r() * 0.05, q = new V(L.c.x + Math.cos(a) * L.a * e, L.c.y + Math.sin(a) * L.b * e + l * 0.4, 0.04 + r() * 0.06); t.feuille(q, new V(r() - 0.5, r() - 0.8, 0.12).normalize(), new V(r() - 0.5, 0.2, 1).normalize(), l, l * 0.42, [0.05, 0.1, 0.025], 0.42 + r() * 0.2, 0); }
   for (let i = 0, N = [420, 1150, 2700][fin]; i < N; i++) { const { q, n, e } = point(); vert(q, n, ombre(q, e)); }
   // Les fleurs viennent en grappes, au bout des rameaux, plutôt qu'également réparties.
   for (let i = 0, N = [52, 105, 190][fin]; i < N; i++) { const { q, n } = point(); if (q.z < 0.14 && r() < 0.6) continue; for (let k = 0, K = [4, 5, 7][fin]; k < K; k++) { const p = q.clone().add(new V((r() - 0.5) * 0.17, (r() - 0.5) * 0.15, r() * 0.06)); p.z = Math.max(0.08, p.z + n.z * 0.06); bouquet(p, n.clone().add(new V((r() - 0.5) * 0.8, 0.2 + r() * 0.4, 0.35)).normalize(), 0.72 + 0.28 * ombre(p, 1)); } }
@@ -71,11 +71,11 @@ function jardiniere(fin: number, graine: number) {
   t.pot([[W - 0.03, 0.065, 0], [W - 0.008, 0.082, 0.135], [W + 0.008, 0.096, 0.137], [W + 0.008, 0.096, 0.17], [W - 0.012, 0.076, 0.17], [W - 0.014, 0.074, 0.15]], 4, new V(0, 0, 0), CUIT);
   for (let i = 0, N = [50, 120, 230][fin]; i < N; i++) {
     const x = (r() * 2 - 1) * W, tombe = r() < 0.3, z = tombe ? 0.1 + r() * 0.05 : (r() - 0.45) * 0.24, y = tombe ? 0.17 - r() * 0.2 : 0.17 + r() * 0.17 * (1 - (x / W) ** 2 * 0.5), n = new V(x * 1.2, tombe ? 0.35 : 0.8, z * 3 + 0.15).normalize(), k = r(), a = r() * 6.28, l = (0.05 + r() * 0.022) * g;
-    t.feuille(new V(x, y, z), new V(Math.cos(a), 0.1, Math.sin(a)).addScaledVector(n, 0.25).normalize(), n, l, l * 0.5, [0.075 + 0.05 * k, 0.18 + 0.08 * k, 0.04], 0.45 + 0.55 * Math.min(1, Math.max(tombe ? 0.6 : 0, (y - 0.15) / 0.13)), true, 0.12);
+    t.feuille(new V(x, y, z), new V(Math.cos(a), 0.1, Math.sin(a)).addScaledVector(n, 0.25).normalize(), n, l, l * 0.5, [0.075 + 0.05 * k, 0.18 + 0.08 * k, 0.04], 0.45 + 0.55 * Math.min(1, Math.max(tombe ? 0.6 : 0, (y - 0.15) / 0.13)), 2, 0.12);
   }
   for (let i = 0, N = [6, 10, 13][fin]; i < N; i++) {
     const x = ((i + r()) / N * 2 - 1) * W, bas = r() < 0.28, c = new V(x * 1.06, bas ? 0.1 + r() * 0.08 : 0.32 + r() * 0.13, bas ? 0.15 : (r() - 0.35) * 0.2), R = 0.03 + r() * 0.012; if (fin) t.tige([new V(x, 0.16, c.z * 0.5), c.clone().lerp(new V(x, 0.2, c.z), 0.4), c], 0.003, 0.002, 3, [0.13, 0.2, 0.06]);
-    for (let m = 0, M = [5, 9, 16][fin]; m < M; m++) { const y = 1 - (m / M) * 1.5, s = Math.sqrt(1 - Math.min(1, y * y)), a = m * 2.4, n = new V(Math.cos(a) * s, y, Math.sin(a) * s), k = 0.75 + r() * 0.45, lat = new V(-Math.sin(a), 0.2, Math.cos(a)).normalize(), l = 0.03 * g; t.feuille(c.clone().addScaledVector(n, R).addScaledVector(lat, -l / 2), lat, n, l, l * 0.48, [ton[0] * k, ton[1] * k, ton[2] * k], 0.7 + 0.3 * Math.max(0, y), false, 0.1); }
+    for (let m = 0, M = [5, 9, 16][fin]; m < M; m++) { const y = 1 - (m / M) * 1.5, s = Math.sqrt(1 - Math.min(1, y * y)), a = m * 2.4, n = new V(Math.cos(a) * s, y, Math.sin(a) * s), k = 0.75 + r() * 0.45, lat = new V(-Math.sin(a), 0.2, Math.cos(a)).normalize(), l = 0.03 * g; t.feuille(c.clone().addScaledVector(n, R).addScaledVector(lat, -l / 2), lat, n, l, l * 0.48, [ton[0] * k, ton[1] * k, ton[2] * k], 0.7 + 0.3 * Math.max(0, y), 3, 0.1); }
   }
   return t.finir();
 }
@@ -86,7 +86,7 @@ function potRond(fin: number, graine: number) {
   t.pot([[0.095, 0.095, 0], [0.135, 0.135, 0.19], [0.152, 0.152, 0.192], [0.155, 0.155, H], [0.132, 0.132, H], [0.128, 0.128, H - 0.025]], [7, 9, 14][fin], new V(0, 0, 0), CUIT);
   for (let i = 0, N = [6, 9, 13][fin]; i < N; i++) {
     const a = i * 2.4 + r(), q = 0.1 + 0.24 * Math.sqrt((i + 0.4) / N), h = (0.62 - q * 0.6) * (0.85 + r() * 0.3), l = [0, 1, 2, 3, 4].map((k) => { const u = k / 4; return new V(Math.cos(a) * q * u ** 1.3 + Math.cos(a) * 0.03, H - 0.03 + h * u, Math.sin(a) * q * u ** 1.3 + Math.sin(a) * 0.03); }); t.tige(l, 0.006, 0.002, 3);
-    for (let m = 0, M = [10, 18, 28][fin]; m < M; m++) { const u = 0.18 + 0.82 * ((m + 0.5) / M), f = Math.min(3.99, u * 4), p = l[Math.floor(f)].clone().lerp(l[Math.floor(f) + 1], f % 1), b = m * 2.4 + a, long = new V(Math.cos(b), 0.55 - 0.3 * r() + u * 0.3, Math.sin(b)).normalize(), k = r(), e = (0.085 + r() * 0.035) * g * (1 - 0.3 * u); t.feuille(p, long, new V(-Math.cos(b) * 0.4, 1, -Math.sin(b) * 0.4), e, e * 0.24, [0.07 + 0.05 * k + 0.04 * u, 0.17 + 0.06 * k + 0.06 * u, 0.04], 0.42 + 0.58 * Math.min(1, u * (0.6 + Math.hypot(p.x, p.z) * 3)), true); }
+    for (let m = 0, M = [10, 18, 28][fin]; m < M; m++) { const u = 0.18 + 0.82 * ((m + 0.5) / M), f = Math.min(3.99, u * 4), p = l[Math.floor(f)].clone().lerp(l[Math.floor(f) + 1], f % 1), b = m * 2.4 + a, long = new V(Math.cos(b), 0.55 - 0.3 * r() + u * 0.3, Math.sin(b)).normalize(), k = r(), e = (0.085 + r() * 0.035) * g * (1 - 0.3 * u); t.feuille(p, long, new V(-Math.cos(b) * 0.4, 1, -Math.sin(b) * 0.4), e, e * 0.24, [0.07 + 0.05 * k + 0.04 * u, 0.17 + 0.06 * k + 0.06 * u, 0.04], 0.42 + 0.58 * Math.min(1, u * (0.6 + Math.hypot(p.x, p.z) * 3)), 0); }
   }
   return t.finir();
 }

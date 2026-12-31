@@ -87,9 +87,12 @@ export const PORTS: Port[] = [
   { ...CISTE, haut: 0.85 }, { haut: 0.72, ouvert: 0.8, pied: 0.2, tiges: 1.4, rameaux: 1.5, pas: 0.045, l: 0.09, w: 0.4, nu: 0.06, c: [0.13, 0.25, 0.035], pousse: [0.1, 0.12, 0], menu: true },
   { ...ROMARIN, haut: 0.62, ouvert: 0.55, pas: 0.024, l: 0.07, w: 0.17, c: [0.14, 0.13, 0.035], pousse: [0.24, 0.17, 0] },
 ];
+/** Contour des feuilles, découpé au pixel dans un losange plus grand qu'elles : courbe de près comme de loin, sans facettes en plus. `vLong` : le long (0 à 1 dans la feuille) et en travers (-1 à 1) ; le long est décalé de -10 par forme : feuille, bractée, feuille ronde, pétale. */
+export const LIMBE = `float formeL = vLong.x < 1.5 ? floor((2. - vLong.x) * .1) : 0., uL = vLong.x + 10. * formeL, vL = abs(vLong.y), bordL = formeL > 1.5 ? 1. - length(vec2(uL * 2. - 1., vL)) : 2.6 * sqrt(max(uL, 0.)) * (1. - uL) + min(uL, 0.) * 4. - vL, pasL = max(fwidth(bordL), 1e-4);
+    if (vLong.x < 1.5) { float aL = clamp(bordL / pasL + .5, 0., 1.); if (aL < .06) discard; diffuseColor.a *= aL; }`;
 /** Arbustes à grandes tiges, en volume : rameaux rougeâtres qui se courbent, feuilles alternes pliées sur leur nervure. `uv` : le long, en travers (-1 à 1) ; au-delà de 1 : bois. `fin` : 2 pour le PC, 1 et 0 pour les téléphones. */
 export function tiges(plantes: { p: [number, number, number]; t: number }[], fin: number, graine = 0, port = CISTE) {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = [], V = THREE.Vector3, Y = new V(0, 1, 0), pas = port.pas * [port.menu ? 3 : 2.3, port.menu ? 2.3 : 1.4, port.menu ? 2.1 : 1][fin], facettes = port.menu ? Math.min(1, fin) : fin, cotes = port.menu ? 3 : [3, 3, 5][fin];
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = [], V = THREE.Vector3, Y = new V(0, 1, 0), pas = port.pas * [port.menu ? 3 : 2.3, port.menu ? 2.3 : 1.4, port.menu ? 2.1 : 1][fin], rangs = fin > 1 && !port.menu ? [[0.3, 1.45], [0.65, 0.78]] : [[0.3, 1.45]], cotes = port.menu ? 3 : [3, 3, 5][fin];
   const met = (p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, c: number[], l: number) => { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(u, v); col.push(c[0] * l, c[1] * l, c[2] * l); return pos.length / 3 - 1; };
   plantes.forEach(({ p, t }, j) => {
     const r = rng((j + graine) * 53 + 11), pied = new V(...p), H = t * port.haut, centre = new V(p[0], p[1] + H * 0.35, p[2]);
@@ -105,11 +108,11 @@ export function tiges(plantes: { p: [number, number, number]; t: number }[], fin
         const hors = a.multiplyScalar(Math.cos(tour)).addScaledVector(b, Math.sin(tour)), o = m === M ? 0.15 : 0.55 + 0.55 * (1 - u) + (r() - 0.5) * 0.3, long = s.clone().multiplyScalar(Math.cos(o)).addScaledVector(hors, Math.sin(o)).normalize(), trav = long.clone().cross(s).normalize(); if (trav.lengthSq() < 0.5) trav.crossVectors(long, hors).normalize();
         const haut = trav.clone().cross(long).normalize(); if (haut.dot(s) < 0) { haut.negate(); }
         const l = port.l * (1 + r() * 0.48) * (1 - 0.35 * u ** 4) * [1.45, port.menu ? 1.32 : 1.2, port.menu ? 1.28 : 1][fin], w = l * port.w, plie = 0.34, jeune = Math.max(0, u - 0.72) * 2.6, g = r(), base = q.clone().addScaledVector(long, 0.012), dehors = q.clone().sub(centre).normalize();
-        const c = port.c.map((k, i) => k * (0.95 + 0.5 * g) + port.pousse[i] * jeune), lum = 0.4 + 0.6 * Math.min(1, Math.hypot(q.x - pied.x, (q.y - pied.y) * 0.8, q.z - pied.z) / (H * 0.62)), rangs = [[[0.5, 1]], [[0.28, 0.84], [0.68, 0.86]], [[0.2, 0.7], [0.5, 1], [0.82, 0.62]]][facettes];
+        const c = port.c.map((k, i) => k * (0.95 + 0.5 * g) + port.pousse[i] * jeune), lum = 0.4 + 0.6 * Math.min(1, Math.hypot(q.x - pied.x, (q.y - pied.y) * 0.8, q.z - pied.z) / (H * 0.62));
         const pt = (x: number, z: number) => base.clone().addScaledVector(long, l * x).addScaledVector(trav, z * w).addScaledVector(haut, Math.abs(z) * w * plie - l * 0.22 * x * x), nn = (z: number) => haut.clone().addScaledVector(trav, -z * 0.45).addScaledVector(dehors, 0.35).normalize();
-        const deb = met(pt(0, 0), nn(0), 0, 0, c, lum); let av: number[] | undefined;
-        for (const [x, la] of rangs) { const C = [-la, 0, la].map((z) => met(pt(x, z), nn(z), x, z ? Math.sign(z) : 0, c, lum)); if (av) ix.push(av[0], av[1], C[0], av[1], C[1], C[0], av[1], av[2], C[1], av[2], C[2], C[1]); else ix.push(deb, C[1], C[0], deb, C[2], C[1]); av = C; }
-        const fini = met(pt(1, 0), nn(0), 1, 0, c, lum); ix.push(av![0], av![1], fini, av![1], av![2], fini);
+        const deb = met(pt(-0.25, 0), nn(0), -0.25, 0, c, lum); let av: number[] | undefined;
+        for (const [x, la] of rangs) { const C = [-la, 0, la].map((z) => met(pt(x, z), nn(z), x, z, c, lum)); if (av) ix.push(av[0], av[1], C[0], av[1], C[1], C[0], av[1], av[2], C[1], av[2], C[2], C[1]); else ix.push(deb, C[1], C[0], deb, C[2], C[1]); av = C; }
+        const fini = met(pt(1.05, 0), nn(0), 1.05, 0, c, lum); ix.push(av![0], av![1], fini, av![1], av![2], fini);
       }
       if (rang) return;
       for (let k = 0, K = Math.round([1, 2, 4][fin] * port.rameaux); k < K; k++) { const u = 0.25 + 0.5 * ((k + r()) / K), i = Math.floor(u * N), a = r() * 6.28; rameau(axe[i].clone(), sens[i].clone().addScaledVector(new V(Math.cos(a), 0.15, Math.sin(a)), 0.9), L * (0.3 + 0.2 * r()), e * 0.55, 0.12, 1); }
