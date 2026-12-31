@@ -51,8 +51,13 @@ test('les sept lieux se visitent et s’entrent à pied', async ({ page }) => {
   expect(p.z).toBeLessThan(31);
   await poser(page, 'sidi-boumediene');
   // Escalier de Sidi Boumediene jusqu'aux vantaux de bronze.
-  p = await marche(page, [118, 29, 0.3], 0, 5);
-  expect(p.z).toBeGreaterThan(38); expect(p.z).toBeLessThan(41.5);
+  p = await marche(page, [118, 29, 0.3], 0, 12);
+  expect(p.z).toBeGreaterThan(51); expect(p.z).toBeLessThan(53.2); // les vantaux s'ouvrent : on traverse la cour jusqu'à la salle
+  // Médersa : le bassin arrête le visiteur, la galerie mène à la salle.
+  p = await marche(page, [88, 33, 0.3], 0, 8);
+  expect(p.z).toBeGreaterThan(42.5); expect(p.z).toBeLessThan(44.5);
+  p = await marche(page, [88, 51.5, 0.3], 0, 6);
+  expect(p.z).toBeGreaterThan(59); expect(p.z).toBeLessThan(62);
   await poser(page, 'lalla-setti');
   // La balustrade de Lalla Setti protège du vide.
   p = await marche(page, [8, 256, 0.3], Math.PI, 5);
@@ -115,9 +120,9 @@ test('à El Ourit, les cascades se regardent de loin', async ({ page }) => {
   expect(haut.y).toBeGreaterThan(46);
 });
 
-test('on entre dans les trois scènes intérieures et on en ressort', async ({ page }) => {
+test('on entre dans les quatre scènes intérieures et on en ressort', async ({ page }) => {
   const errors = await start(page);
-  for (const [id, entrer, longueur, rang] of [['grande-mosquee', 'Entrer dans la salle de prière', 20, 0], ['grande-mosquee', 'Entrer dans la salle de prière', 20, 1], ['grande-mosquee', 'Entrer dans la salle de prière', 20, 3], ['mechouar', 'Entrer dans la salle d’apparat', 15, 0], ['beni-add', 'Entrer dans la grotte', 52, 0]] as const) {
+  for (const [id, entrer, longueur, rang] of [['grande-mosquee', 'Entrer dans la salle de prière', 20, 0], ['grande-mosquee', 'Entrer dans la salle de prière', 20, 1], ['grande-mosquee', 'Entrer dans la salle de prière', 20, 3], ['mechouar', 'Entrer dans la salle d’apparat', 15, 0], ['sidi-boumediene', 'Entrer dans la salle de prière', 13, 0], ['beni-add', 'Entrer dans la grotte', 52, 0]] as const) {
     await poser(page, id);
     await page.evaluate(([k, i]) => { const g = __dz, o = [...g.landmarks].find(([l]: any) => l.id === k)[1].portes[i]; g.character.teleport(o.position.x + Math.sin(o.cap), o.position.y + 0.3, o.position.z + Math.cos(o.cap)); }, [id, rang] as const);
     await page.getByRole('button', { name: entrer }).waitFor();
@@ -126,7 +131,10 @@ test('on entre dans les trois scènes intérieures et on en ressort', async ({ p
     await expect.poll(() => page.evaluate(() => __dz.passage), { timeout: 20_000 }).toBe(false);
     expect(await page.evaluate(() => { const { salle, porte } = __dz.dedans, p = __dz.character.position, a = salle.seuils[porte].arrivee; return Math.hypot(p.x - a.x, p.z - a.z); })).toBeLessThan(0.5);
     if (id === 'grande-mosquee') { const p = await marche(page, [0, 3, 0.2], 0, 8); expect(p.z).toBeGreaterThan(longueur); expect(p.y).toBeGreaterThan(-600.5); }
-    else if (id === 'mechouar') { // l'alcôve par un petit arc, puis la vasque et les murs
+    else if (id === 'sidi-boumediene') { // nef centrale jusqu'au mihrab, nef voisine, chaire
+      const p = await marche(page, [0, 2.4, 0.2], 0, 9); expect(p.z).toBeGreaterThan(longueur); expect(p.z).toBeLessThan(14.8); expect(p.y).toBeGreaterThan(-600.5);
+      expect((await marche(page, [-3.9, 2.4, 0.2], 0, 9)).z).toBeGreaterThan(longueur); expect((await marche(page, [-1.72, 9, 0.2], 0, 3)).z).toBeLessThan(12.5);
+    } else if (id === 'mechouar') { // l'alcôve par un petit arc, puis la vasque et les murs
       expect((await marche(page, [4.05, 8, 0.2], 0, 5)).z).toBeGreaterThan(longueur); expect((await marche(page, [4.05, 8, 0.2], 0, 12)).z).toBeLessThan(16.2);
       const p = await marche(page, [-6, 6.2, 0.2], Math.PI / 2, 2); expect(p.x).toBeLessThan(-0.6); expect((await marche(page, [2.5, 3, 0.2], 0, 8)).z).toBeLessThan(12.5);
     } else { // on suit les courbes du parcours

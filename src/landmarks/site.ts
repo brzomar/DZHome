@@ -18,6 +18,7 @@ export interface SiteOptions {
   arbres?: [number, number, Kind, number?, number?][];
   plan: P2[][];
   focus?: [number, number, number];
+  anime?: Landmark['anime'];
   portes?: { x: number; y: number; z: number; cap: number }[];
 }
 
@@ -74,7 +75,7 @@ export class Site {
     const f = o.focus ?? [0, 8, 0], [fx, fz] = this.toWorld(f[0], f[2]);
     const portes = (o.portes ?? []).map((p) => { const [x, z] = this.toWorld(p.x, p.z); return { position: new THREE.Vector3(x, this.ground + p.y, z), cap: p.cap + this.place.cap }; });
     return {
-      group, vertices, portes, decor: o.decor,
+      group, vertices, portes, decor: o.decor, anime: o.anime,
       blocked: (x, z, margin) => {
         if (Math.abs(x - px) > reach || Math.abs(z - pz) > reach) return false;
         v.set(x, 0, z).applyMatrix4(this.inv);

@@ -385,6 +385,51 @@ export const friseTex = () => pair(256, 103, (c, b, s) => {
   c.fillStyle = '#1f5a48'; c.fillRect(0, 0, s, s * 0.09); c.fillRect(0, s * 0.86, s, s * 0.14);
 });
 
+/** Étoile à n branches. */
+const astre = (k: CanvasRenderingContext2D, x: number, y: number, R: number, m: number, n: number, f: string, a0 = 0) => { k.fillStyle = f; k.beginPath(); for (let a = 0; a < n * 2; a++) { const d = a % 2 ? R * m : R, t = a0 + (a * Math.PI) / n; k.lineTo(x + Math.cos(t) * d, y + Math.sin(t) * d); } k.closePath(); k.fill(); };
+
+/** Faïence découpée du porche de Sidi Boumediene : rinceaux clairs sur bleu nuit, fleurons ocre et verts. */
+export const arabesqueTex = () => pair(1024, 109, (c, b, s) => {
+  c.fillStyle = '#30415f'; c.fillRect(0, 0, s, s); b.fillStyle = '#777'; b.fillRect(0, 0, s, s);
+  const n = 4, q = s / n;
+  for (const [k, f, w] of [[c, '#eee7d8', 11], [b, '#fff', 11]] as [CanvasRenderingContext2D, string, number][]) for (let j = -1; j <= n; j++) for (let i = -1; i <= n; i++) {
+    const x = (i + 0.5) * q, y = (j + 0.5) * q; k.strokeStyle = f; k.lineWidth = w; k.lineCap = 'round';
+    for (let a = 0; a < 4; a++) for (const e of [-1, 1]) {
+      k.save(); k.translate(x, y); k.rotate((a * Math.PI) / 2); k.scale(e, 1);
+      k.beginPath(); k.moveTo(0, q * 0.1); k.bezierCurveTo(q * 0.02, q * 0.32, q * 0.3, q * 0.36, q * 0.32, q * 0.2); k.bezierCurveTo(q * 0.32, q * 0.1, q * 0.18, q * 0.12, q * 0.2, q * 0.21); k.stroke();
+      k.fillStyle = f; for (const [u, v, r] of [[0.12, 0.42, 0.6], [0.4, 0.3, 2.2], [0.09, 0.2, 2.6]]) { k.beginPath(); k.ellipse(u * q, v * q, q * 0.065, q * 0.026, r, 0, 7); k.fill(); }
+      k.restore();
+    }
+  }
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { astre(c, i * q, j * q, q * 0.1, 0.6, 8, '#b98238'); astre(c, i * q, j * q, q * 0.045, 0.6, 8, '#eee7d8'); if (i < n && j < n) { astre(c, (i + 0.5) * q, (j + 0.5) * q, q * 0.1, 0.65, 8, '#3c8a78'); astre(c, (i + 0.5) * q, (j + 0.5) * q, q * 0.045, 0.6, 8, '#eee7d8'); } }
+});
+
+/** Bandeau du porche : étoiles brunes et noires semées sur fond ivoire, reliées par un fin réseau. */
+export const semisTex = () => pair(512, 113, (c, b, s) => {
+  c.fillStyle = '#e4d9c2'; c.fillRect(0, 0, s, s); b.fillStyle = '#fff'; b.fillRect(0, 0, s, s);
+  const n = 4, q = s / n;
+  c.strokeStyle = '#b89a6c'; c.lineWidth = 3;
+  for (let i = -n; i <= n * 2; i++) for (const d of [-1, 1]) { c.beginPath(); c.moveTo((i + 0.5) * q, 0); c.lineTo((i + 0.5) * q + d * s, s); c.stroke(); }
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { astre(c, i * q, j * q, q * 0.26, 0.7, 8, '#2b2a31'); astre(c, i * q, j * q, q * 0.09, 0.7, 8, '#e4d9c2'); astre(b, i * q, j * q, q * 0.26, 0.7, 8, '#888'); astre(c, (i + 0.5) * q, (j + 0.5) * q, q * 0.17, 0.62, 8, '#9a5f34'); for (const [u, v] of [[0.5, 0], [0, 0.5]]) astre(c, (i + u) * q, (j + v) * q, q * 0.07, 0.6, 4, '#456f8f'); }
+});
+
+/** Frise du minaret : grande rosace à seize branches par carreau, en faïences vertes, bleues, brunes et ivoire. */
+export const mosaiqueTex = () => pair(512, 127, (c, b, s) => {
+  c.fillStyle = '#ddd2b8'; c.fillRect(0, 0, s, s); b.fillStyle = '#ccc'; b.fillRect(0, 0, s, s);
+  const m = s / 2;
+  for (const [x, y] of [[0, 0], [s, 0], [0, s], [s, s]]) { astre(c, x, y, s * 0.24, 0.72, 8, '#2f7a66'); astre(c, x, y, s * 0.15, 0.7, 8, '#ddd2b8'); astre(c, x, y, s * 0.09, 0.6, 8, '#8f5a33'); }
+  astre(c, m, m, s * 0.47, 0.86, 16, '#8f5a33'); astre(c, m, m, s * 0.42, 0.84, 16, '#ddd2b8');
+  for (let a = 0; a < 16; a++) { const t = (a * Math.PI) / 8; for (const [r0, l, w, f] of [[0.31, 0.075, 0.035, a % 2 ? '#2f7a66' : '#33507e'], [0.2, 0.05, 0.024, '#2b2a31']] as [number, number, number, string][]) { c.save(); c.translate(m + Math.cos(t) * r0 * s, m + Math.sin(t) * r0 * s); c.rotate(t); c.fillStyle = f; c.beginPath(); c.moveTo(-l * s, 0); c.lineTo(0, -w * s); c.lineTo(l * s, 0); c.lineTo(0, w * s); c.fill(); c.restore(); } }
+  astre(c, m, m, s * 0.13, 0.6, 16, '#b98238'); astre(c, m, m, s * 0.06, 0.6, 8, '#ddd2b8'); astre(b, m, m, s * 0.42, 0.84, 16, '#fff');
+});
+
+/** Sol de la médersa : petits carreaux en pointe, noirs, blancs, ocre et verts. */
+export const losangeTex = () => pair(512, 131, (c, b, s) => {
+  c.fillStyle = '#ddd8cc'; c.fillRect(0, 0, s, s); b.fillStyle = '#999'; b.fillRect(0, 0, s, s);
+  const n = 8, q = s / n, cols = ['#24252c', '#a96a35', '#24252c', '#2f6f5c'];
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) for (const [k, f] of [[c, cols[(i + j) % 4]], [b, '#fff']] as [CanvasRenderingContext2D, string][]) { k.fillStyle = f; k.beginPath(); for (const [u, v] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) k.lineTo((i + u * 0.47) * q, (j + v * 0.47) * q); k.fill(); }
+});
+
 /** Dalles de marbre gris veiné, posées en damier irrégulier. */
 export const dalleMarbreTex = () => pair(1024, 107, (c, b, s, r) => {
   c.fillStyle = '#8f8f8d'; c.fillRect(0, 0, s, s); b.fillStyle = '#555'; b.fillRect(0, 0, s, s);
