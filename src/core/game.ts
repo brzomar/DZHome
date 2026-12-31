@@ -247,7 +247,7 @@ export class Game {
     if (!l) return; let photos: PhotosSoir | undefined, pack: Pack | undefined;
     if (!REALISTES.includes(this.city.id)) { this.ui.noteGraphisme(!this.save.classique ? 'Le mode réaliste n’existe pas encore dans cette ville.' : undefined); return; }
     if (!this.save.classique) {
-      const r = this.rendu ??= new Realiste(this.dehors, this.mats, this.level, this.town, this.city.id);
+      const r = this.rendu ??= new Realiste(this.dehors, this.mats, this.level, this.town, this.city.id, (x, z) => this.hm.height(x, z));
       this.ui.noteGraphisme('Chargement des matières…');
       try { if (this.soirVoulu) { [photos, pack] = await Promise.all([photosSoir(this.level), chargerDenrees(this.level)]); this.landmarks.get(l)!.marchandises?.(pack); } await r.preparer(l.id, this.landmarks.get(l)!, this.interieurs[l.id]?.matieres ?? [], this.renderer, this.scene, this.cam); } catch { if (voulu()) this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
       if (!voulu()) { if (this.lieu === l) this.ui.noteGraphisme(); return; }

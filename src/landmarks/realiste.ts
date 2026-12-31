@@ -143,6 +143,10 @@ const SANS_STRIES = `#include <shadowmap_vertex>
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
     { mat4 mO = directionalShadowMatrix[0]; vDirectionalShadowCoord[0].z -= 2.5 * length(vec3(mO[0].z, mO[1].z, mO[2].z)); }
   #endif`;
+/** Pied des arbustes photographiés : l'image, dense jusqu'en bas, couperait le sol d'un trait droit. On l'arrondit, on la déchiquette feuille à feuille et on l'assombrit vers la terre. `si` : cases concernées de la planche. */
+const PIED = (si: string) => `vec2 caseB = fract(vMapUv * 4.); if (caseB.y < .67 && ${si}) { vec4 nB = textureLod(uBruit, caseB * vec2(.9, .55) + vColor.rg * 7.3, 0.); float coteB = abs(caseB.x - .5) * 2., feuilleB = dot(diffuseColor.rgb, vec3(.5)) / max(dot(vColor.rgb, vec3(.5)), .05);
+        float basB = .05 + .24 * nB.g + .3 * coteB * coteB * coteB + .1 * (.5 - min(feuilleB * 2., 1.)); diffuseColor.a *= smoothstep(basB - .025, basB + .025, caseB.y); diffuseColor.rgb *= mix(.42, 1., smoothstep(.05, .5, caseB.y)); }
+      vec2 finF`;
 /** Ombre douce, lueurs et brume du soir, sans usure. */
 function ombreSeule(m: THREE.Material) { m.onBeforeCompile = (s) => { s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'normalize(cross(dFdx(vMonde), dFdy(vMonde)))'); }; m.customProgramCacheKey = () => 'ombre-seule'; }
 const lineaire = (c: string) => new THREE.Color(c);
@@ -166,7 +170,7 @@ export class Realiste {
   private troncs: Partial<Record<Photo, THREE.MeshStandardMaterial>> = {};
   private rues?: Rues;
   private reflet?: THREE.WebGLRenderTarget; private heure = -99; private trame!: THREE.Texture; private oeil = new THREE.Vector3(); private lieu = '';
-  constructor(private monde: THREE.Object3D, private mats: Materials, private level: Level, private ville: Town, private cite: string) { leger = level !== 'haute'; }
+  constructor(private monde: THREE.Object3D, private mats: Materials, private level: Level, private ville: Town, private cite: string, private sol: (x: number, z: number) => number) { leger = level !== 'haute'; }
 
   ecorce = (k: Kind) => this.troncs[k === 'palmier' ? 'palm_tree_bark' : 'pine_bark'];
 
@@ -213,12 +217,12 @@ export class Realiste {
     return (k: Kind | 'sauvage' | 'gazon') => {
       const t = k === 'sauvage' || k === 'gazon' ? p2 : p1, cle = k === 'sauvage' || k === 'gazon' ? k : k === 'pin' ? 'pin' : k === 'olive' ? 'olive' : k === 'buisson' ? 'buisson' : 'feuille'; if (this.flores.has(cle)) return this.flores.get(cle)!;
       const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: this.level === 'haute' ? 0.12 : cle === 'gazon' ? 0.74 : 0.5, alphaToCoverage: this.level === 'haute', side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 }); m.color.setRGB(...({ pin: [2.1, 2.75, 1.95], olive: [1.9, 2.3, 2.1], buisson: [1.1, 1.5, 1.15], sauvage: [1.45, 1.6, 1.4], gazon: [2.3, 2.5, 1.35], feuille: [1.5, 2.25, 1.6] } as Record<string, [number, number, number]>)[cle]);
-      face(m); const avant = m.onBeforeCompile;
-      m.onBeforeCompile = (s, r) => { avant(s, r); s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .1; reflectedLight.indirectSpecular *= .2;
+      face(m); const avant = m.onBeforeCompile, pied = cle === 'buisson' ? 'true' : cle === 'sauvage' ? 'vMapUv.y > .5' : ''; // les herbes gardent leurs brins
+      m.onBeforeCompile = (s, r) => { avant(s, r); s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; if (pied) { s.uniforms.uBruit = { value: bruit() }; s.fragmentShader = 'uniform sampler2D uBruit;\n' + s.fragmentShader.replace('vec2 finF', PIED(pied)); } ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .1; reflectedLight.indirectSpecular *= .2;
           #if NUM_DIR_LIGHTS > 0
             float contreR = pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.15, 1.1, .5) * directionalLights[0].color * (contreR * .55 + .05) * RECIPROCAL_PI;
           #endif`); };
-      m.customProgramCacheKey = () => 'flore'; const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.52, side: THREE.DoubleSide }); face(d); d.customProgramCacheKey = () => 'flore-ombre'; m.userData.ombre = d; this.flores.set(cle, m); return m;
+      m.customProgramCacheKey = () => 'flore' + (pied && `-pied-${cle}`); const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.52, side: THREE.DoubleSide }); face(d); d.customProgramCacheKey = () => 'flore-ombre'; m.userData.ombre = d; this.flores.set(cle, m); return m;
     };
   }
   /** Teinte des touffes sauvages : moins blondes sur les prairies de Tlemcen. */
@@ -365,11 +369,13 @@ export class Realiste {
 
   /** Broussailles d'Oran : un vrai buisson par volume d'origine, assez gros pour le recouvrir. */
   private plants(details: THREE.Group, groupe: THREE.Group, caches: THREE.Object3D[]) {
-    const l: { p: [number, number, number]; t: number }[] = [], b = new THREE.Box3(), v = new THREE.Vector3();
+    const l: { p: [number, number, number]; t: number }[] = [], b = new THREE.Box3(), v = new THREE.Vector3(); groupe.updateWorldMatrix(true, false); const inv = groupe.matrixWorld.clone().invert();
+    // Les volumes d'origine sont à demi enterrés : la photo, elle, se pose sur le sol, sinon son pied découpé disparaît dessous.
+    const pose = (x: number, y: number, z: number, t: number) => { v.set(x, y, z).applyMatrix4(groupe.matrixWorld); v.y = Math.max(v.y, this.sol(v.x, v.z) - 0.05 * t); return v.applyMatrix4(inv).y; };
     groupe.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh || (this.inverse.get(m.material as THREE.Material) ?? m.material) !== this.mats.broussaille) return; caches.push(m);
       const p = m.geometry.getAttribute('position'); let i0 = 0;
-      for (const n of (m.userData.parts as number[] | undefined) ?? [p.count]) { b.makeEmpty(); for (let i = i0; i < i0 + n; i++) b.expandByPoint(v.fromBufferAttribute(p, i)); i0 += n; const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), t = Math.max(s.x, s.y, s.z); l.push({ p: [c.x, b.min.y + s.y * 0.12, c.z], t: Math.min(2.6, Math.max(0.55, t * 1.25)) }); }
+      for (const n of (m.userData.parts as number[] | undefined) ?? [p.count]) { b.makeEmpty(); for (let i = i0; i < i0 + n; i++) b.expandByPoint(v.fromBufferAttribute(p, i)); i0 += n; const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), t = Math.max(s.x, s.y, s.z); l.push({ p: [c.x, pose(c.x, b.min.y + s.y * 0.12, c.z, t), c.z], t: Math.min(2.6, Math.max(0.55, t * 1.25)) }); }
     });
     if (!l.length) return;
     // Une plante sur deux vient de la nouvelle planche : romarins, cistes et arbousiers parmi les lentisques.
