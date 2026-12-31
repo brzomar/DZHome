@@ -6,6 +6,7 @@ export const tlemcen: City = {
   nom: 'Tlemcen',
   carte: { lon: -1.32, lat: 34.88, etiquette: [-22, 24] },
   relief: reliefTlemcen,
+  nature: { falaises: [70, 60, 590, 590], garrigue: [-330, 90, 590, 590], roche: ['#d8b48c', '#b57c52', '#a3907a'], horizon: { zone: [-2300, -2300, 2300, 100], centre: [-100, -600], haut: 0.62, sauf: ['el-ourit', 'beni-add'] } },
   taille: [1200, 1200],
   // Une seule promenade : chaque lieu s'ouvre dessus, à quelques pas du suivant.
   routes: [

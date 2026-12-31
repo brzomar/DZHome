@@ -153,7 +153,7 @@ export const elOurit: LandmarkFactory = (place, hm, mats) => {
   return s.finish({
     zones: [...zones, [-15, -13, 12, 18], [11, -2, 38, 14], [vx - 72, vz - 5, vx + 72, vz + 5]], libres: [[-25, -39, -5, -11], [12, -34, 42, 64]],
     arbres: [...arbres, [-20, 16, 'feuillu', 1.1], [-19, 2, 'feuillu', 1], [16, -14, 'feuillu', 1], [-3, -18, 'feuillu', 0.9]],
-    focus: [axe(100), 30, 100],
+    focus: [axe(100), 30, 100], decor: { soir: { sobre: true, sol: 0.08, feuilles: [[-23, -38, -7, -11], [11, -2, 38, 13]] } },
     plan: [Array.from({ length: 30 }, (_, i) => i * 9 - 24).flatMap((z, i, a) => [[axe(z) - 3, z] as P2].concat(i === a.length - 1 ? a.slice().reverse().map((q): P2 => [axe(q) + 3, q]) : [])), [[vx - 64, vz - 2.5], [vx + 64, vz - 2.5], [vx + 64, vz + 2.5], [vx - 64, vz + 2.5]]],
   });
 };

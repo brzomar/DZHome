@@ -12,6 +12,8 @@ export interface SiteOptions {
   zones: Zone[];
   /** Emprises interdites aux maisons seulement (places, jardins). */
   libres?: Zone[];
+  /** Ce qu'il faut au mode réaliste. */
+  decor?: Landmark['decor'];
   /** x, z, espèce, taille, puis hauteur imposée (sinon celle du terrain). */
   arbres?: [number, number, Kind, number?, number?][];
   plan: P2[][];
@@ -72,7 +74,7 @@ export class Site {
     const f = o.focus ?? [0, 8, 0], [fx, fz] = this.toWorld(f[0], f[2]);
     const portes = (o.portes ?? []).map((p) => { const [x, z] = this.toWorld(p.x, p.z); return { position: new THREE.Vector3(x, this.ground + p.y, z), cap: p.cap + this.place.cap }; });
     return {
-      group, vertices, portes,
+      group, vertices, portes, decor: o.decor,
       blocked: (x, z, margin) => {
         if (Math.abs(x - px) > reach || Math.abs(z - pz) > reach) return false;
         v.set(x, 0, z).applyMatrix4(this.inv);

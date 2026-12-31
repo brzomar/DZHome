@@ -38,12 +38,14 @@ import { falaises } from '../world/falaises';
 import { releverFaces, soirU } from '../landmarks/ambiance';
 import { detect, LEVELS, lower, type Level } from './quality';
 import { finesse } from './toile';
-import { clamp, wrapAngle } from './math';
+import { clamp, hash2, smoothstep, wrapAngle } from './math';
 import { load, store } from './save';
 
 const STEP = 1 / 60;
 const pause = () => new Promise<void>((r) => setTimeout(r, 0));
 
+/** Rochers et café d'El Ourit, visibles depuis les lieux voisins : à habiller avec eux. */
+const EL_OURIT: MatKey[] = ['falaise', 'humide', 'roche', 'tuile', 'creme', 'bassin'], VOISINS: Record<string, MatKey[]> = { 'beni-add': EL_OURIT, 'sidi-boumediene': EL_OURIT };
 export class Game {
   readonly save = load();
   readonly ui: UI;
@@ -249,11 +251,11 @@ export class Game {
     if (!this.save.classique) {
       const r = this.rendu ??= new Realiste(this.dehors, this.mats, this.level, this.town, this.city.id, (x, z) => this.hm.height(x, z));
       this.ui.noteGraphisme('Chargement des matières…');
-      try { if (this.soirVoulu) { [photos, pack] = await Promise.all([photosSoir(this.level), chargerDenrees(this.level)]); this.landmarks.get(l)!.marchandises?.(pack); } await r.preparer(l.id, this.landmarks.get(l)!, this.interieurs[l.id]?.matieres ?? [], this.renderer, this.scene, this.cam); } catch { if (voulu()) this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
+      try { if (this.soirVoulu) { [photos, pack] = await Promise.all([photosSoir(this.level), chargerDenrees(this.level)]); this.landmarks.get(l)!.marchandises?.(pack); } await r.preparer(l.id, this.landmarks.get(l)!, [...(this.interieurs[l.id]?.matieres ?? []), ...(VOISINS[l.id] ?? [])], this.renderer, this.scene, this.cam); } catch { if (voulu()) this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
       if (!voulu()) { if (this.lieu === l) this.ui.noteGraphisme(); return; }
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
-    if (!this.save.classique && this.city.id === 'oran' && !this.roches) { this.roches = falaises(this.hm, this.rendu!.terre(this.dehors), this.level === 'haute' ? 1.15 : 2.1); this.dehors.add(this.roches); }
+    if (!this.save.classique && !this.roches) { if (this.city.relief.mer === undefined) this.hm.retenue = (x, z) => this.retenue(x, z); this.roches = falaises(this.hm, this.rendu!.terre(this.dehors), this.level === 'haute' ? 1.15 : 2.1); this.dehors.add(this.roches); }
     if (this.roches && !this.maquis && this.rendu?.flore) { const [pas, portee, herbes] = ({ haute: [1.9, 420, 5], moyenne: [2.1, 330, 3], basse: [4.4, 65, 2] } as const)[this.level]; this.maquis = garrigue(this.hm, this.rendu.flore('buisson', true), this.rendu.flore('sauvage', true), this.rendu.terre(this.dehors), pas, portee, herbes, (x, z) => this.placeGarrigue(x, z), (a) => this.rendu!.proches.inscrire(a)); this.dehors.add(this.maquis.group); this.veg.arbustes().forEach((a) => this.rendu!.proches.inscrire(a)); }
     if (this.roches) this.roches.visible = !this.save.classique; if (this.maquis) this.maquis.group.visible = !this.save.classique;
     const r = this.save.classique ? null : this.rendu!;
@@ -263,8 +265,8 @@ export class Game {
     if (!r && this.vrai) { this.vrai.retirer(); this.vrai.tisser(this.character.object, false); }
     this.vrai = r; if (!r) for (const m of this.landmarks.values()) m.marchandises?.(null);
     if (r) { r.appliquer(l.id, this.hm.height(...l.position), [l.borne.position[0], this.hm.height(...l.borne.position) + 2.4, l.borne.position[1]]); r.tisser(this.character.object, true); }
-    if (r && this.city.id === 'oran' && !this.horizon) { this.horizon = villeLointaine(this.hm, this.level === 'haute'); this.scene.add(this.horizon); }
-    if (this.horizon) this.horizon.visible = !!r;
+    if (r && !this.horizon) { this.horizon = villeLointaine(this.hm, this.level === 'haute'); this.scene.add(this.horizon); }
+    if (this.horizon) this.horizon.visible = !!r && !this.city.nature.horizon.sauf?.includes(l.id);
     this.sky.realiste = !!r; this.veg.ecorces(r ?? undefined); this.habiller();
     if (r) r.relever(this.renderer, this.scene, this.veg.group, ...l.position); else this.sky.alentours = null;
     if (r && this.soirVoulu && photos) {
@@ -272,7 +274,7 @@ export class Game {
       if (soir.faces) releverFaces(this.renderer, this.scene, group, soir.faces, this.level === 'haute' ? 2048 : 1024);
       this.sky.photo = photos.ciel; soirU.uFlou.value = photos.flou;
       if (!this.soirs.has(l.id)) this.soirs.set(l.id, new Soir(group, soir, this.level, photos, { hauteur: (x, z) => this.hm.height(x, z), lampadaires: this.town.lampadaires.filter(([x, , z]) => pres(x, z)), arbres: trees }, pack));
-      this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit', 'paveRose', 'dallePale', 'dalle', 'tomette', 'carrelage', 'bitume', 'opus', 'piste']), r.vitres, r.mer);
+      this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit', 'paveRose', 'dallePale', 'dalle', 'tomette', 'carrelage', 'bitume', 'opus', 'piste', 'damier']), r.vitres, r.mer);
     }
     if ((change || avait !== !!this.soir) && this.input.touch) this.resize();
     laine.value = this.soir ? 1 : 0; this.habiller();
@@ -281,9 +283,20 @@ export class Game {
   }
   private horizon?: THREE.Object3D; private roches?: THREE.Object3D; private maquis?: ReturnType<typeof garrigue>;
   /** Taille permise à un arbuste sauvage : rien sur les terrasses, les routes et le sentier, des touffes basses dans le pré du belvédère. */
+  /** Distance au bord de la promenade la plus proche, nulle dedans. */
+  private horsZones(x: number, z: number) {
+    let m = 1e9; for (const l of this.city.lieux) { const [x0, z0, x1, z1] = l.zone, s = Math.sin(l.cap), c = Math.cos(l.cap), dx = x - l.position[0], dz = z - l.position[1], u = dx * c - dz * s, v = dx * s + dz * c; m = Math.min(m, Math.hypot(Math.max(0, x0 - u, u - x1), Math.max(0, z0 - v, v - z1))); } return m;
+  }
+  private retenue(x: number, z: number) {
+    for (const m of this.landmarks.values()) if (m.blocked(x, z, 3)) return 0;
+    return smoothstep(4, 16, this.horsZones(x, z)) * smoothstep(3, 9, this.hm.distToRoad(x, z));
+  }
   private placeGarrigue(x: number, z: number) {
     if (this.hm.distToRoad(x, z) < 3 || this.hm.urban(x, z) > 0.3 || this.town.blocked(x, z, 1.5)) return 0;
-    const sc = this.city.lieux.find((l) => l.id === 'santa-cruz')!, u = x - sc.position[0], v = z - sc.position[1];
+    const sc = this.city.lieux.find((l) => l.id === 'santa-cruz'); if (!sc) { if (z < 150 && x < 85) return 0; for (const m of this.landmarks.values()) if (m.blocked(x, z, 2)) return 0; const e = this.horsZones(x, z); const p = this.hm.slope(x, z);
+      // Loin des promenades : rien sur les plateaux, que l'on ne voit pas d'en bas, et des versants plus clairsemés.
+      if (e > 38 && p < 0.35 || e > 90 && hash2(x, z, 88) > (e > 220 ? 0.3 : 0.5)) return 0; return e <= 0.5 ? (p > 0.95 ? 2 : 0) : e < 4 ? 0.8 : 3; }
+    const u = x - sc.position[0], v = z - sc.position[1];
     for (const [l, m] of this.landmarks) if (l !== sc && m.blocked(x, z, 2)) return 0;
     if (u > -36 && u < 43 && v > -38 && v < 32) return 0; if (u > 11 && u < 23 && v > 54 && v < 66) return 0;
     if (u > -36 && u < 43 && v < 68 && v > 0) { let d = 1e9; for (const [ax, az, bx, bz] of [[12, 28, 19.5, 37], [19.5, 37, 23, 44], [23, 44, 21.5, 51], [21.5, 51, 17, 58]]) { const t = Math.max(0, Math.min(1, ((u - ax) * (bx - ax) + (v - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2))); d = Math.min(d, Math.hypot(u - ax - t * (bx - ax), v - az - t * (bz - az))); } return d < 2.6 ? 0 : d < 4.5 ? 0.7 : 1.15; }

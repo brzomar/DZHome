@@ -75,6 +75,8 @@ export class Heightmap {
   /** Distance au bord de la route la plus proche (négative sur la chaussée). */
   readonly roadDist: Float32Array;
   readonly roads: RoadPath[];
+  /** Avancée permise à la roche, de 0 à 1 : elle s'efface au bord des lieux que l'on visite. */
+  retenue?: (x: number, z: number) => number;
 
   constructor(readonly city: City) {
     const [w, d] = city.taille;

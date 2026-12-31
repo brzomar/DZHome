@@ -1,4 +1,5 @@
 export type Vec2 = [number, number];
+type Zone4 = [number, number, number, number];
 
 /** Relief naturel d'une ville, avant les aplats, les routes et les monuments. */
 export interface Relief {
@@ -64,6 +65,8 @@ export interface City {
   /** Position sur la carte du pays, et écart en pixels de son étiquette. */
   carte: { lon: number; lat: number; etiquette: [number, number] };
   relief: Relief;
+  /** Nature et ville au loin, en mode réaliste ; zones : x0, z0, x1, z1. */
+  nature: { falaises: Zone4; garrigue: Zone4; /** Roche claire, ocre et grise. */ roche: [string, string, string]; horizon: { zone: Zone4; centre: Vec2; /** Hauteur des immeubles. */ haut?: number; /** Lieux de pleine nature, d'où la ville ne se voit pas. */ sauf?: string[] } };
   /** Aplats supplémentaires, hors des lieux. */
   terrasses?: { position: Vec2; rayon: number; raccord: number; altitude: number }[];
   /** Dimensions du monde (est-ouest, nord-sud) en mètres, multiples de 200 pour se raccorder au relief lointain. */

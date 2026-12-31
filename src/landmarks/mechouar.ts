@@ -95,7 +95,7 @@ export const mechouar: LandmarkFactory = (place, hm, mats) => {
   const zones: Zone[] = [[-X - 4, Z0 - 4, X + 4, Z0 + 3], [-X - 4, Z1 - 3, X + 4, Z1 + 4], [-X - 4, Z0, -X + 4, Z1], [X - 4, Z0, X + 4, Z1], [-15, Z0 - 13, 15, Z0], [-58, -28, -32, -11], [-w - 5, P0 - 1, w + 5, P1 + 10]];
   return s.finish({
     zones, libres: [[-X, Z0, X, Z1], [-47, -86, 47, Z0]],
-    arbres: arbres.filter(([x, z]) => Math.abs(x) < X - 5 && !(x > -61 && x < -30 && z > -30 && z < -8)), focus: [0, 10, Z0],
+    arbres: arbres.filter(([x, z]) => Math.abs(x) < X - 5 && !(x > -61 && x < -30 && z > -30 && z < -8)), focus: [0, 10, Z0], decor: { soir: { sobre: true, sol: 0.1, feuilles: [[-46, -85, 46, -64], [-60, -6, 60, 1]] } },
     plan: [[[-X, Z0], [X, Z0], [X, Z1], [-X, Z1]], [[-w, P0], [w, P0], [w, P1 + 9], [-w, P1 + 9]], [[-39, -25], [-33, -25], [-33, -19], [-39, -19]]],
   });
 };

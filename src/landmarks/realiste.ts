@@ -48,8 +48,8 @@ const RECETTES: Partial<Record<MatKey, Recette>> = {
 /** Réglages propres à une ville, quand la même matière n'y a pas la même couleur. */
 const PAR_VILLE: Record<string, Partial<Record<MatKey, Partial<Recette> & { teinte: string }>>> = {
   tlemcen: {
-    brique: { teinte: '#a87c5e', sale: 0.7 }, chaux: { teinte: '#ddd5c4' }, creme: { teinte: '#d3b98c' }, ocre: { teinte: '#c08f5e' }, marbre: { teinte: '#cfc4ae' }, tuile: { teinte: '#a35f3e' }, roche: { teinte: '#9a8468' },
-    dalle: { teinte: '#cdc3b2', grain: 'granite_tile_03' }, cobalt: { teinte: '#22376f' }, bois: { teinte: '#6d4529' }, eau: { teinte: '#1c4a4a' }, buis: { teinte: '#26361a', rugueux: 1 },
+    brique: { teinte: '#a87c5e', sale: 0.7 }, chaux: { teinte: '#ddd5c4' }, creme: { teinte: '#d3b98c' }, ocre: { teinte: '#c08f5e' }, marbre: { teinte: '#b8a585' }, tuile: { teinte: '#a35f3e' }, roche: { teinte: '#9a8468' },
+    dalle: { teinte: '#cdc3b2', grain: 'granite_tile_03' }, cobalt: { teinte: '#22376f' }, bois: { teinte: '#6d4529' }, eau: { teinte: '#1c4a4a' }, bassin: { teinte: '#33492a', rugueux: 0.05, miroir: 1.2 }, fer: { teinte: '#2b2f30' }, buis: { teinte: '#26361a', rugueux: 1 },
   },
 };
 
@@ -119,8 +119,10 @@ const TOMBE = `float tombeR(vec2 u){ float w = textureLod(uBruit, vec2(u.x * 2.,
 const PLIS = `float plisR(vec2 u){ return texture2D(uBruit, u * vec2(3., 1.2) + u.yx * .5).g; }
   ${TOMBE}
   vec3 froisser(vec3 n, float h, vec3 p, float f){ vec3 a = dFdx(p), b = dFdy(p), r1 = cross(b, n), r2 = cross(n, a); float d = dot(a, r1) * f; vec3 g = sign(d) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(d) * n - g); }\n`;
+/** Où pousse le maquis, dans chaque ville : le Murdjadjo à l'ouest d'Oran, le plateau et les gorges au sud de Tlemcen. */
+const VERSANTS: Record<string, string> = { oran: 'smoothstep(-150., -195., vMonde.x)', tlemcen: 'max(smoothstep(125., 175., vMonde.z), smoothstep(85., 130., vMonde.x) * smoothstep(15., 70., vMonde.z)) * .8' };
 /** Sol naturel : photo de terre à deux échelles, et roche projetée sur les pentes, sans étirement. */
-function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: THREE.Texture | null, maquis: boolean, leger: boolean) {
+function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: THREE.Texture | null, maquis: string | undefined, leger: boolean) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uRoche = { value: roche }; if (relief) s.uniforms.uRelief = { value: relief }; s.uniforms.uMS = { value: new THREE.Vector3(...TEINTES.rocky_trail) }; s.uniforms.uMR = { value: new THREE.Vector3(...TEINTES.rock_face_03) };
     s.vertexShader = 'varying vec3 vPente;\n' + MONDE.sommet(s.vertexShader).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vPente = objectNormal;');
@@ -130,14 +132,14 @@ function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: TH
       vec3 terreR = texture2D(map, vMapUv).rgb / uMS; terreR = mix(terreR, vec3(1.), smoothstep(25., 120., -(viewMatrix * vec4(vMonde, 1.)).z) * .6) * mix(vec3(1.), texture2D(map, vMapUv.yx * .061 + .31).rgb / uMS, .6);
       vec3 rocheR = mix(vec3(1.), parois(uRoche, 4.).rgb / uMR, .75) * mix(vec3(1.), parois(uRoche, 46.).rgb / uMR, .7); float presR = ${maquis ? '1. - smoothstep(8., 40., -(viewMatrix * vec4(vMonde, 1.)).z)' : '0.'}; if (presR > 0. && rocR > .01) rocheR *= mix(vec3(1.), parois(uRoche, 1.1).rgb / uMR, .8 * presR);
       diffuseColor.rgb *= mix(terreR, rocheR, rocR) * vec3(.57, .6, .585);${maquis ? `
-      { float nM = texture2D(map, vMapUv * .019 + .37).g / uMS.g + .35 * texture2D(map, vMapUv * .11).g / uMS.g; diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.93, .98, .95), vec3(.62, .82, .5), smoothstep(1.12, 1.5, nM)), smoothstep(-130., -175., vMonde.x) * (1. - rocR * .6)); }
-      { float dT = distance(vMonde, cameraPosition); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .088, .036) * (.55 + .9 * dot(rocheR, vec3(.333))), smoothstep(-165., -215., vMonde.x) * smoothstep(120., 420., dT) * .8); }` : ''}`); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', !relief ? '#include <normal_fragment_maps>' : `vec3 lisseR = normal;
+      { float nM = texture2D(map, vMapUv * .019 + .37).g / uMS.g + .35 * texture2D(map, vMapUv * .11).g / uMS.g; diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.93, .98, .95), vec3(.62, .82, .5), smoothstep(1.12, 1.5, nM)), (${maquis}) * (1. - rocR * .6)); }
+      { float dT = distance(vMonde, cameraPosition); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .088, .036) * (.55 + .9 * dot(rocheR, vec3(.333))), (${maquis}) * smoothstep(120., 420., dT) * .8); }` : ''}`); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', !relief ? '#include <normal_fragment_maps>' : `vec3 lisseR = normal;
       #include <normal_fragment_maps>
       vec2 bR = (parois(uRelief, ${leger ? '2.6' : '4.'}).xy * 2. - 1.) * 1.1;${leger ? '' : ' bR += (parois(uRelief, 46.).xy * 2. - 1.) * 1.2;'}${maquis && !leger ? ' if (presR > 0.) bR += (parois(uRelief, 1.1).xy * 2. - 1.) * .9 * presR;' : ''}
       normal = normalize(mix(normal, lisseR + (viewMatrix * vec4(bR.x * axeR.y, bR.y, bR.x * axeR.x, 0.)).xyz, rocR));`);
     ombrer(s, 'nP');
   };
-  m.customProgramCacheKey = () => (relief ? 'terrain' : 'terrain-plat') + (leger ? '-leger' : '') + (maquis ? '-maquis' : '');
+  m.customProgramCacheKey = () => (relief ? 'terrain' : 'terrain-plat') + (leger ? '-leger' : '') + (maquis ? `-maquis-${maquis}` : '');
 }
 /** Des lames si fines se strieraient de leur propre ombre : on cherche ce qui les couvre à partir de 2,5 m vers le soleil (murs, arbres), pas plus près. */
 const SANS_STRIES = `#include <shadowmap_vertex>
@@ -268,9 +270,10 @@ export class Realiste {
     if (r.rugueux !== undefined) m.roughness = r.photo && detaillee ? r.rugueux : Math.min(1, r.rugueux); if (r.metal !== undefined) m.metalness = r.metal;
     if (r.miroir) { m.envMapIntensity = r.miroir; this.miroirs.add(m); }
     // Sur téléphone, seules les grandes surfaces reçoivent l'usure.
-    if (cle !== 'eau' && cle !== 'mer' && (this.level === 'haute' || (r.photo && !r.trame) || r.motif || cle === 'carreau')) user(m, r.sale ?? 0.2, undefined, cle === 'carreau', grain, { enduit: r.photo === 'plastered_wall' && !r.cercle && (r.sale ?? 0) >= 0.6, carreaux: r.carreaux, cercle: r.cercle });
-    // Les petites pièces d'Oran gardent au moins leur ombre douce et la brume du soir.
-    else if (this.cite === 'oran' && cle !== 'eau' && cle !== 'mer') ombreSeule(m);
+    const nappe = cle === 'eau' || cle === 'mer' || cle === 'bassin';
+    if (!nappe && (this.level === 'haute' || (r.photo && !r.trame) || r.motif || cle === 'carreau')) user(m, r.sale ?? 0.2, undefined, cle === 'carreau', grain, { enduit: r.photo === 'plastered_wall' && !r.cercle && (r.sale ?? 0) >= 0.6, carreaux: r.carreaux, cercle: r.cercle });
+    // Les petites pièces gardent au moins leur ombre douce et la brume du soir.
+    else if (!nappe) ombreSeule(m);
     this.poser(de, m);
   }
 
@@ -281,8 +284,8 @@ export class Realiste {
       Object.defineProperty(m, 'emissiveIntensity', { get: () => de.emissiveIntensity, set: () => {} });
       m.envMapIntensity = 1; this.miroirs.add(m); user(m, 0.7, { photo: await this.photo('plastered_wall', 'diff'), moyenne: TEINTES.plastered_wall });
     } else if (k === 'terrain') {
-      const [map, normalMap, roche, relief] = await Promise.all([this.photo('rocky_trail', 'diff', false), this.photo('rocky_trail', 'nor', false), this.photo('rock_face_03', 'diff', false), this.level === 'haute' || (this.level === 'moyenne' && this.cite === 'oran') ? this.photo('rock_face_03', 'nor', false) : null]);
-      m.map = map.clone(); m.normalMap = normalMap.clone(); for (const t of [m.map, m.normalMap]) t.repeat.setScalar(7 / METRES.rocky_trail); m.bumpMap = null; terrain(m, roche, relief, this.cite === 'oran', this.level !== 'haute');
+      const [map, normalMap, roche, relief] = await Promise.all([this.photo('rocky_trail', 'diff', false), this.photo('rocky_trail', 'nor', false), this.photo('rock_face_03', 'diff', false), this.level !== 'basse' ? this.photo('rock_face_03', 'nor', false) : null]);
+      m.map = map.clone(); m.normalMap = normalMap.clone(); for (const t of [m.map, m.normalMap]) t.repeat.setScalar(7 / METRES.rocky_trail); m.bumpMap = null; terrain(m, roche, relief, VERSANTS[this.cite], this.level !== 'haute');
     } else {
       const [id, teinte, taille] = ({ asphalte: ['asphalt_02', '#6b625b', 5], trottoir: ['floor_pavement', '#aa9b86', 5], pave: ['patterned_cobblestone', '#8d8172', 5], terre: ['rocky_trail', '#b39a78', 5], toit: ['clay_roof_tiles_02', '#a8613f', 2.6] } as Record<string, [Photo, string, number]>)[k];
       await this.regler(m, id, teinte, taille / METRES[id], 1, id !== 'rocky_trail' && id !== 'clay_roof_tiles_02'); user(m, 0.5);
@@ -308,16 +311,16 @@ export class Realiste {
       if (this.echange.has(m)) continue;
       if (cle && r) taches.push(this.matiere(cle, r));
       // Carrosserie du tramway : peinture vernie qui reflète la place.
-      else if (!cle && this.cite === 'oran' && m instanceof THREE.MeshStandardMaterial && !m.userData.monde && !m.userData.propre && !(m.map && m.roughnessMap)) { const p = m.clone(); ombreSeule(p); this.poser(m, p); }
+      else if (!cle && m instanceof THREE.MeshStandardMaterial && !m.userData.monde && !m.userData.propre && !(m.map && m.roughnessMap)) { const p = m.clone(); ombreSeule(p); this.poser(m, p); }
       else if (!cle && m instanceof THREE.MeshStandardMaterial && m.map && m.roughnessMap) { const p = physique(m, { clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 1 }); this.miroirs.add(p); this.poser(m, p); }
     }
     for (const t of new Set(lieu.trees.map((a) => a.kind))) taches.push(this.tronc(t === 'palmier' ? 'palm_tree_bark' : 'pine_bark'));
-    if (this.cite === 'oran' && !this.planche) taches.push(new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}matieres/flore-1-${this.level === 'haute' ? 2048 : 1024}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.level === 'haute' ? 4 : 1; this.planche = t; }), new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}matieres/garrigue-1-${this.level === 'haute' ? 2048 : 1024}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.level === 'haute' ? 4 : 1; this.planche2 = t; }));
+    if (!this.planche) taches.push(new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}matieres/flore-1-${this.level === 'haute' ? 2048 : 1024}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.level === 'haute' ? 4 : 1; this.planche = t; }), new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}matieres/garrigue-1-${this.level === 'haute' ? 2048 : 1024}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.level === 'haute' ? 4 : 1; this.planche2 = t; }));
     taches.push(this.photo('rough_linen', 'nor').then((t) => { this.trame = t; }));
     await Promise.all(taches);
     if (!this.rues) {
       const r = this.rues = moulures(this.ville, this.level); user(r.mats[0], 0.45); user(r.mats[1], 0); r.group.visible = false; this.ville.group.add(r.group);
-      // Bougainvillées et balcons fleuris, à Oran où les plantes sont photographiées.
+      // Bougainvillées et balcons fleuris, tirés des plantes photographiées.
       if (this.flore && r.plantes.length) {
         this.facades = new Facades(r.plantes, this.rameaux(false), this.level); this.jardins = this.facades.group; this.ville.group.add(this.jardins);
       }
@@ -413,10 +416,10 @@ export class Realiste {
 
   /** Broussailles : bouquets de feuilles semés sur les volumes d'origine, qu'ils remplacent. */
   private buissonner(details: THREE.Group, groupe: THREE.Group, caches: THREE.Object3D[], enVolume: boolean) {
-    if (this.flore) { this.plants(details, groupe, caches, enVolume); return; }
+    if (this.flore) this.plants(details, groupe, caches, enVolume);
     const r = rng(77), M = new THREE.Matrix4(), ms: THREE.Matrix4[] = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), d = { haute: 9, moyenne: 3.5, basse: 2.5 }[this.level];
     groupe.traverse((o) => {
-      const m = o as THREE.Mesh; if (!m.isMesh || (this.inverse.get(m.material as THREE.Material) ?? m.material) !== this.mats.broussaille && (m.material !== this.mats.buis || this.cite !== 'tlemcen')) return;
+      const m = o as THREE.Mesh; if (!m.isMesh || (this.inverse.get(m.material as THREE.Material) ?? m.material) !== this.mats.broussaille && (m.material !== this.mats.buis || this.cite !== 'tlemcen')) return; if (this.flore && m.material !== this.mats.buis) return;
       // Le buis taillé garde sa forme, sous de petites feuilles serrées.
       const buis = m.material === this.mats.buis, D = buis ? d * (this.level === 'haute' ? 2.6 : 1) : d, T = buis ? (this.level === 'haute' ? 0.38 : 0.6) : 1; if (!buis) caches.push(m);
       const p = m.geometry.getAttribute('position'), ix = m.geometry.index, I = (i: number) => (ix ? ix.getX(i) : i), N = ix ? ix.count : p.count;
@@ -436,7 +439,7 @@ export class Realiste {
     const r = rng(303), pos: number[] = [], nor: number[] = [], col: number[] = [], places = new Map<string, number[]>(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
     groupe.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh || (this.inverse.get(m.material as THREE.Material) ?? m.material) !== this.mats.gazon) return;
-      const p = m.geometry.getAttribute('position'), ix = this.cite === 'oran' ? m.geometry.index : null, I = (i: number) => (ix ? ix.getX(i) : i);
+      const p = m.geometry.getAttribute('position'), ix = m.geometry.index, I = (i: number) => (ix ? ix.getX(i) : i);
       for (let i = 0; i < (ix ? ix.count : p.count); i += 3) {
         a.fromBufferAttribute(p, I(i)); b.fromBufferAttribute(p, I(i + 1)).sub(a); c.fromBufferAttribute(p, I(i + 2)).sub(a); n.crossVectors(b, c); const aire = n.length() / 2;
         if (aire < 1e-4 || n.y / (aire * 2) < 0.7) continue;

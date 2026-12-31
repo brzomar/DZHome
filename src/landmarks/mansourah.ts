@@ -236,7 +236,7 @@ export const mansourah: LandmarkFactory = (place, hm, mats) => {
   return {
     group: holder, vertices, blocked,
     trees: plant.map(([x, z, kind, s]) => { const [wx, wz] = toWorld(x, z); return { x: wx, z: wz, kind, s }; }),
-    portes: [], focus: new THREE.Vector3(fx, ground + 19, fz),
+    decor: { soir: { sobre: true, sol: 0.1, feuilles: [[-20, -60, 20, 40]] } }, portes: [], focus: new THREE.Vector3(fx, ground + 19, fz),
     plan: [[[-E, N], [E, N], [E, S], [-E, S]] as P2[], [[-5, N], [5, N], [5, N + 9.5], [-5, N + 9.5]] as P2[], corners].map((p) => p.map(([x, z]) => toWorld(x, z))),
   };
 };

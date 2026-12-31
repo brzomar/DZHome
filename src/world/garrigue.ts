@@ -15,7 +15,8 @@ const ARBUSTES = [0, 1, 2, 3, 4, 0, 1, 3, 6, 5, 4, 3];
 /** Garrigue du Murdjadjo : arbustes bas, touffes et blocs calcaires semés sur les pentes de Santa Cruz, par secteurs que l'on masque au loin. */
 export function garrigue(hm: Heightmap, feuille: THREE.Material, sauvage: THREE.Material, roche: THREE.Material, pas: number, portee: number, herbes: number, libre: (x: number, z: number) => number, inscrire: (a: Arbuste) => void) {
   const lots = new Map<string, { b: { p: [number, number, number]; t: number }[]; c: [number, number, number][]; r: number[][]; s: Plante[]; h: Plante[] }>(), neuf = () => ({ b: [], c: [], r: [], s: [], h: [] }), mer = (hm.city.relief.mer ?? -1e9) + 3;
-  for (let gx = -410; gx < -92; gx += pas) for (let gz = -165; gz < 262; gz += pas) {
+  const [X0, Z0, X1, Z1] = hm.city.nature.garrigue;
+  for (let gx = X0; gx < X1; gx += pas) for (let gz = Z0; gz < Z1; gz += pas) {
     const a = hash2(gx, gz, 51), b = hash2(gx, gz, 52), c = hash2(gx, gz, 53), d = hash2(gx, gz, 54), x = gx + (a - 0.5) * pas * 1.5, z = gz + (b - 0.5) * pas * 1.5, p = hm.slope(x, z);
     if (hm.height(x, z) < mer) continue;
     const place = libre(x, z); if (place <= 0) continue;

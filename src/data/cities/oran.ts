@@ -6,6 +6,7 @@ export const oran: City = {
   nom: 'Oran',
   carte: { lon: -0.64, lat: 35.7, etiquette: [-14, -30] },
   relief: reliefOran,
+  nature: { falaises: [-420, -170, -92, 268], garrigue: [-410, -165, -92, 262], roche: ['#dccfb4', '#bfa27c', '#aaa89c'], horizon: { zone: [150, -1300, 3400, 2100], centre: [700, 120] } },
   taille: [1200, 1200],
   // Point de vue au bout du sentier, au-dessus de la chapelle.
   terrasses: [{ position: [-198, 40], rayon: 5, raccord: 12, altitude: 113 }],

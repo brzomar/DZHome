@@ -78,7 +78,7 @@ export const lallaSetti: LandmarkFactory = (place, hm, mats) => {
   const land = s.finish({
     zones: [[-rx - 2, lz - rz - 2, rx + 2, lz + rz + 2], [tx - 7, tz - 7, tx + 14, tz + 7], [kx - 6, kz - 6, kx + 6, kz + 6], [59, -20, 73, 24], [gx - 7, gz - 8, gx + 7, gz + 8], [gx - 7, GARE - 8, gx + 7, GARE + 8]],
     libres: [[-110, BORD - 95, 110, BORD - 1], [-63, BORD - 1, 63, -43], [-9, -44, 9, 24], [8, -45, 59, -33]],
-    arbres, focus: [0, 5, BORD],
+    arbres, focus: [0, 5, BORD], decor: { soir: { sobre: true, sol: 0.1, feuilles: [[-60, -74, 60, -46], [-8, -44, 8, 22]] } },
     plan: [[[-62, BORD], [62, BORD], [62, -44], [-62, -44]], ring(0).map(([x, z]) => [x, z + lz])],
   });
   return { ...land, anime };

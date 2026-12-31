@@ -112,7 +112,7 @@ export const grandeMosquee: LandmarkFactory = (place, hm, mats) => {
   }
   return s.finish({
     zones: [[-E - 1, -29, E + 1, 34.5]], libres: [[-45, -41, 45, 30], [-45, 28, 45, 69]],
-    arbres, focus: [0, 12, 0],
+    arbres, focus: [0, 12, 0], decor: { soir: { sobre: true, sol: 0.09, feuilles: [[-44, 29, 44, 68]] } },
     plan: [[[-E, -28], [E, -28], [E, 28], [-E, 28]], [[-10, -20], [10, -20], [10, 0], [-10, 0]], [[1.8, -27.2], [8.2, -27.2], [8.2, -20.8], [1.8, -20.8]]],
     // La façade, puis les cinq portes de la cour.
     portes: [{ x: PX, y: 0.1, z: 28.9, cap: 0 }, ...[-2, -1, 0, 1, 2].map((i) => ({ x: i * 3.9, y: 0.1, z: -0.4, cap: Math.PI }))],

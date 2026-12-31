@@ -356,6 +356,8 @@ test('le graphisme réaliste, affiché par défaut, habille aussi Tlemcen, jusqu
     await poser(page, id);
     await expect.poll(actif, { message: id, timeout: 30_000 }).toBe(true);
     expect(await restes(false), id).toEqual([]);
+    // Même soir, même garrigue qu'à Oran ; la ville au loin ne se voit pas des lieux de pleine nature.
+    expect(await page.evaluate(() => ({ soir: !!__dz.soir, garrigue: __dz.maquis.group.visible, ville: __dz.horizon.visible })), id).toEqual({ soir: true, garrigue: true, ville: id !== 'el-ourit' && id !== 'beni-add' });
     if (id !== 'grande-mosquee' && id !== 'beni-add') continue;
     await page.evaluate(() => __dz.entrer(__dz.lieu, 0));
     expect(await restes(true), id).toEqual([]);

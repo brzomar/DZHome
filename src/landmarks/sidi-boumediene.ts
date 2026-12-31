@@ -87,7 +87,7 @@ export const sidiBoumediene: LandmarkFactory = (place, hm, mats) => {
   return s.finish({
     zones: [[-W - 6, -13, W + 1, 21.5], [13, -26, 28, -12.5], [mx - mw - 1, mz - md - 1, mx + mw + 1, mz + md + 1]], libres: [[-36, -32, 31, -9], [-18, -44, 12, -30], [-22, -12, -8, 20]],
     arbres: [[-18, 24, 'cypres', 1], [-6, 26, 'cypres', 1.15], [6, 26, 'cypres', 1.05], [16, 23, 'cypres', 1.1], [14, 0, 'cypres', 0.95], [18, 9, 'olive', 1.1], [24, 2, 'olive', 1], [-13, -34, 'olive', 0.9], [8, -34, 'olive', 0.95]],
-    focus: [0, 9, -8],
+    focus: [0, 9, -8], decor: { soir: { sobre: true, sol: 0.08, feuilles: [[-34, -30, 30, -10]], faces: [{ cap: Math.PI, x: 0, z: -11.6, y: 5.6, l: 12, h: 12, saillie: 1.2 }] } },
     plan: [[[-W, -11], [W, -11], [W, 20], [-W, 20]], [[14, -25.5], [27, -25.5], [27, -13.5], [14, -13.5]], [[mx - mw, mz - md], [mx + mw, mz - md], [mx + mw, mz + md], [mx - mw, mz + md]]],
   });
 };
