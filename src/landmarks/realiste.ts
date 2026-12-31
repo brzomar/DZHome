@@ -7,7 +7,7 @@ import { moulures, type Rues } from '../world/moulures';
 import type { Town } from '../world/town';
 import { leafTex } from '../world/textures';
 import { brise, buissonVrai, face, type Kind, sauvages, wind } from '../world/vegetation';
-import { LIMBE, FEUILLE, tiges } from './plantes';
+import { limbe, FEUILLE, tiges } from './plantes';
 import { TILE, type MatKey, type Materials } from './kit';
 import { Facades } from '../world/fleurir';
 import { BuissonsProches, fondu } from '../world/buissons';
@@ -238,8 +238,8 @@ export class Realiste {
     m.onBeforeCompile = (s) => {
       s.uniforms.uWind = wind; s.vertexShader = 'uniform float uWind; varying vec2 vLong;\n' + MONDE.sommet(s.vertexShader).replace('#include <begin_vertex>', '#include <begin_vertex>\n vLong = uv; transformed.xz += (sin(uWind * 1.4 + position.x * .8 + position.z * .6) + .5 * sin(uWind * 3.1 + position.x * 2.3 + position.y * 3.)) * .011 * step(uv.x, 3.5);');
       if (pres) { const f = fondu(this.portee, true); s.vertexShader = f.sommet(s.vertexShader); s.fragmentShader = f.pixel(s.fragmentShader); }
-      s.fragmentShader = 'varying vec3 vMonde; varying vec2 vLong;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', `if (length(vViewPosition) < .55 + .12 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard; // rien ne bouche la vue
-        ${LIMBE}
+      s.fragmentShader = 'varying vec3 vMonde; varying vec2 vLong;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', `float loinL = length(vViewPosition); if (loinL < .5${pres ? ' || (vLong.x > 1.5 && vLong.x - 2. > vOuvre)' : ''}) discard; // rien ne bouche la vue
+        ${limbe(`1.1 * smoothstep(.8, .55, loinL)${pres ? ' + 1.1 * (1. - vOuvre)' : ''}`)}
         if (vLong.x < 1.5 && (formeL < .5 || formeL == 2.)) { float dF = vL, prF = 1. - smoothstep(3., 9., length(vViewPosition)), nF = abs(fract(uL * 7. - dF * 1.6) - .5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24, .3, .1), smoothstep(.12, .03, dF) * .6 * prF) * (1. - .16 * smoothstep(.12, .02, nF) * prF) * mix(1., .84, smoothstep(.2, 0., bordL) * prF); }`);
       ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .4; reflectedLight.indirectSpecular *= .4;
         #if NUM_DIR_LIGHTS > 0

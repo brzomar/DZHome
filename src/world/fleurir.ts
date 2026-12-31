@@ -12,7 +12,7 @@ const BRACTEES: T3[] = [[0.62, 0.025, 0.24], [0.42, 0.03, 0.36], [0.66, 0.06, 0.
 class Tas {
   private pos: number[] = []; private nor: number[] = []; private uv: number[] = []; private col: number[] = []; private ix: number[] = [];
   met(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, c: T3, l: number) { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.uv.push(u, v); this.col.push(c[0] * l, c[1] * l, c[2] * l); return this.pos.length / 3 - 1; }
-  /** Feuille ou pétale plié en deux ; `forme` : 0 feuille pointue, 1 bractée, 2 feuille ronde, 3 pétale. Le losange déborde du contour, que la matière découpe (voir LIMBE). */
+  /** Feuille ou pétale plié en deux ; `forme` : 0 feuille pointue, 1 bractée, 2 feuille ronde, 3 pétale. Le losange déborde du contour, que la matière découpe (voir `limbe`). */
   feuille(p: THREE.Vector3, long: THREE.Vector3, haut: THREE.Vector3, l: number, w: number, c: T3, lum: number, forme: 0 | 1 | 2 | 3, plie = 0.3) {
     const t = long.clone().cross(haut); if (t.lengthSq() < 1e-4) t.set(1, 0, 0); t.normalize(); const h = t.clone().cross(long).normalize(), rond = forme > 1, [u0, um, u1, W] = rond ? [-0.21, 0.5, 1.21, 1.42] : [-0.25, 0.3, 1.05, 1.45], d0 = -10 * forme, m = p.clone().addScaledVector(long, l * um).addScaledVector(h, w * W * plie); w *= W;
     const a = this.met(p.clone().addScaledVector(long, l * u0), h, d0 + u0, 0, c, lum * 0.85), b = this.met(m.clone().addScaledVector(t, w), h.clone().addScaledVector(t, -0.35).normalize(), d0 + um, W, c, lum), d = this.met(p.clone().addScaledVector(long, l * u1).addScaledVector(h, -l * 0.12), h, d0 + u1, 0, c, lum), e = this.met(m.addScaledVector(t, -w), h.clone().addScaledVector(t, 0.35).normalize(), d0 + um, -W, c, lum);

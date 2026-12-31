@@ -6,17 +6,21 @@ export interface Arbuste { x: number; y: number; z: number; t: number; cas: numb
 /** Largeurs des deux gabarits de chaque essence : une même feuille ne doit ni rapetisser ni grossir à l'excès. */
 const GABARITS = [1, 2.3], MAILLE = 10;
 
-/** Fondu entre la photo, gardée au loin, et l'arbuste en volume, qui la remplace à moins de `d` mètres : l'un prend exactement les pixels que l'autre laisse. */
+/** Largeur, en mètres, de la bande où la photo laisse la place au volume. */
+const BANDE = 0.9;
+/** Passage de la photo, gardée au loin, à l'arbuste en volume, à moins de `d` mètres : les rameaux s'allongent et les feuilles s'ouvrent une à une, puis la photo se retire par petites touffes. Aucun tramage : chaque forme garde un contour net. */
 export const fondu = (d: number, volume: boolean, si = 'true') => ({
-  sommet: (s: string) => 'varying float vPres;\n' + s.replace('#include <project_vertex>', `#include <project_vertex>
+  sommet: (s: string) => 'varying float vPres;\n' + (volume ? 'varying float vOuvre;\n' : '') + s.replace('#include <project_vertex>', `#include <project_vertex>
     { vec4 piedP = vec4(${volume ? '0., .4, 0.' : 'position'}, 1.);
     #ifdef USE_INSTANCING
       piedP = instanceMatrix * piedP;
     #endif
-    vPres = ${si} ? distance(cameraPosition, (modelMatrix * piedP).xyz) : 1e4; ${volume ? `if (vPres > ${d.toFixed(1)})` : `if (vPres < ${(d - 0.9).toFixed(1)})`} gl_Position = vec4(2., 2., 2., 1.); }`),
-  pixel: (s: string) => 'varying float vPres;\n' + s.replace('#include <map_fragment>', `
-    if (vPres < ${d.toFixed(1)}) { float tramP = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); if (tramP ${volume ? '<' : '>='} smoothstep(${(d - 0.9).toFixed(1)}, ${d.toFixed(1)}, vPres)) discard; }
-    #include <map_fragment>`),
+    vPres = ${si} ? distance(cameraPosition, (modelMatrix * piedP).xyz) : 1e4;
+    ${volume ? `float avanceP = (${d.toFixed(1)} - vPres) / ${BANDE}, rangP = fract(sin(dot(color, vec3(311.7, 127.1, 74.7))) * 917.3) * .42; // toutes les pointes d'une feuille ont la même couleur, donc le même rang
+    vOuvre = uv.x < 1.5 ? smoothstep(rangP, rangP + .28, avanceP) : avanceP * 1.8; if (vOuvre <= 0.)` : `if (vPres < ${(d - BANDE).toFixed(1)})`} gl_Position = vec4(2., 2., 2., 1.); }`),
+  pixel: (s: string) => 'varying float vPres;\n' + (volume ? 'varying float vOuvre;\n' + s : s.replace('#include <map_fragment>', `#include <map_fragment>
+    if (vPres < ${d.toFixed(1)}) { vec2 toufP = vMapUv * 130.; toufP += .35 * sin(toufP.yx * 1.7); toufP.x += .5 * mod(floor(toufP.y), 2.); vec2 caseP = floor(toufP);
+      float rangP = fract(sin(dot(caseP, vec2(12.99, 78.23))) * 437.58), resteP = 1. - smoothstep(.3 + rangP * .4, .6 + rangP * .4, (${d.toFixed(1)} - vPres) / ${BANDE}), rayonP = resteP * .8 - length(fract(toufP) - .5); diffuseColor.a *= smoothstep(-.04, .04, rayonP); }`)),
 });
 
 /** Arbustes en volume autour du visiteur : quelques gabarits par essence, reposés là où sont les photos les plus proches. */

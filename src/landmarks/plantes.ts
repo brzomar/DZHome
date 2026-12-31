@@ -88,7 +88,7 @@ export const PORTS: Port[] = [
   { ...ROMARIN, haut: 0.62, ouvert: 0.55, pas: 0.024, l: 0.07, w: 0.17, c: [0.14, 0.13, 0.035], pousse: [0.24, 0.17, 0] },
 ];
 /** Contour des feuilles, découpé au pixel dans un losange plus grand qu'elles : courbe de près comme de loin, sans facettes en plus. `vLong` : le long (0 à 1 dans la feuille) et en travers (-1 à 1) ; le long est décalé de -10 par forme : feuille, bractée, feuille ronde, pétale. */
-export const LIMBE = `float formeL = vLong.x < 1.5 ? floor((2. - vLong.x) * .1) : 0., uL = vLong.x + 10. * formeL, vL = abs(vLong.y), bordL = formeL > 1.5 ? 1. - length(vec2(uL * 2. - 1., vL)) : 2.6 * sqrt(max(uL, 0.)) * (1. - uL) + min(uL, 0.) * 4. - vL, pasL = max(fwidth(bordL), 1e-4);
+export const limbe = (retrait = '0.') => `float formeL = vLong.x < 1.5 ? floor((2. - vLong.x) * .1) : 0., uL = vLong.x + 10. * formeL, vL = abs(vLong.y), bordL = (formeL > 1.5 ? 1. - length(vec2(uL * 2. - 1., vL)) : 2.6 * sqrt(max(uL, 0.)) * (1. - uL) + min(uL, 0.) * 4. - vL) - (${retrait}), pasL = max(fwidth(bordL), 1e-4);
     if (vLong.x < 1.5) { float aL = clamp(bordL / pasL + .5, 0., 1.); if (aL < .06) discard; diffuseColor.a *= aL; }`;
 /** Arbustes à grandes tiges, en volume : rameaux rougeâtres qui se courbent, feuilles alternes pliées sur leur nervure. `uv` : le long, en travers (-1 à 1) ; au-delà de 1 : bois. `fin` : 2 pour le PC, 1 et 0 pour les téléphones. */
 export function tiges(plantes: { p: [number, number, number]; t: number }[], fin: number, graine = 0, port = CISTE) {
