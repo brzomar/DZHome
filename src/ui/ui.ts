@@ -67,7 +67,7 @@ export class UI {
         <h2 id="menu-titre">Pause</h2>
         <button class="principal fermer">Reprendre</button>
         <label>Graphisme<select id="graphisme" aria-describedby="graphisme-note"><option value="realiste">Réaliste</option><option value="classique">Classique (plus léger)</option></select></label>
-        <label id="ligne-soir" hidden>Ambiance du lieu (essai)<select id="soir"><option value="soir">Soir</option><option value="normale">Normale</option></select></label>
+        <label id="ligne-soir" hidden>Ambiance du lieu<select id="soir"><option value="soir">Soir</option><option value="normale">Normale</option></select></label>
         <p id="graphisme-note" class="note" role="status"></p>
         <dl class="touches"><div><dt>Marcher</dt><dd>ZQSD ou flèches</dd></div><div><dt>Courir</dt><dd>Maj</dd></div>${city.depart.voiture ? '<div><dt>Frein à main</dt><dd>Espace</dd></div><div><dt>Voiture</dt><dd>F</dd></div>' : ''}<div><dt>Lire l’affiche, entrer</dt><dd>E</dd></div><div><dt>Changer de lieu</dt><dd>M</dd></div></dl>
         <button class="discret" data-partager aria-haspopup="dialog">Partager DZHome</button>

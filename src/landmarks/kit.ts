@@ -134,6 +134,7 @@ export class Builder {
     const group = new THREE.Group();
     for (const [k, list] of this.parts) {
       const mesh = new THREE.Mesh(mergeGeometries(list), this.mats[k]);
+      mesh.userData.cle = k; mesh.userData.parts = list.map((g) => g.getAttribute('position').count);
       mesh.castShadow = k !== 'chute' && k !== 'ecume'; mesh.receiveShadow = true;
       group.add(mesh);
     }

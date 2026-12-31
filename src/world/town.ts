@@ -23,6 +23,8 @@ export class Soup {
   mesh(mat: THREE.Material) {
     const g = new THREE.BufferGeometry();
     for (const [k, a, n] of [['position', this.pos, 3], ['normal', this.nor, 3], ['uv', this.uv, 2], ['color', this.col, 3]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
+    // Un numéro par travée : chaque fenêtre garde ainsi sa pièce, sa lampe et ses rideaux.
+    g.setAttribute('aBaie', new THREE.BufferAttribute(Float32Array.from({ length: this.pos.length / 3 }, (_, i) => (Math.floor(i / 6) * 0.618034) % 1), 1));
     const m = new THREE.Mesh(g, mat);
     m.castShadow = m.receiveShadow = true;
     return m;
@@ -37,6 +39,8 @@ export class Town {
   readonly group = new THREE.Group();
   readonly houses: House[] = [];
   vertices = new Float32Array();
+  /** Têtes des réverbères de rue. */
+  readonly lampadaires: [number, number, number][] = [];
   private grid = new Map<string, House[]>();
   private troncons = new Map<string, number[][]>();
   private readonly walls: THREE.MeshStandardMaterial;
@@ -143,7 +147,7 @@ export class Town {
     const door = Math.floor(hash2(h.seed, 1) * n), r = hash2(h.seed + i * 7 + f * 31, j, 5), kind = hash2(h.seed, 9) < 0.25 ? 3 : Math.floor(hash2(h.seed, 8) * 3);
     const lit = hash2(h.seed + i, j + f * 9, 11) < 0.5 ? kind : (kind + 2) % 4;
     if (f === 0 && j === 0) return h.shop ? [i === door ? 1 : r < 0.5 ? 2 : 3, 2] : i === door ? [r < 0.6 ? 0 : 1, 2] : r < 0.45 ? [kind, 0] : null;
-    if (f === 0 ? r < 0.88 : f === 2 ? r < 0.5 : r < 0.16) return [lit === kind || kind === 3 ? kind : r < 0.5 ? kind : lit === 3 ? kind : lit, 0];
+    if (f === 0 ? r < 0.88 : f === 2 ? r < 0.6 : r < 0.42) return [lit === kind || kind === 3 ? kind : r < 0.5 ? kind : lit === 3 ? kind : lit, 0];
     return null;
   }
 
@@ -216,7 +220,7 @@ export class Town {
     const pole = new THREE.LatheGeometry([[0.17, 0], [0.17, 0.35], [0.08, 0.5], [0.055, 3.6], [0.12, 3.7], [0.05, 3.8]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
     const iron = new THREE.MeshStandardMaterial({ color: '#23302f', roughness: 0.55, metalness: 0.5 });
     const a = new THREE.InstancedMesh(pole, iron, spots.length), b = new THREE.InstancedMesh(new THREE.SphereGeometry(0.21, 14, 10), this.globes, spots.length), m = new THREE.Matrix4();
-    spots.forEach(([x, y, z], i) => { a.setMatrixAt(i, m.makeTranslation(x, y, z)); b.setMatrixAt(i, m.makeTranslation(x, y + 3.95, z)); });
+    spots.forEach(([x, y, z], i) => { a.setMatrixAt(i, m.makeTranslation(x, y, z)); b.setMatrixAt(i, m.makeTranslation(x, y + 3.95, z)); this.lampadaires.push([x, y + 3.95, z]); });
     a.castShadow = true;
     this.group.add(a, b);
   }

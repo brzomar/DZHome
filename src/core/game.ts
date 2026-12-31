@@ -31,7 +31,7 @@ import { addTerrain, addTrimesh, addTrunks, GROUPS } from './physics';
 import { Occlusion } from './occlusion';
 import { laine, Realiste, REALISTES } from '../landmarks/realiste';
 import { HEURE_SOIR, photosSoir, Soir, type PhotosSoir } from '../landmarks/soir';
-import { releverFace, soirU } from '../landmarks/ambiance';
+import { releverFaces, soirU } from '../landmarks/ambiance';
 import { detect, LEVELS, lower, type Level } from './quality';
 import { finesse } from './toile';
 import { clamp, wrapAngle } from './math';
@@ -259,11 +259,11 @@ export class Game {
     this.sky.realiste = !!r; this.veg.ecorces(r ?? undefined); this.habiller();
     if (r) r.relever(this.renderer, this.scene, this.veg.group, ...l.position); else this.sky.alentours = null;
     if (r && this.soirVoulu && photos) {
-      const { group, decor } = this.landmarks.get(l)!, f = decor!.soir!.face, y = this.hm.height(...l.position);
-      if (f) releverFace(this.renderer, this.scene, group, [f[0] + l.position[0], f[1] + y, f[2], f[3]], f[4] + l.position[1], this.level === 'haute' ? 2048 : 1024); else soirU.uFace.value = null;
+      const { group, decor, trees } = this.landmarks.get(l)!, soir = decor!.soir!, [lx, lz] = l.position, pres = (x: number, z: number) => Math.hypot(x - lx, z - lz) < 85;
+      if (soir.faces) releverFaces(this.renderer, this.scene, group, soir.faces, this.level === 'haute' ? 2048 : 1024);
       this.sky.photo = photos.ciel; soirU.uFlou.value = photos.flou;
-      if (!this.soirs.has(l.id)) this.soirs.set(l.id, new Soir(this.landmarks.get(l)!.group, this.landmarks.get(l)!.decor!.soir!, this.level, photos));
-      this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit']), r.vitres, r.mer);
+      if (!this.soirs.has(l.id)) this.soirs.set(l.id, new Soir(group, soir, this.level, photos, { hauteur: (x, z) => this.hm.height(x, z), lampadaires: this.town.lampadaires.filter(([x, , z]) => pres(x, z)), arbres: trees }));
+      this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit', 'paveRose', 'dallePale', 'dalle', 'tomette', 'carrelage', 'bitume', 'opus']), r.vitres, r.mer);
     }
     if ((change || avait !== !!this.soir) && this.input.touch) this.resize();
     laine.value = this.soir ? 1 : 0; this.habiller();
@@ -570,7 +570,7 @@ export class Game {
     }
     this.veg.update(new THREE.Vector3(p.x, 0, p.z), q.detail, q.view, ciel || this.aerien.vol > 0.35);
     // Vue du ciel toujours en plein jour, pour rester lisible.
-    if (ciel) this.soir?.regler(12, p);
+    if (this.soir) this.soir.actif = !ciel && !this.dedans; if (ciel) this.soir?.regler(12, p);
     const soir = !ciel && !this.dedans && this.soir ? this.soir.regler(this.hour, this.character.object.position, this.sky.tour, this.elapsed) : null; this.sky.soir = soir?.couchant ?? 0;
     this.sky.update(ciel ? clamp(this.hour, 9.5, 15.5) : this.hour, ciel ? this.aerien.regard : p, this.elapsed);
     this.town.setNight(Math.max(this.sky.night, (soir?.lampes ?? 0) * 0.6));

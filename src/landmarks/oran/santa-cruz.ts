@@ -15,7 +15,7 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
   type M4 = THREE.Matrix4;
   const M = (m: M4, x: number, y: number, z: number, cap = 0) => m.clone().multiply(at(x, y, z, cap)), I = at(0, 0, 0);
   const box = (o: Builder, m: M4, mat: MatKey, w: number, h: number, d: number, x: number, y: number, z: number, solide = o === b) => o.add(mat, new THREE.BoxGeometry(w, h, d).translate(x, y, z), m, solide);
-  s.pave('dalle', [-34, -33, 37.6, 9], 0.08); s.pave('dalle', [37.6, 2.4, 41, 9], 0.08); s.pave('zinc', [-34, 9, 41, 12], 0.08); s.pave('zinc', [-34, 12, 27, 30], 0.08); s.pave('tomette', [-13, -16, 13, 9], 0.12);
+  s.pave('dalle', [-34, -33, 37.6, 9], 0.08); s.pave('dalle', [37.6, 2.4, 41, 9], 0.08); s.pave('bitume', [-34, 9, 41, 12], 0.08); s.pave('bitume', [-34, 12, 27, 30], 0.08); s.pave('tomette', [-13, -16, 13, 9], 0.12);
 
   /** Garde-corps blanc à poteaux et deux lisses, posé sur le terrain ou à hauteur fixe. */
   const garde = (x0: number, z0: number, x1: number, z1: number, y?: number) => {
@@ -49,7 +49,8 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
     box(b, I, M0, 0.5, 0.75, 25, k * 13, Y + 0.3, -3.75); box(b, I, M0, 0.5, 0.75, 29.5, k * 17, Y + 0.3, -5.5); box(b, I, M0, 4.5, 0.75, 0.5, k * 15, Y + 0.3, 9);
     box(b, I, M0, 11, 0.35, 4, k * 7.5, Y - 0.2, -18); box(b, I, 'tomette', 11.2, 0.08, 3.6, k * 7.4, Y, -18, false); box(b, I, M0, 12, 0.75, 0.5, k * 11, Y + 0.3, -20);
     for (const z of [-9, 1]) banc(b, undefined, k * 11.8, z, (-k * Math.PI) / 2, 0.12);
-    for (const [x, z] of [[14, 2], [15, -10]]) box(det, I, 'lampe', 0.24, 0.12, 0.24, k * x, Y - 0.44, z);
+    // Une lanterne sous la galerie, face à chaque arche.
+    for (const z of [6.3, 1.7, -2.9, -7.5, -12.1]) { box(det, I, 'lampe', 0.3, 0.34, 0.3, k * 15, Y - 0.78, z); box(det, I, 'toileNoire', 0.36, 0.05, 0.36, k * 15, Y - 0.58, z); box(det, I, 'toileNoire', 0.03, 0.22, 0.03, k * 15, Y - 0.47, z); }
   }
   box(b, I, M0, 26.5, 0.75, 0.5, 0, Y + 0.3, -16);
   // Podium rond puis escalier droit, sous la grande arcade.
@@ -105,7 +106,7 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
   const D = M(B, 0, 0, 0.4); b.add('brun', new THREE.CylinderGeometry(R - 0.5, R - 0.5, 3.2, 40, 1, true).translate(0, 7.2, 0), D, false);
   for (let i = 0; i < NB; i++) {
     const w = 2 * R * Math.tan(Math.PI / NB) + 0.03, f = M(D, 0, 0, 0, (i / NB) * TOUR), a = horseshoe(1.12, 6.1, 7.75, 1.001);
-    b.add(M0, plate(rect(-w / 2, 5.7, w / 2, 9), [a], R - 0.5, R), f, false); b.add('fer', plate(a, [], R - 0.42, R - 0.38), f, false); for (const y of [6.7, 7.3]) box(det, f, M0, 1.1, 0.05, 0.05, 0, y, R - 0.34); box(det, f, M0, 0.05, 2.1, 0.05, 0, 7.1, R - 0.34);
+    b.add(M0, plate(rect(-w / 2, 5.7, w / 2, 9), [a], R - 0.5, R), f, false); b.add('carreau', plate(a, [], R - 0.42, R - 0.38), f, false); for (const y of [6.7, 7.3]) box(det, f, M0, 1.1, 0.05, 0.05, 0, y, R - 0.34); box(det, f, M0, 0.05, 2.1, 0.05, 0, 7.1, R - 0.34);
   }
   { // Calotte : le bord ondule au-dessus de chaque baie.
     const n = NB * 8, k = 18, pos: number[] = [], idx: number[] = [], rayon = R + 0.62;
@@ -114,7 +115,7 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); b.add('pierreBlanche', g, D, false);
   }
   b.add('pierreBlanche', carre([[0.55, 14.6], [0.5, 15.1], [0.3, 15.4], [0, 15.4]]), D, false); box(b, D, 'pierreBlanche', 0.24, 1.7, 0.24, 0, 16.1, 0, false); box(b, D, 'pierreBlanche', 1.1, 0.24, 0.24, 0, 16.4, 0, false);
-  porteArc(b, M(B, 0, 0, 10.5), 0, 0, 2.4, 2.4, 0.02, { cadre: M0, h: 4.2 }); for (const x of [-6.2, -4.2, 4.2, 6.2]) { b.add('fer', plate(shift(horseshoe(1, 1.5, 2.9, 1.001), x), [], 10.5, 10.54), B, false); b.add(M0, archBand(shift(horseshoe(1.5, 1.5, 2.9, 1.001), x), shift(horseshoe(1, 1.5, 2.9, 1.001), x), 10.5, 10.68), B, false); }
+  porteArc(b, M(B, 0, 0, 10.5), 0, 0, 2.4, 2.4, 0.02, { cadre: M0, h: 4.2 }); for (const x of [-6.2, -4.2, 4.2, 6.2]) { b.add('carreau', plate(shift(horseshoe(1, 1.5, 2.9, 1.001), x), [], 10.5, 10.54), B, false); b.add(M0, archBand(shift(horseshoe(1.5, 1.5, 2.9, 1.001), x), shift(horseshoe(1, 1.5, 2.9, 1.001), x), 10.5, 10.68), B, false); }
 
   // --- Sentier de pierres bleutées, agaves et broussailles -----------------------------
   const NS = 24, trace = new THREE.CatmullRomCurve3([[12, 28], [23, 44], [17, 58]].map(([x, z]) => v3(x, 0, z))), pts = trace.getSpacedPoints(NS), pos: number[] = [], uv: number[] = [], idx: number[] = [];
@@ -141,5 +142,5 @@ export const santaCruz: LandmarkFactory = (place, hm, mats) => {
     arbres: [[-29, 21, 'pin', 1], [-24, 25, 'pin', 0.85], [-30, 13, 'pin', 1.05], [-24.5, 15, 'pin', 0.9], [-29, 3, 'pin', 0.95], [-24, -3, 'pin', 0.8], [36, 22, 'pin', 1.05], [25.5, 27, 'palmier', 1.1], [38.5, 9.5, 'palmier', 0.9]],
     focus: [0, 19, -28.6],
     plan: [[[-17, -20], [17, -20], [17, 9], [-17, 9]], [[18.5, -17.5], [37.5, -17.5], [37.5, 3.5], [18.5, 3.5]]],
-  }), decor: { fines: [{ cle: 'agave', geo: (n) => mergeGeometries(agaves.map(({ m, t }) => agaveFin(t, n).applyMatrix4(m))) }] }, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
+  }), decor: { fines: [{ cle: 'agave', geo: (n) => mergeGeometries(agaves.map(({ m, t }) => agaveFin(t, n).applyMatrix4(m))) }], soir: { sobre: true, sol: 0.09, feuilles: [[-32, 10, 38, 29]] } }, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };

@@ -294,25 +294,32 @@ test('le graphisme réaliste se choisit, se quitte et suit le visiteur dans Oran
   expect(errors).toEqual([]);
 });
 
-test('le Front de mer s’affiche le soir, et l’ambiance se quitte sans trace', async ({ page }) => {
+test('tous les lieux d’Oran s’affichent le soir, et l’ambiance se quitte sans trace', async ({ page }) => {
+  test.setTimeout(120_000);
   const errors = await start(page, 'place-1er-novembre');
+  const choisir = (v: string) => page.locator('#soir').evaluate((s: HTMLSelectElement, k) => { s.value = k; s.dispatchEvent(new Event('change')); }, v);
+  await choisir('normale');
+  await expect.poll(() => page.evaluate(() => !!__dz.soir)).toBe(false);
   const heure = () => page.evaluate(() => __dz.hour), depart = await heure();
   const etat = () => page.evaluate(() => { const g = __dz; let mat = 0; g.dehors.traverse((o: any) => { if (o.isMesh && String(o.material.customProgramCacheKey?.()).startsWith('mat-')) mat++; }); return { soir: !!g.soir, mat: mat > 3, ciel: g.sky.soir > 0.5, couche: Math.abs(g.hour - 19.2) < 0.01 }; });
   const seche = { soir: false, mat: false, ciel: false };
-  expect(await etat()).toMatchObject(seche);
-  await expect(page.locator('#ligne-soir')).toBeHidden();
+  await expect.poll(etat).toMatchObject(seche);
   await poser(page, 'front-de-mer');
+  await choisir('soir');
   // L'horloge reste arrêtée sur le couchant pendant la promenade.
   await expect.poll(etat).toEqual({ soir: true, mat: true, ciel: true, couche: true });
   await page.waitForTimeout(600);
   expect((await etat()).couche).toBe(true);
-  const choisir = (v: string) => page.locator('#soir').evaluate((s: HTMLSelectElement, k) => { s.value = k; s.dispatchEvent(new Event('change')); }, v);
   await choisir('normale');
   await expect.poll(etat).toMatchObject(seche);
   expect(Math.abs((await heure()) - depart)).toBeLessThan(1);
   await choisir('soir');
   await expect.poll(etat).toMatchObject({ soir: true, mat: true });
-  await poser(page, 'arenes');
+  for (const id of await page.evaluate(() => __dz.city.lieux.map((l: any) => l.id))) {
+    await poser(page, id);
+    await expect.poll(etat, { message: id, timeout: 30_000 }).toMatchObject({ soir: true, ciel: true, couche: true });
+  }
+  await choisir('normale');
   await expect.poll(etat).toMatchObject(seche);
   expect(Math.abs((await heure()) - depart)).toBeLessThan(1);
   expect(errors).toEqual([]);

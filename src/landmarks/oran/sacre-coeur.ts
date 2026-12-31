@@ -67,6 +67,8 @@ export const sacreCoeur: LandmarkFactory = (place, hm, mats) => {
     const L = M(F, k * 9.3, 0, -3); b.add(B, plate(rect(-1.5, 0, 1.5, 6.4), [], -0.1, 0.02), L); b.add('bleuPorte', plate(horseshoe(1.5, 0, 2.9, 1.001), [], 0.02, 0.08), L, false); b.add(B, archBand(horseshoe(2.1, 0, 2.9, 1.001), horseshoe(1.5, 0, 2.9, 1.001), 0.02, 0.3), L, false);
     box(det, L, 'fer', 0.04, 3.5, 0.04, 0, 1.75, 0.09); for (const c of [-1.08, 1.08]) colonne(det, L, c, 0.35, 3, 0.13);
   }
+  // Lanternes pendues dans le porche et sous les passages latéraux.
+  for (const [x, y, z] of [[-3.2, 6.4, -2.6], [3.2, 6.4, -2.6], [-9.3, 4.3, -1.6], [9.3, 4.3, -1.6]]) { det.add('lampe', cyl(0.2, 0.13, 0.46, x, y, z, 6), F, false); det.add('toileNoire', cyl(0.04, 0.25, 0.18, x, y + 0.46, z, 6), F, false); box(det, F, 'toileNoire', 0.025, Math.abs(x) > 5 ? 0.6 : 6, 0.025, x, y + (Math.abs(x) > 5 ? 0.9 : 3.6), z); }
   // Voûte du porche, peinte d'un treillis rouge.
   for (let i = 0; i < 14; i++) for (const k of [-1, 1]) {
     const pts = Array.from({ length: 7 }, (_, j) => { const a = ((i + (k > 0 ? j / 3 : 2 - j / 3)) / 16) * Math.PI; return new THREE.Vector3(Math.cos(a) * 5.06, S + Math.sin(a) * 5.06, -4.95 + (j / 6) * 1.9); });
@@ -155,11 +157,11 @@ export const sacreCoeur: LandmarkFactory = (place, hm, mats) => {
     for (const a of [-1, 1]) { p('toileNoire', new THREE.TorusGeometry(0.34, 0.03, 5, 14, Math.PI).translate(a * 0.34, 3.6, 0)); p('lampe', cyl(0.24, 0.14, 0.46, a * 0.68, 3.06, 0, 6)); p('toileNoire', cyl(0.07, 0.29, 0.2, a * 0.68, 3.52, 0, 6)); p('toileNoire', cyl(0.13, 0.08, 0.12, a * 0.68, 3.72, 0, 6)); }
     p('toileNoire', new THREE.SphereGeometry(0.11, 8, 6).translate(0, 4.08, 0));
   };
-  const r = rng(47), arbres: [number, number, 'palmier' | 'oranger', number][] = [];
+  const r = rng(47), arbres: [number, number, 'palmier' | 'oranger' | 'buisson', number][] = [];
   for (const k of [-1, 1]) {
     s.parterre([k * 17.5 - 9.5, 23, k * 17.5 + 9.5, 37]); s.parterre([k * 17.5 - 9.5, 42, k * 17.5 + 9.5, 56]);
     for (const z of [25.5, 44.5]) arbres.push([k * 11, z, 'palmier', 1.2]); arbres.push([k * 24.5, 34, 'palmier', 1.1]);
-    for (const z of [2, 7.5, 13]) arbres.push([k * (28.5 + r()), z, 'oranger', 1.25 + r() * 0.2]); for (const z of [29, 49, 53]) arbres.push([k * (22 + r() * 3), z, 'oranger', 0.9]);
+    for (const z of [2, 7.5, 13]) arbres.push([k * (28.5 + r()), z, 'oranger', 1.25 + r() * 0.2]); for (const [x, z] of [[9.6, 34.8], [12.4, 35.4], [24.8, 25], [25.2, 27.8], [9.8, 53.6], [12.6, 54.2], [24.6, 43.8], [17.5, 30]]) arbres.push([k * x, z, 'buisson', 0.55 + r() * 0.3]); for (const z of [29, 49, 53]) arbres.push([k * (22 + r() * 3), z, 'oranger', 0.9]);
     for (const z of [26, 47, 52]) banc(b, undefined, k * 6.9, z, (-k * Math.PI) / 2, 0.08);
     for (const [x, z] of [[24.6, 11.5], [7.2, 21.5], [7.2, 39.5]]) lanterne(k * x, z);
   }
@@ -167,5 +169,5 @@ export const sacreCoeur: LandmarkFactory = (place, hm, mats) => {
   return { ...s.finish({
     zones: [[-32, -56, 32, 60]], arbres, focus: [0, 14, 0], portes: [{ x: 0, y: Y, z: -2.6, cap: 0 }],
     plan: [[[-18, -46], [18, -46], [18, 1], [-18, 1]], [[-19, 1], [19, 1], [24, 9.2], [-24, 9.2]]],
-  }), proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
+  }), decor: { soir: { sobre: true, perron: Y, sol: 0.09, feuilles: [[-31, 10, 31, 58]], faces: [{ cap: 0, x: 0, z: 0, y: 15, l: 38, h: 31, saillie: 1.9 }] } }, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };

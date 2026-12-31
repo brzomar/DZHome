@@ -201,5 +201,5 @@ export const bastille: LandmarkFactory = (place, hm, mats) => {
   const objets = det.build().group; s.extra.add(objets);
   const proches = vrac.finir(s.extra, objets).map(({ objet, x: lx }) => { const [wx, wz] = s.toWorld(lx, 0); return { objet, x: wx, z: wz, portee: 27 }; });
   proches.push({ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 });
-  return { ...s.finish({ zones: [[-46, -15, 46, 15]], focus: [0, 3, 0], plan }), proches };
+  return { ...s.finish({ zones: [[-46, -15, 46, 15]], focus: [0, 3, 0], plan }), decor: { soir: { sol: 0.07, feuilles: [[-44, -5, 44, 5]], faces: [0, Math.PI].map((cap) => ({ cap, x: 0, z: cap ? RUE : -RUE, y: 10.5, l: 92, h: 22, saillie: 2 })) } }, proches };
 };

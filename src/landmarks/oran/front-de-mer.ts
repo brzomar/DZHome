@@ -4,7 +4,7 @@ import { at, Builder, hip, plate, rocher, type MatKey } from '../kit';
 import { Site } from '../site';
 import type { LandmarkFactory } from '../types';
 import type { Fenetre } from '../soir';
-import { boule, peinture, v3 } from './outils';
+import { bancFonte, boule, peinture, v3 } from './outils';
 
 /** Mouettes qui tournent au-dessus du port : ailes battues dans le calcul des sommets, un seul dessin pour toutes. */
 function mouettes(y: number) {
@@ -50,11 +50,8 @@ export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
     b.add('murDeco', cyl(0.325 * e, 0.385 * e, 1.7, x, 0.08, 0, 16), undefined, false); box(b, undefined, 'granit', 1.7, 0.05, 1.7, x, 0.1, 0); box(b, undefined, 'brun', 1.4, 0.06, 1.4, x, 0.11, 0);
     ombres.push([x, 0, 3 * e, 3 * e]); if (Math.abs(x) > 72) continue;
     if (i % 2 === 0 && Math.abs(x - 46) > 7) {
-      const m = at(x + 3, 0.1, -1.2, Math.PI), n: MatKey = 'toileNoire'; // tournés vers la mer
-      for (let q = 0; q < 5; q++) box(det, m, 'bois', 1.8, 0.035, 0.085, 0, 0.45 - (q === 4 ? 0.012 : 0), -0.18 + q * 0.105); for (let q = 0; q < 4; q++) box(det, m, 'bois', 1.8, 0.085, 0.03, 0, 0.56 + q * 0.115, -0.26 - q * 0.035);
-      // Piètements de fonte cintrés, accoudoirs en volute.
-      const cintre = (k: number, e: number, ...p: [number, number][]) => det.add(n, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map(([z, y]) => v3(k, y, z))), 9, e, 5), m, false);
-      for (const k of [-0.78, 0.78]) { cintre(k, 0.024, [0.32, 0], [0.24, 0.12], [0.22, 0.3], [0.27, 0.43], [0.1, 0.43], [-0.22, 0.43]); cintre(k, 0.024, [-0.34, 0], [-0.22, 0.14], [-0.2, 0.32], [-0.26, 0.5], [-0.33, 0.75], [-0.4, 0.98]); cintre(k, 0.02, [-0.32, 0.7], [-0.1, 0.71], [0.16, 0.69], [0.25, 0.63], [0.21, 0.56], [0.15, 0.6]); cintre(k, 0.018, [0.23, 0.42], [0.2, 0.55], [0.18, 0.67]); cintre(k, 0.018, [0.22, 0.2], [0, 0.26], [-0.21, 0.2]); } b.solide(new THREE.BoxGeometry(1.9, 0.9, 0.7).translate(0, 0.45, 0), m); ombres.push([x + 3, -1.2, 3.1, 1.9]);
+      const m = at(x + 3, 0.1, -1.2, Math.PI); // tournés vers la mer
+      bancFonte(b, det, m); ombres.push([x + 3, -1.2, 3.1, 1.9]);
     }
   }
   const lampadaire = (x: number, z: number, cap: number) => {
@@ -185,5 +182,5 @@ export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
   return { anime: vol.anime, ...s.finish({
     zones: [[-L, -17, L, 2], [-62, 14, 70, 29]], libres: [[-215, -40, 260, 5]], arbres, focus: [0, 8, 0],
     plan: [[[-60, -15], [60, -15], [60, 2], [-60, 2]], [[-125, -96], [125, -96], [125, -48], [-125, -48]]],
-  }), proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }], decor: { soir: { face: [5, 25, 138, 50, 18.85], fenetres, lampes, feux, ombres, sol: 0.1, rang: [10.5, 24, -1.2], vitrines: 18.8, feuilles: [[-60, -14.6, 60, 1.4], [-60, 1.8, 60, 5.2], [-60, 14.8, 60, 18.4], [-60, -14.6, 60, 1.4]] } } };
+  }), proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }], decor: { soir: { faces: [{ cap: Math.PI, x: 5, z: 18.85, y: 25, l: 138, h: 50, saillie: 1.75 }], fenetres, lampes, feux, ombres, sol: 0.1, rang: [10.5, 24, -1.2], vitrines: 18.8, feuilles: [[-60, -14.6, 60, 1.4], [-60, 1.8, 60, 5.2], [-60, 14.8, 60, 18.4], [-60, -14.6, 60, 1.4]] } } };
 };

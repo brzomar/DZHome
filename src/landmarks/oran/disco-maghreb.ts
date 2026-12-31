@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../../core/math';
-import { at, plate, type MatKey, type P2 } from '../kit';
+import { at, lampadaire, plate, type MatKey, type P2 } from '../kit';
 import { Site } from '../site';
 import type { LandmarkFactory } from '../types';
-import { peinture } from './outils';
+import { bancFonte, peinture } from './outils';
 
 const POLICE = '"Figtree Variable", sans-serif';
 /** Pan coupé : demi-largeur et position ; fond de l'immeuble ; hauteur des planchers et du toit. */
@@ -87,6 +87,8 @@ export const discoMaghreb: LandmarkFactory = (place, hm, mats) => {
   peinture(s, M(F, -0.15, y1 + 0.66, saillie + 0.105), 2.7, 1.25, (q, W, Hh) => { q.fillStyle = '#7f8083'; q.fillRect(0, 0, W, Hh); large(q, 'EDITION', W / 2, Hh * 0.24, W * 0.36, Hh * 0.13, '#e9e59a'); large(q, 'DISCO', W / 2, Hh * 0.61, W * 0.92, Hh * 0.27, '#eeeaa6'); large(q, 'MAGHREB', W / 2, Hh * 0.93, W * 0.92, Hh * 0.23, '#eeeaa6'); use(q, W, Hh, '#6c6d70', 90); }, { px: 220, lumiere: 0.08 });
   p(O, 'fer', 8.4, 0.95, 0.05, X1 - 5.1, y1 + 0.56, saillie + 0.05);
   peinture(s, M(O, X1 - 5.1, y1 + 0.56, saillie + 0.085), 8.3, 0.9, (q, W, Hh) => { q.fillStyle = '#34363a'; q.fillRect(0, 0, W, Hh); large(q, 'DISCO', W * 0.23, Hh * 0.8, W * 0.32, Hh * 0.58, '#f0eee6'); large(q, 'MAGHREB', W * 0.7, Hh * 0.8, W * 0.52, Hh * 0.58, '#f0eee6'); use(q, W, Hh, '#34363a', 60); }, { px: 130, lumiere: 0.08 });
+  // Cols-de-cygne au-dessus des enseignes.
+  for (const [m, x, z] of [[F, -0.95, saillie], [F, 0.65, saillie], [O, X1 - 7.6, saillie], [O, X1 - 5.1, saillie], [O, X1 - 2.6, saillie]] as [THREE.Matrix4, number, number][]) { tube('fer', [[x, y1 + 1.1, z], [x, y1 + 1.62, z + 0.1], [x, y1 + 1.6, z + 0.5]], 0.018, m, 8); b.add('fer', new THREE.ConeGeometry(0.15, 0.16, 12, 1, true).translate(x, y1 + 1.55, z + 0.54), m, false); b.add('lampe', new THREE.SphereGeometry(0.075, 8, 6).translate(x, y1 + 1.49, z + 0.54), m, false); }
   // Ancien néon « Disco Maghreb » : il n'en reste que la monture, devant la fenêtre.
   for (let i = 0; i < 9; i++) { const y = y1 + 2.45 + (i % 3) * 0.26, q: [number, number, number][] = []; for (let k = 0; k <= 9; k++) q.push([-1.25 + k * 0.28 + (r() - 0.5) * 0.2, y + Math.sin(k * 1.9 + i) * 0.17 + (r() - 0.5) * 0.12, 0.42 + (i % 3) * 0.05]); tube('fer', q, 0.013, F, 34); }
   for (const x of [-1.2, 0, 1.2]) tube('fer', [[x, y1 + 3.1, 0.02], [x, y1 + 2.75, 0.42]], 0.018, F, 2);
@@ -145,11 +147,17 @@ export const discoMaghreb: LandmarkFactory = (place, hm, mats) => {
   const brut = [...est, ...nez, ...ouest.reverse()], contour: P2[] = [brut[0]];
   for (let i = 1; i < brut.length; i++) { const [a, z] = brut[i - 1], [x, y] = brut[i], q = Math.ceil(Math.hypot(x - a, y - z) / 0.4); for (let k = 1; k <= q; k++) contour.push([a + ((x - a) * k) / q, z + ((y - z) * k) / q]); }
   b.add('carrelage', new THREE.ExtrudeGeometry(new THREE.Shape(contour.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: 0.6, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -0.44, 0));
+  // Placette dallée devant la pointe, entre les trottoirs.
+  s.pave('paveGris', [-26, 9, 26, 37], 0.022);
+  const arbres: [number, number, 'feuillu', number][] = [];
+  for (const z of [11.5, 18, 24.5]) { arbres.push([-23, z, 'feuillu', 0.62]); b.add('granit', new THREE.BoxGeometry(1.7, 0.12, 1.7).translate(-23, s.sol(-23, z) + 0.05, z), undefined, false); b.add('brun', new THREE.BoxGeometry(1.35, 0.13, 1.35).translate(-23, s.sol(-23, z) + 0.05, z), undefined, false); }
+  for (const z of [14.7, 21.2]) bancFonte(b, b, at(-22.6, s.sol(-22.6, z) + 0.05, z, Math.PI / 2));
+  for (const [x, z] of [[-15.5, 11.5], [-17.5, 25], [9.5, 25]]) lampadaire(b, undefined, x, z, s.sol(x, z), 4.2);
   let reste = 0, n = 0;
   for (let i = 1; i < contour.length; i++) { // morceaux d'un mètre et demi, alternés
     const [ax, az] = contour[i - 1], [bx, bz] = contour[i], l = Math.hypot(bx - ax, bz - az); reste += l; if (reste > 1.3) { reste = 0; n++; }
     b.add(n % 2 ? 'toileRouge' : 'blanc', new THREE.BoxGeometry(l + 0.03, 0.3, 0.2).translate(0, 0.04, 0), at((ax + bx) / 2, 0, (az + bz) / 2, -Math.atan2(bz - az, bx - ax)), false);
   }
   const g = new THREE.Mesh(mergeGeometries(grilles), new THREE.MeshStandardMaterial({ map: fonte, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.6 })); g.castShadow = true; s.extra.add(g);
-  return s.finish({ zones: [[-12.5, -22, 12.5, 14]], libres: [[-10, 0, 10, 28]], focus: [0, 7, ZF], plan: [[[-A, ZF], [A, ZF], [B, ZB], [-B, ZB]]] });
+  return { ...s.finish({ arbres, zones: [[-12.5, -22, 12.5, 14]], libres: [[-10, 0, 10, 28]], focus: [0, 7, ZF], plan: [[[-A, ZF], [A, ZF], [B, ZB], [-B, ZB]]] }), decor: { soir: { sol: 0.09, feuilles: [[-15, 7, 15, 32]], faces: [...[1, -1].map((k) => ({ cap: k * BIAIS, x: (k * (A + B)) / 2, z: (ZF + ZB) / 2, y: 8.7, l: LONG + 1, h: 18.5, saillie: 1.5 })), { cap: 0, x: 0, z: ZF, y: 8.7, l: A * 2 + 1.4, h: 18.5, saillie: 1.5 }] } } };
 };

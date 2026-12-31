@@ -57,3 +57,12 @@ export function immeuble(b: Builder, m: THREE.Matrix4, o: Facade & { d: number; 
   facade(b, m, o); facade(b, m.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0, -o.d)), { ...o, balcons: 'aucun' });
   b.add('chaux', new THREE.BoxGeometry(o.w + 0.5, 0.4, 0.9).translate(0, H, 0.1), m, false); b.add(o.mur, new THREE.BoxGeometry(o.w, 0.9, 0.3).translate(0, H + 0.5, -0.2), m, false);
 }
+
+/** Banc public à lattes de bois et piètements de fonte. `det` reçoit le dessin, `b` le collisionneur. */
+export function bancFonte(b: Builder, det: Builder, m: THREE.Matrix4) {
+  const n: MatKey = 'toileNoire', box = (mat: MatKey, w: number, h: number, d: number, x: number, y: number, z: number) => det.add(mat, new THREE.BoxGeometry(w, h, d).translate(x, y, z), m, false);
+  for (let q = 0; q < 5; q++) box('bois', 1.8, 0.035, 0.085, 0, 0.45 - (q === 4 ? 0.012 : 0), -0.18 + q * 0.105); for (let q = 0; q < 4; q++) box('bois', 1.8, 0.085, 0.03, 0, 0.56 + q * 0.115, -0.26 - q * 0.035);
+  // Piètements de fonte cintrés, accoudoirs en volute.
+  const cintre = (k: number, e: number, ...p: [number, number][]) => det.add(n, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map(([z, y]) => v3(k, y, z))), 9, e, 5), m, false);
+  for (const k of [-0.78, 0.78]) { cintre(k, 0.024, [0.32, 0], [0.24, 0.12], [0.22, 0.3], [0.27, 0.43], [0.1, 0.43], [-0.22, 0.43]); cintre(k, 0.024, [-0.34, 0], [-0.22, 0.14], [-0.2, 0.32], [-0.26, 0.5], [-0.33, 0.75], [-0.4, 0.98]); cintre(k, 0.02, [-0.32, 0.7], [-0.1, 0.71], [0.16, 0.69], [0.25, 0.63], [0.21, 0.56], [0.15, 0.6]); cintre(k, 0.018, [0.23, 0.42], [0.2, 0.55], [0.18, 0.67]); cintre(k, 0.018, [0.22, 0.2], [0, 0.26], [-0.21, 0.2]); } b.solide(new THREE.BoxGeometry(1.9, 0.9, 0.7).translate(0, 0.45, 0), m);
+}

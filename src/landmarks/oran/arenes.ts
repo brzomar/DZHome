@@ -124,7 +124,7 @@ export const arenes: LandmarkFactory = (place, hm, mats) => {
       for (const [x0, x1, x] of [[1.75, 5.25, 3.7], [5.25, L, 7.1]]) {
         cintre(mat, plate(rect(Math.min(k * x0, k * x1), y0, Math.max(k * x0, k * x1), y1), [fen(k * x, y)], -0.8, 0), true);
         const c = k * x, f0 = y0 ? 0.24 : 0.2; cintre(rose, plate(rect(c - 0.62 - f0, y - 0.2, c + 0.62 + f0, y + 2.05 + f0), [fen(c, y)], -0.2, 0.09));
-        boite(rose, c - 0.95, c + 0.95, y - 0.22, y - 0.08, 0, 0.18); boite('toileNoire', c - 0.62, c + 0.62, y, y + 2.05, -0.4, -0.3);
+        boite(rose, c - 0.95, c + 0.95, y - 0.22, y - 0.08, 0, 0.18); boite('carreau', c - 0.62, c + 0.62, y, y + 2.05, -0.4, -0.3);
         if (y0) { for (let i = 0; i < 5; i++) boite('brun', c - 0.5 + i * 0.25 - 0.02, c - 0.48 + i * 0.25 + 0.02, y, y + 2.05, -0.14, -0.1); for (let i = 1; i < 6; i++) boite('brun', c - 0.62, c + 0.62, y + i * 0.34 - 0.02, y + i * 0.34 + 0.02, -0.14, -0.1); }
         else for (let i = -3; i < 7; i++) for (const d of [-1, 1]) { // grille à losanges
           const y2 = y + i * 0.34, pts: P2[] = [], n = 8; for (let q = 0; q <= n; q++) { const t = q / n, v = y2 + t * 1.24; if (v >= y && v <= y + 2.05) pts.push([c + d * (t - 0.5) * 1.24, v]); }
@@ -150,7 +150,7 @@ export const arenes: LandmarkFactory = (place, hm, mats) => {
   cintre('murSafran', plate(rect(-1.75, ETAGE, 1.75, CORN), [horseshoe(2.95, ETAGE + 0.02, YA, 1.001)], -0.8, 0), true); b.box('rosePale', 3.6, 0.36, 0.9, 0, 3.47, RF - 0.42);
   for (const k of [-1, 1]) b.box('rosePale', 0.5, 3.4, 1.4, k * 1.76, 1.7, RF - 0.75); cintre('roseVif', plate([[-0.2, 6.02], [-0.32, CORN - 0.1], [0.32, CORN - 0.1], [0.2, 6.02]], [], 0, 0.14));
   for (let i = 0; i < 4; i++) for (const k of [-1, 1]) { const y = 4.1 + i * 0.72, x = y < YA ? 1.5 : Math.sqrt(Math.max(0, 2.3 - (y - YA) ** 2)); boite('roseVif', Math.min(k * x, k * 1.7), Math.max(k * x, k * 1.7), y, y + 0.03, 0, 0.012); }
-  cintre('toileNoire', plate(baie, [], -0.62, -0.55)); for (let i = -6; i < 7; i++) { const x = i * 0.225, h = Math.sqrt(1.475 ** 2 - x * x) + YA - ETAGE - 0.12; boite('brun', x - 0.025, x + 0.025, ETAGE + 0.1, ETAGE + 0.1 + h, -0.3, -0.25); }
+  cintre('carreau', plate(baie, [], -0.62, -0.55)); for (let i = -6; i < 7; i++) { const x = i * 0.225, h = Math.sqrt(1.475 ** 2 - x * x) + YA - ETAGE - 0.12; boite('brun', x - 0.025, x + 0.025, ETAGE + 0.1, ETAGE + 0.1 + h, -0.3, -0.25); }
   boite('brun', -1.47, 1.47, ETAGE + 0.1, ETAGE + 0.72, -0.27, -0.22); for (const y of [0.75, 1.15, 1.55, 1.95]) { const h = ETAGE + y, x = h < YA ? 1.47 : Math.sqrt(1.475 ** 2 - (h - YA) ** 2); boite('brun', -x, x, h, h + 0.05, -0.31, -0.24); }
   // Vantaux de fer forgé, repliés contre les piédroits.
   const cv = document.createElement('canvas'), c = cv.getContext('2d')!; cv.width = 256; cv.height = 560; c.fillStyle = '#16332d'; c.fillRect(0, 0, 256, 560); c.strokeStyle = '#41695d'; c.lineCap = 'round';
@@ -168,6 +168,8 @@ export const arenes: LandmarkFactory = (place, hm, mats) => {
     q.strokeStyle = 'rgb(90 80 60 / .3)'; q.lineWidth = 1; for (let x = 0; x < W; x += 9) { q.beginPath(); q.moveTo(x, 0); q.lineTo(x, Hh); q.stroke(); } for (let y = 0; y < Hh; y += 9) { q.beginPath(); q.moveTo(0, y); q.lineTo(W, y); q.stroke(); }
   }, { px: 260 });
   boite('roseVif', -1.75, 1.75, CORN + 0.14, CORN + 0.22, 0, 0.1);
+  // Lanternes de fer de part et d'autre de la porte et aux angles de la façade.
+  for (const k of [-1, 1]) for (const [x, y] of [[2.45, 2.75], [L - 0.95, 2.75]]) { boite('fer', k * x - 0.02, k * x + 0.02, y + 0.42, y + 0.46, 0, 0.42); boite('lampe', k * x - 0.12, k * x + 0.12, y, y + 0.34, 0.28, 0.52); boite('fer', k * x - 0.17, k * x + 0.17, y + 0.34, y + 0.42, 0.23, 0.57); }
   // Drapeau au-dessus de la porte.
   const hampe = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.05, 3.7, RF + 0.1), new THREE.Vector3(0.12, 5.5, RF + 0.95)]); b.add('blanc', new THREE.TubeGeometry(hampe, 2, 0.025, 6), undefined, false);
   peinture(s, at(0.66, 5.1, RF + 0.92, -0.12), 1.05, 0.7, (q, W, Hh) => {
@@ -196,8 +198,8 @@ export const arenes: LandmarkFactory = (place, hm, mats) => {
     for (const [k, h, d] of [[-1, 8.4, 0.35], [-1, 7.6, -0.35], [1, 8.4, 0.35], [1, 7.6, -0.35]]) b.add('fer', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x + d, y + h, z), new THREE.Vector3(x + k * 17, y + h - 0.7, z - 1), new THREE.Vector3(x + k * 34, y + h + 0.2, z - 4)]), 14, 0.02, 4), undefined, false); }
 
   const cercle = (q: number): P2[] => Array.from({ length: 36 }, (_, i) => [Math.sin((i * Math.PI) / 18) * q, Math.cos((i * Math.PI) / 18) * q]);
-  return s.finish({
+  return { ...s.finish({
     zones: [[-38, -38, 38, 60]], arbres: [[36, 32, 'feuillu', 0.8]],
     focus: [0, 6, 20], plan: [cercle(RIVE), cercle(PISTE)],
-  });
+  }), decor: { soir: { sobre: true, sol: 0.11, feuilles: [[-34, 36, 34, 47]], faces: [{ cap: 0, x: 0, z: 33.1, y: 4.7, l: 19, h: 10, saillie: 1.7 }] } } };
 };
