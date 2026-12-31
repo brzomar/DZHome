@@ -73,7 +73,9 @@ export const arenes: LandmarkFactory = (place, hm, mats) => {
   // Escaliers rayonnants à demi-marches, jusqu'au dernier rang, et bouches d'accès.
   for (let k = 0; k < 8; k++) {
     const m = at(0, 0, 0, Math.PI / 8 + (k * Math.PI) / 4), marche = (y0: number, h: number, d: number, z: number) => bloc('chaux', 1.4, h, d, 0, y0 + h / 2, z, m, true);
-    for (let i = 0; i < 4; i++) marche(0, 1.5 - i * 0.375, 0.32, R0 - 0.16 - i * 0.32);
+    // Les deux premières marches débordent : le couloir est étroit, on les aborde de côté.
+    for (let i = 0; i < 3; i++) marche(0, 1.5 - i * 0.3, 0.26, R0 - 0.13 - i * 0.26);
+    for (const [l, h, d] of [[2.4, 0.6, 1.04], [3.4, 0.3, 1.3]]) bloc('chaux', l, h, d, 0, h / 2, R0 - d / 2, m, true);
     for (let i = 0; i < BAS; i++) marche(1.5 + i * H, H / 2, 0.4, R0 + 0.6 + i * PAS - 0.2);
     for (let i = 0; i < 4; i++) marche(YC, 1.6 - (i + 1) * 0.32, 0.32, RB - 0.16 - i * 0.32);
     for (let i = 1; i < HAUT; i++) marche(YB + (i - 1) * HH, HH / 2, 0.4, RB + i * PAS - 0.2);

@@ -150,16 +150,36 @@ export class UI {
   etiquettes(lieux: { id: string; x: number; y: number }[], visible: number) {
     const box = el('#etiquettes');
     box.style.opacity = String(Math.max(0, visible * 3 - 2));
-    const pris: [number, number, number, number][] = lieux.map((l) => [l.x, l.y, 12, 24]);
     // Décalage qui garde un texte de demi-largeur w dans l'écran.
     const bord = (x: number, w: number) => (x > 0 && x < innerWidth ? Math.min(innerWidth - w - 6, Math.max(w + 6, x)) - x : 0);
-    for (const l of [...lieux].sort((a, b) => a.y - b.y)) {
-      const b = box.querySelector<HTMLElement>(`[data-id=${l.id}]`)!, t = b.querySelector('strong')!, w = t.offsetWidth / 2, h = t.offsetHeight, au = bord(l.x, w);
-      const libre = ([dx, dy]: number[]) => !pris.some(([x, y, pw, ph]) => Math.abs(x - l.x - dx) < pw + w + 4 && Math.abs(y - (l.y + dy)) < (ph + h) / 2);
-      const haut = -18 - h / 2, cote = w + 18, [dx, dy] = [[au, haut], [au, -haut], [cote, 0], [-cote, 0], [au, haut - h], [au, h - haut], [au, haut - 2 * h], [au, 2 * h - haut]].find((c) => libre(c) && l.x + c[0] - w > 0 && l.x + c[0] + w < innerWidth) ?? [au, haut];
-      pris.push([l.x + dx, l.y + dy, w, h]);
+    type Boite = [number, number, number, number];
+    const heurte = (a: Boite, b: Boite) => Math.abs(a[0] - b[0]) < a[2] + b[2] + 4 && Math.abs(a[1] - b[1]) < a[3] + b[3];
+    /** Distance d'un point au bord du texte. */
+    const ecart = ([x, y, w, h]: Boite, p: { x: number; y: number }) => Math.hypot(Math.max(0, Math.abs(p.x - x) - w), Math.max(0, Math.abs(p.y - y) - h));
+    const textes = lieux.map((l) => {
+      const b = box.querySelector<HTMLElement>(`[data-id=${l.id}]`)!, t = b.querySelector('strong')!, w = t.offsetWidth / 2, h = t.offsetHeight / 2;
+      const au = bord(l.x, w), haut = -18 - h, cote = w + 18, glisse = (k: number) => { const d = k * Math.max(0, w - 14); return d + bord(l.x + d, w); };
+      // Du plus naturel au plus éloigné ; une place plus proche d'un autre lieu que du sien prêterait à confusion.
+      const choix = ([[au, haut, 0], [au, -haut, 1], [cote, 0, 2], [-cote, 0, 2], [glisse(0.5), haut, 1], [glisse(-0.5), haut, 1], [glisse(1), haut, 2], [glisse(-1), haut, 2], [glisse(0.5), -haut, 2], [glisse(-0.5), -haut, 2], [glisse(1), -haut, 3], [glisse(-1), -haut, 3], [au, haut - 2 * h, 6], [au, 2 * h - haut, 6]] as const)
+        .map(([dx, dy, prix]) => { const r: Boite = [l.x + dx, l.y + dy, w, h], soi = ecart(r, l); return { dx, dy, r, prix: prix + (lieux.some((m) => m !== l && ecart(r, m) < soi + 6) ? 9 : 0) }; })
+        .filter(({ r }) => r[0] - w > 0 && r[0] + w < innerWidth && !lieux.some((m) => m !== l && heurte(r, [m.x, m.y, 12, 12]))).sort((p, q) => p.prix - q.prix);
+      return { l, b, t, choix: [...choix, { dx: au, dy: haut, r: null, prix: 40 }] };
+    }).sort((p, q) => p.l.y - q.l.y);
+    // Meilleure disposition d'ensemble : on abandonne une piste dès qu'elle coûte plus que la meilleure trouvée.
+    let mieux = 1e9, retenu: number[] = [], essais = 0; const pris: number[] = [], reste = textes.map((_, i) => textes.slice(i).reduce((s, e) => s + e.choix[0].prix, 0));
+    const poser = (i: number, prix: number) => {
+      if (i === textes.length) { mieux = prix; retenu = [...pris]; return; }
+      for (let k = 0; k < textes[i].choix.length; k++) {
+        const c = textes[i].choix[k]; if (prix + c.prix + (reste[i + 1] ?? 0) >= mieux || essais++ > 4000) return;
+        if (c.r && pris.some((q, j) => { const o = textes[j].choix[q].r; return o && heurte(c.r!, o); })) continue;
+        pris.push(k); poser(i + 1, prix + c.prix); pris.pop();
+      }
+    };
+    poser(0, 0);
+    textes.forEach(({ l, b, t, choix }, i) => {
+      const { dx, dy } = choix[retenu[i]];
       b.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px)`; t.style.top = `${dy}px`; t.style.left = `${dx}px`;
-    }
+    });
   }
 
   progress(p: number, label: string) { el('.barre i').style.transform = `scaleX(${p})`; el('#etape').textContent = label; }

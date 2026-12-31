@@ -156,5 +156,5 @@ export const discoMaghreb: LandmarkFactory = (place, hm, mats) => {
     b.add(n % 2 ? 'toileRouge' : 'blanc', new THREE.BoxGeometry(l + 0.03, 0.3, 0.2).translate(0, 0.04, 0), at((ax + bx) / 2, 0, (az + bz) / 2, -Math.atan2(bz - az, bx - ax)), false);
   }
   const g = new THREE.Mesh(mergeGeometries(grilles), new THREE.MeshStandardMaterial({ map: fonte, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.6 })); g.castShadow = true; s.extra.add(g);
-  return { ...s.finish({ arbres, zones: [[-12.5, -22, 12.5, 14]], libres: [[-10, 0, 10, 28]], focus: [0, 7, ZF], plan: [[[-A, ZF], [A, ZF], [B, ZB], [-B, ZB]]] }), decor: { soir: { sol: 0.09, feuilles: [[-15, 7, 15, 32]], faces: [...[1, -1].map((k) => ({ cap: k * BIAIS, x: (k * (A + B)) / 2, z: (ZF + ZB) / 2, y: 8.7, l: LONG + 1, h: 18.5, saillie: 1.5 })), { cap: 0, x: 0, z: ZF, y: 8.7, l: A * 2 + 1.4, h: 18.5, saillie: 1.5 }] } } };
+  return { ...s.finish({ arbres, zones: [[-12.5, -22, 12.5, 14]], libres: [[-10, 0, 10, 28], [-27.5, 12, -12.5, 32]], focus: [0, 7, ZF], plan: [[[-A, ZF], [A, ZF], [B, ZB], [-B, ZB]]] }), decor: { soir: { sol: 0.09, feuilles: [[-15, 7, 15, 32]], faces: [...[1, -1].map((k) => ({ cap: k * BIAIS, x: (k * (A + B)) / 2, z: (ZF + ZB) / 2, y: 8.7, l: LONG + 1, h: 18.5, saillie: 1.5 })), { cap: 0, x: 0, z: ZF, y: 8.7, l: A * 2 + 1.4, h: 18.5, saillie: 1.5 }] } } };
 };

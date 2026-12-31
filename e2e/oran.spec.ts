@@ -117,31 +117,31 @@ test('les lieux d’Oran s’explorent à pied', async ({ page }) => {
   expect(p.z).toBeLessThan(-45);
   expect(p.y).toBeGreaterThan(4.5);
   await poser(page, 'front-de-mer');
-  p = await suivre(page, [90, -88], [[90, -120]], 6);
+  p = await suivre(page, [200, -88], [[200, -120]], 6);
   expect(p.z).toBeGreaterThan(-97); // la balustrade protège du vide
   await poser(page, 'arenes');
   // Porche, passage, piste, couloir, puis dernier rang des gradins.
-  p = await suivre(page, [-84, 172], [[-84, 124]]);
-  expect(Math.hypot(p.x + 84, p.z - 124)).toBeLessThan(1);
+  p = await suivre(page, [-185, 348], [[-185, 300]]);
+  expect(Math.hypot(p.x + 185, p.z - 300)).toBeLessThan(1);
   const a = Math.PI / 8, s = Math.sin(a), c = Math.cos(a);
-  p = await suivre(page, [-84, 140.6], [[-84 + s * 16.5, 124 + c * 16.5], [-84 + s * 35.7, 124 + c * 35.7]]);
+  p = await suivre(page, [-185, 316.6], [[-185 + s * 16.5, 300 + c * 16.5], [-185 + s * 35.7, 300 + c * 35.7]]);
   expect(p.y).toBeGreaterThan(11.5); // jusqu'en haut des gradins de béton
   await poser(page, 'place-1er-novembre');
   p = await suivre(page, [-77, 15], [[-77, 33]], 5);
   expect(p.y).toBeGreaterThan(2); // en haut du grand escalier de l'hôtel de ville
   // Le marché se traverse d'un bout à l'autre, entre les étals et les boutiques.
   await poser(page, 'la-bastille');
-  p = await suivre(page, [109.5, 61], [[109.5, -16]]);
-  expect(Math.hypot(p.x - 109.5, p.z + 16)).toBeLessThan(1);
+  p = await suivre(page, [109.5, 97], [[109.5, 20]]);
+  expect(Math.hypot(p.x - 109.5, p.z - 20)).toBeLessThan(1);
   await poser(page, 'sacre-coeur');
-  p = await suivre(page, [21, 103], [[21, 86]]);
+  p = await suivre(page, [33, 188], [[33, 171]]);
   expect(p.y).toBeGreaterThan(2.4);
   expect(errors).toEqual([]);
 });
 
 test('la cathédrale s’ouvre sur la bibliothèque', async ({ page }) => {
   const errors = await start(page, 'sacre-coeur');
-  await suivre(page, [21, 103], [[21, 81]]);
+  await suivre(page, [33, 188], [[33, 166]]);
   await page.getByRole('button', { name: 'Entrer dans la bibliothèque' }).waitFor();
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => !!__dz.dedans && !__dz.passage), { timeout: 20_000 }).toBe(true);
@@ -151,7 +151,7 @@ test('la cathédrale s’ouvre sur la bibliothèque', async ({ page }) => {
   await page.getByRole('button', { name: 'Sortir sur le parvis' }).waitFor();
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => !__dz.dedans && !__dz.passage), { timeout: 20_000 }).toBe(true);
-  expect(await page.evaluate(() => __dz.character.position.y - __dz.hm.height(21, 85))).toBeGreaterThan(2);
+  expect(await page.evaluate(() => __dz.character.position.y - __dz.hm.height(33, 170))).toBeGreaterThan(2);
   expect(errors).toEqual([]);
 });
 

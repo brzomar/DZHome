@@ -10,7 +10,7 @@ export function villeLointaine(hm: Heightmap, dense: boolean) {
   const TONS = ['#efe6d6', '#e8d9bd', '#f4efe6', '#d9bd96', '#e6cdb0', '#cfc6b8', '#dcae86'].map((c) => new THREE.Color(c));
   for (let gx = 150; gx < 3400; gx += gx < 700 ? 24 : gx < 1500 ? 34 : 52) for (let gz = -1300; gz < 2100; gz += Math.hypot(gx, gz) < 900 ? 24 : gx < 1500 ? 34 : 52) {
     const a = hash2(gx, gz, 401), b = hash2(gx, gz, 402), c = hash2(gx, gz, 403), x = gx + (a - 0.5) * 9, z = gz + (b - 0.5) * 9, d = Math.hypot(x, z);
-    if (d < 250 || (!dense && c > 0.62)) continue;
+    if (d < 250 || hm.city.quartiers.some((q) => Math.hypot((x - q.centre[0]) / q.rayon[0], (z - q.centre[1]) / q.rayon[1]) < 1.12) || (!dense && c > 0.62)) continue;
     // Rues : deux trames qui se croisent, et quelques places laissées vides.
     if (fbm(x / 160, z / 160, 3, 58) < -0.24 || Math.abs((x * 0.94 + z * 0.34) % 210) < 13) continue;
     const dedans = Math.abs(x) < hm.halfX - 6 && Math.abs(z) < hm.halfZ - 6, y = dedans ? hm.height(x, z) : loin(x, z); if (y < mer + 12 || (dedans && (hm.distToRoad(x, z) < 16 || hm.slope(x, z) > 0.4))) continue;

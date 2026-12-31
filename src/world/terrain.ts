@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { fbm, smoothstep } from '../core/math';
+import { fbm, lerp, smoothstep } from '../core/math';
 import type { Relief } from '../data/types';
 import { fourche, POINTE } from './fourche';
 import { CELL, Heightmap } from './heightmap';
@@ -7,6 +7,9 @@ import { asphaltTex, cobbleTex, groundTex, pavingTex } from './textures';
 
 const C = (h: string) => new THREE.Color(h);
 const DRY = C('#b9a263'), GREEN = C('#7f8a48'), EARTH = C('#a88760'), ROCK = C('#a08b74'), PINE = C('#56683c'), DIRT = C('#b3966c'), TOWN = C('#b8a68a'), LUSH = C('#7d9c46'), RED = C('#c08a66');
+
+/** Maille du relief lointain, en mètres. */
+const FAR = 100;
 
 /** Couleur du sol selon l'altitude, la pente et l'humidité. */
 function groundColor(relief: Relief, x: number, z: number, slope: number, road: number, out: THREE.Color) {
@@ -58,10 +61,14 @@ export function buildTerrain(hm: Heightmap) {
       const a = j * (w + 1) + i, b = a + 1, c = a + w + 1, e = c + 1;
       idx.push(a, c, b, b, c, e);
     }
-    // Jupe le long des bords du monde : masque la jonction avec le relief lointain.
+    // Jupe le long des bords du monde : elle rejoint le relief lointain, qu'il passe au-dessus ou au-dessous.
+    const ecart = (i: number, j: number) => {
+      const x = i * CELL - hm.halfX, z = j * CELL - hm.halfZ, a = Math.floor(x / FAR), b = Math.floor(z / FAR), u = x / FAR - a, v = z / FAR - b, n = (p: number, q: number) => naturalHeight(p * FAR, q * FAR);
+      return hm.data[j * (hm.nx + 1) + i] - (v < 1e-6 ? lerp(n(a, b), n(a + 1, b), u) : lerp(n(a, b), n(a, b + 1), v));
+    };
     const skirt = (n: number, f: (k: number) => [number, number]) => {
       const base = pos.length / 3;
-      for (let k = 0; k <= n; k++) { const [i, j] = f(k); push(i, j, 0); push(i, j, 25); }
+      for (let k = 0; k <= n; k++) { const [i, j] = f(k); const e = ecart(i, j); push(i, j, Math.min(0, e)); push(i, j, Math.max(25, e + 3)); }
       for (let k = 0; k < n; k++) { const a = base + k * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3, a, a + 2, a + 1, a + 2, a + 3, a + 1); }
     };
     if (ci === 0) skirt(d, (k) => [0, cj + k]);
@@ -83,7 +90,7 @@ export function buildTerrain(hm: Heightmap) {
 }
 
 function farTerrain(hm: Heightmap, mat: THREE.Material) {
-  const R = 6400, S = 100, n = (R * 2) / S;
+  const R = 6400, S = FAR, n = (R * 2) / S;
   const pos: number[] = [], uv: number[] = [], color: number[] = [], idx: number[] = [];
   const col = new THREE.Color(), { relief } = hm.city, naturalHeight = relief.hauteur;
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {

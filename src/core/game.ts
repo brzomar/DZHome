@@ -416,7 +416,7 @@ export class Game {
 
   /** Ce que l'on entend ici : l'eau proche, la nuit, ou le silence de la salle de prière. */
   private ecouter(dt: number) {
-    const p = this.focus(), id = this.lieu?.id, eaux: Record<string, [number, number, number]> = { 'el-ourit': [230, 112, 1], 'mechouar': [0, 89, 0.22], 'grande-mosquee': [0, -82, 0.18], 'front-de-mer': [75, -112, 0.3] };
+    const p = this.focus(), id = this.lieu?.id, eaux: Record<string, [number, number, number]> = { 'el-ourit': [230, 112, 1], 'mechouar': [0, 89, 0.22], 'grande-mosquee': [0, -82, 0.18], 'front-de-mer': [185, -112, 0.3] };
     const e = id ? eaux[id] : undefined, milieu = this.dedans ? (this.dedans.lieu.id === 'beni-add' ? 'grotte' : 'silence') : this.ui.screen === 'accueil' ? 'silence' : 'dehors';
     const r = milieu === 'dehors' && this.ui.screen === 'jeu' && this.lieu ? this.landmarks.get(this.lieu)?.rame : undefined;
     const loin = r ? Math.min(1e3, ...r.caisses.filter((k) => k.visible).map((k) => Math.hypot(k.x - p.x, k.z - p.z))) : 1e3;

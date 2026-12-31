@@ -36,6 +36,15 @@ describe.each(VILLES.map((v) => [v.nom, v] as const))('terrain de %s', (_nom, vi
   it.runIf(ville.id === 'tlemcen')('laisse El Ourit et les grottes hors de la ville', () => {
     for (const id of ['el-ourit', 'beni-add']) { const [x, z] = ville.lieux.find((l) => l.id === id)!.position; for (const dz of [0, -60, -90]) expect(hm.urban(x, z + dz), id).toBe(0); }
   });
+  it.runIf(ville.id === 'oran')('place les lieux dans leur direction réelle', () => {
+    // Latitude et longitude relevées sur OpenStreetMap et Google Maps.
+    const reel: Record<string, [number, number]> = { 'santa-cruz': [35.7098, -0.6634], 'front-de-mer': [35.7064, -0.6359], 'place-1er-novembre': [35.7033, -0.649], arenes: [35.6857, -0.6669], 'disco-maghreb': [35.7021, -0.6474], 'la-bastille': [35.7021, -0.6442], 'sacre-coeur': [35.6997, -0.6462] };
+    const place = ville.lieux.find((l) => l.id === 'place-1er-novembre')!, [la, lo] = reel[place.id];
+    for (const l of ville.lieux) if (l !== place) {
+      const [a, o] = reel[l.id], vrai = Math.atan2(-(a - la), (o - lo) * Math.cos((la * Math.PI) / 180)), ici = Math.atan2(l.position[1] - place.position[1], l.position[0] - place.position[0]);
+      expect(Math.abs(Math.atan2(Math.sin(vrai - ici), Math.cos(vrai - ici))) * 57.3, l.id).toBeLessThan(25);
+    }
+  });
   it.runIf(ville.id === 'oran')('met la mer au pied du Front de mer et les lieux au sec', () => {
     expect(hm.height(75, -190)).toBeLessThan(ville.relief.mer!);
     for (const l of ville.lieux) expect(hm.height(...l.position), l.id).toBeGreaterThan(ville.relief.mer! + 20);
