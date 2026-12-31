@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { fbm, smoothstep } from '../core/math';
 import type { Relief } from '../data/types';
+import { fourche, POINTE } from './fourche';
 import { CELL, Heightmap } from './heightmap';
 import { asphaltTex, cobbleTex, groundTex, pavingTex } from './textures';
 
@@ -166,6 +167,15 @@ export function buildRoads(hm: Heightmap) {
     if (road.sol !== 'terre') ribbon(0, road.largeur + (road.sol === 'pave' ? 2.2 : 7.4), 0.03 - lift, 8, trottoir, false, true);
     ribbon(0, road.largeur + (road.sol === 'terre' ? 1.5 : 0), 0, 6, road.sol === 'terre' ? dirt : road.sol === 'pave' ? cobble : asphalt);
     if (road.sol !== 'asphalte') return;
+    if (road.fourche) {
+      const { sommet: s0, arc } = fourche(hm.roads[ri], hm.roads.find((r) => r.road.id === road.fourche)!, POINTE), large = arc(POINTE + 0.5), [mx, mz] = [(large[0][0] + large[16][0]) / 2, (large[0][1] + large[16][1]) / 2], ls = Math.hypot(s0[0] - mx, s0[1] - mz), sommet = [s0[0] + ((s0[0] - mx) / ls) * 0.6, s0[1] + ((s0[1] - mz) / ls) * 0.6], bord = arc(POINTE + 0.08).map((p, i) => (i % 16 ? p : large[i])), // déborde un peu sous les chaussées, sans jour
+        pos: number[] = [], uv: number[] = [], idx: number[] = [], K = 4;
+      bord.forEach(([bx, bz], i) => { for (let k = 0; k <= K; k++) { const x = bx + ((sommet[0] - bx) * k) / K, z = bz + ((sommet[1] - bz) * k) / K; pos.push(x, hm.height(x, z) + lift, z); uv.push(x / 5, z / 5); if (i && k) { const a = i * (K + 1) + k, b = a - K - 1; idx.push(b - 1, a - 1, b, a - 1, a, b); } } });
+      // Le sens des triangles dépend du côté d'où l'on tourne : on garde la face vers le ciel.
+      const [i0, i1, i2] = idx.map((v) => v * 3); if ((pos[i1 + 2] - pos[i0 + 2]) * (pos[i2] - pos[i0]) - (pos[i1] - pos[i0]) * (pos[i2 + 2] - pos[i0 + 2]) < 0) idx.reverse();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, asphalt); m.receiveShadow = true; group.add(m);
+    }
     ribbon(0, 0.14, 0.03, 1, paint, true);
     if (road.largeur > 8) for (const s of [-1, 1]) ribbon(s * (road.largeur / 2 - 0.4), 0.12, 0.03, 1, paint);
   });

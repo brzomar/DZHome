@@ -53,7 +53,7 @@ export interface Place {
   sources: Source[];
 }
 
-export interface Road { id: string; largeur: number; sol: 'asphalte' | 'terre' | 'pave'; points: Vec2[]; /** Demi-fenêtre d'adoucissement du profil, en points de 5 m. */ lissage?: number }
+export interface Road { id: string; largeur: number; sol: 'asphalte' | 'terre' | 'pave'; points: Vec2[]; /** Demi-fenêtre d'adoucissement du profil, en points de 5 m. */ lissage?: number; /** Rue partie du même point : le creux entre les deux chaussées, devant l'îlot, est goudronné. */ fourche?: string }
 
 /** Zone bâtie : ellipse dont les rues se bordent de maisons. */
 export interface Quartier { centre: Vec2; rayon: Vec2; etages: [number, number]; tuiles: number }

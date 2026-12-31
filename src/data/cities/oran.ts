@@ -16,7 +16,7 @@ export const oran: City = {
     // Deux rues s'écartent vers l'est, de part et d'autre de la pointe de Disco Maghreb, tournée vers l'ouest.
     { id: 'disco-place', largeur: 6, sol: 'asphalte', points: [[-30, -10], [-22, -10]] },
     { id: 'disco-nord', largeur: 6, sol: 'asphalte', points: [[-22, -10], [-9, -16], [6, -22], [24, -26], [72, -27]] },
-    { id: 'disco-sud', largeur: 6, sol: 'asphalte', points: [[-22, -10], [-9, -4], [6, 2], [24, 6], [72, 7]] },
+    { id: 'disco-sud', fourche: 'disco-nord', largeur: 6, sol: 'asphalte', points: [[-22, -10], [-9, -4], [6, 2], [24, 6], [72, 7]] },
     // Le marché occupe la rue des Aurès ; une petite rue y débouche par le côté.
     { id: 'rue-du-marche', largeur: 6, sol: 'asphalte', points: [[112, 12.5], [132, 12.5], [152, 12.5]] },
     { id: 'rue-des-aures', largeur: 11, sol: 'pave', points: [[112, -27], [112, 24], [112, 74]] },
