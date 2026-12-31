@@ -287,7 +287,7 @@ export class Game {
     for (const [l, m] of this.landmarks) if (l !== sc && m.blocked(x, z, 2)) return 0;
     if (u > -36 && u < 43 && v > -38 && v < 32) return 0; if (u > 11 && u < 23 && v > 54 && v < 66) return 0;
     if (u > -36 && u < 43 && v < 68 && v > 0) { let d = 1e9; for (const [ax, az, bx, bz] of [[12, 28, 19.5, 37], [19.5, 37, 23, 44], [23, 44, 21.5, 51], [21.5, 51, 17, 58]]) { const t = Math.max(0, Math.min(1, ((u - ax) * (bx - ax) + (v - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2))); d = Math.min(d, Math.hypot(u - ax - t * (bx - ax), v - az - t * (bz - az))); } return d < 2.6 ? 0 : d < 4.5 ? 0.7 : 1.15; }
-    return 3;
+    return u > -41 && u < 48 && v > -43 && v < 72 ? 2.9 : 3; // à portée de main : moins de 3
   }
   /** Accorde l'exposition, et la salle visitée, au mode affiché. */
   private habiller() {

@@ -36,7 +36,8 @@ export function garrigue(hm: Heightmap, feuille: THREE.Material, sauvage: THREE.
     const s = surRoche(hm, x, z), k = `${Math.floor(x / T)},${Math.floor(z / T)}`; if (!lots.has(k)) lots.set(k, neuf()); const l = lots.get(k)!;
     if (c > 0.965 && p < 0.6) { l.r.push([...s, 0.18 + a * a * 0.6, b]); continue; }
     const t = Math.min(place, 0.62 + c * c * 1.7 + Math.max(0, n) * 1.6), q = ESPECES[Math.floor(hash2(gx, gz, 55) * 0.999 * (t > 1.2 ? 2 : 5))], e = 0.82 + b * 0.36;
-    if (hash2(gx, gz, 56) < 0.62) { l.s.push({ p: [s[0], s[1] - 0.06 * t, s[2]], t: t * 1.35, cas: ARBUSTES[Math.floor(hash2(gx, gz, 58) * 11.99)], n: t > 1 ? 3 : 2 }); continue; }
+    if (hash2(gx, gz, 56) < 0.62) { l.s.push({ p: [s[0], s[1] - 0.06 * t, s[2]], t: t * 1.35, cas: ((e) => (place < 3 && (e === 2 || e === 4) ? 3 : e))(ARBUSTES[Math.floor(hash2(gx, gz, 58) * 11.99)]), // de près, les longues tiges du ciste trahissent la photo
+        n: t > 1 ? 3 : 2 }); continue; }
     l.b.push({ p: [s[0], s[1] - 0.1 * t, s[2]], t }); l.c.push([q[0] * e, q[1] * e, q[2] * e]);
   }
   const group = new THREE.Group(); group.name = 'garrigue';

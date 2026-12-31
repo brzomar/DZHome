@@ -75,6 +75,39 @@ export function penombre(plantes: { x: number; z: number; r: number }[], sol: (x
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); return g;
 }
 
+/** Arbustes à grandes tiges, en volume : rameaux rougeâtres qui se courbent, feuilles alternes pliées sur leur nervure. `uv` : le long, en travers (-1 à 1) ; au-delà de 1 : bois. `fin` : 2 pour le PC, 1 et 0 pour les téléphones. */
+export function tiges(plantes: { p: [number, number, number]; t: number }[], fin: number, graine = 0) {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = [], V = THREE.Vector3, Y = new V(0, 1, 0), pas = [0.12, 0.07, 0.052][fin], cotes = [3, 3, 5][fin];
+  const met = (p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, c: number[], l: number) => { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(u, v); col.push(c[0] * l, c[1] * l, c[2] * l); return pos.length / 3 - 1; };
+  plantes.forEach(({ p, t }, j) => {
+    const r = rng((j + graine) * 53 + 11), pied = new V(...p), H = t * 0.95, centre = new V(p[0], p[1] + H * 0.35, p[2]);
+    /** Un rameau : départ, direction, longueur, grosseur ; `nu` : part sans feuilles. */
+    const rameau = (d: THREE.Vector3, dir: THREE.Vector3, L: number, e: number, nu: number, rang: number) => {
+      const N = rang ? 3 : fin > 1 ? 7 : 5, axe: THREE.Vector3[] = [d.clone()], sens: THREE.Vector3[] = [], c = dir.clone().normalize(), vers = new V(r() - 0.5, 0, r() - 0.5).multiplyScalar(0.5);
+      for (let i = 0; i < N; i++) { c.addScaledVector(Y, 0.1).addScaledVector(vers, 1 / N).normalize(); sens.push(c.clone()); axe.push(axe[i].clone().addScaledVector(c, L / N)); } sens.push(c.clone());
+      const i0 = pos.length / 3; axe.forEach((q, i) => { const a = new V(1, 0, 0).cross(sens[i]).normalize(), b = a.clone().cross(sens[i]), g = e * (1 - 0.75 * (i / N)); for (let k = 0; k < cotes; k++) { const w = (k / cotes) * Math.PI * 2, n = a.clone().multiplyScalar(Math.cos(w)).addScaledVector(b, Math.sin(w)); met(q.clone().addScaledVector(n, g), n, 2 + i / N, 0, [0.13, 0.085, 0.05], 0.45 + 0.55 * Math.min(1, (q.y - pied.y) / (H * 0.5))); } });
+      for (let i = 0; i < N; i++) for (let k = 0; k < cotes; k++) { const a = i0 + i * cotes + k, b = i0 + i * cotes + ((k + 1) % cotes); ix.push(a, b, a + cotes, b, b + cotes, a + cotes); }
+      const M = Math.ceil((L * (1 - nu)) / pas); let tour = r() * 6;
+      for (let m = 0; m <= M; m++) {
+        const u = nu + (1 - nu) * (m / M), f = Math.min(N - 1e-3, u * N), i = Math.floor(f), q = axe[i].clone().lerp(axe[i + 1], f - i), s = sens[i], a = new V(1, 0, 0).cross(s).normalize(), b = a.clone().cross(s); tour += 2.4 + (r() - 0.5) * 0.5;
+        const hors = a.multiplyScalar(Math.cos(tour)).addScaledVector(b, Math.sin(tour)), o = m === M ? 0.15 : 0.55 + 0.55 * (1 - u) + (r() - 0.5) * 0.3, long = s.clone().multiplyScalar(Math.cos(o)).addScaledVector(hors, Math.sin(o)).normalize(), trav = long.clone().cross(s).normalize(); if (trav.lengthSq() < 0.5) trav.crossVectors(long, hors).normalize();
+        const haut = trav.clone().cross(long).normalize(); if (haut.dot(s) < 0) { haut.negate(); }
+        const l = (0.105 + r() * 0.05) * (1 - 0.35 * u ** 4) * [1.45, 1.2, 1][fin], w = l * 0.2, plie = 0.34, jeune = Math.max(0, u - 0.72) * 2.6, g = r(), base = q.clone().addScaledVector(long, 0.012), dehors = q.clone().sub(centre).normalize();
+        const c = [0.085 + 0.05 * g + 0.17 * jeune, 0.17 + 0.05 * g + 0.13 * jeune, 0.04 + 0.02 * g + 0.02 * jeune], lum = 0.4 + 0.6 * Math.min(1, Math.hypot(q.x - pied.x, (q.y - pied.y) * 0.8, q.z - pied.z) / (H * 0.62)), rangs = [[[0.5, 1]], [[0.28, 0.84], [0.68, 0.86]], [[0.2, 0.7], [0.5, 1], [0.82, 0.62]]][fin];
+        const pt = (x: number, z: number) => base.clone().addScaledVector(long, l * x).addScaledVector(trav, z * w).addScaledVector(haut, Math.abs(z) * w * plie - l * 0.22 * x * x), nn = (z: number) => haut.clone().addScaledVector(trav, -z * 0.45).addScaledVector(dehors, 0.35).normalize();
+        const deb = met(pt(0, 0), nn(0), 0, 0, c, lum); let av: number[] | undefined;
+        for (const [x, la] of rangs) { const C = [-la, 0, la].map((z) => met(pt(x, z), nn(z), x, z ? Math.sign(z) : 0, c, lum)); if (av) ix.push(av[0], av[1], C[0], av[1], C[1], C[0], av[1], av[2], C[1], av[2], C[2], C[1]); else ix.push(deb, C[1], C[0], deb, C[2], C[1]); av = C; }
+        const fini = met(pt(1, 0), nn(0), 1, 0, c, lum); ix.push(av![0], av![1], fini, av![1], av![2], fini);
+      }
+      if (rang) return;
+      for (let k = 0, K = [1, 2, 4][fin]; k < K; k++) { const u = 0.25 + 0.5 * ((k + r()) / K), i = Math.floor(u * N), a = r() * 6.28; rameau(axe[i].clone(), sens[i].clone().addScaledVector(new V(Math.cos(a), 0.15, Math.sin(a)), 0.9), L * (0.3 + 0.2 * r()), e * 0.55, 0.12, 1); }
+    };
+    const n = Math.round([6, 10, 13][fin] * Math.min(1.5, 0.55 + t * 0.4));
+    for (let i = 0; i < n; i++) { const a = i * 2.4 + r(), q = Math.sqrt((i + 0.3) / n), pc = 0.12 + q * 0.72; rameau(new V(p[0] + Math.cos(a) * q * t * 0.16, p[1] - 0.04, p[2] + Math.sin(a) * q * t * 0.16), new V(Math.cos(a) * pc, 1, Math.sin(a) * pc), H * (1 - 0.35 * q) * (0.75 + r() * 0.4), 0.0045 + 0.0028 * t, 0.05, 0); }
+  });
+  const g = new THREE.BufferGeometry(); for (const [k, a, q] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(a, q)); g.setIndex(ix); return g;
+}
+
 /** Touffe de longues feuilles souples qui montent, s'arquent et retombent ; `l` : longueur, `q` : ouverture. */
 export function touffeFine(l: number, q: number, a: number, n: number) {
   const r = rng(Math.floor(a * 1000) + 7), g = Math.max(1, n > 9 ? 4 : n > 5 ? 3 : 1);

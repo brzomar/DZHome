@@ -6,8 +6,8 @@ import { EMBRASURE, PIECE_VILLE, RIDEAUX, ombrer, relever, sansCiel, soleil } fr
 import { moulures, type Rues } from '../world/moulures';
 import type { Town } from '../world/town';
 import { leafTex } from '../world/textures';
-import { brise, buissonVrai, face, type Kind, sauvages } from '../world/vegetation';
-import { FEUILLE } from './plantes';
+import { brise, buissonVrai, face, type Kind, sauvages, wind } from '../world/vegetation';
+import { FEUILLE, tiges } from './plantes';
 import { TILE, type MatKey, type Materials } from './kit';
 import type { Landmark } from './types';
 import { massifs } from './oran/massifs';
@@ -155,7 +155,7 @@ function physique(m: THREE.MeshStandardMaterial, o: THREE.MeshPhysicalMaterialPa
   const p = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(p, m); p.defines = { STANDARD: '', PHYSICAL: '' }; p.setValues(o); return p;
 }
 
-export interface Decor { /** Plantes redessinées en plus fin, à la place de celles d'une matière ou d'un nom ; `n` : tronçons par feuille. */ fines?: { cle?: MatKey; nom?: string; geo: (n: number) => THREE.BufferGeometry; /** Terre et pierres au pied des plantes. */ sol?: () => THREE.BufferGeometry; /** Pénombre au pied des plantes. */ pied?: () => THREE.BufferGeometry }[]; /** Arêtes de marches à arrondir, en marbre : repère, puis largeur, hauteur et avancée. */ marches?: { m: THREE.Matrix4; l: number; y: number; z: number }[]; /** Point d'où l'on capte les reflets, en local ; par défaut, devant la borne du lieu. */ reflets?: [number, number, number]; /** Ambiance du soir : sol mouillé, fenêtres et lampadaires allumés. */ soir?: DecorSoir }
+export interface Decor { /** Plantes redessinées en plus fin, à la place de celles d'une matière ou d'un nom ; `n` : tronçons par feuille. */ /** Les arbustes à grandes tiges, que l'on frôle, sont modélisés plutôt que photographiés. */ tiges?: boolean; fines?: { cle?: MatKey; nom?: string; geo: (n: number) => THREE.BufferGeometry; /** Terre et pierres au pied des plantes. */ sol?: () => THREE.BufferGeometry; /** Pénombre au pied des plantes. */ pied?: () => THREE.BufferGeometry }[]; /** Arêtes de marches à arrondir, en marbre : repère, puis largeur, hauteur et avancée. */ marches?: { m: THREE.Matrix4; l: number; y: number; z: number }[]; /** Point d'où l'on capte les reflets, en local ; par défaut, devant la borne du lieu. */ reflets?: [number, number, number]; /** Ambiance du soir : sol mouillé, fenêtres et lampadaires allumés. */ soir?: DecorSoir }
 interface Ajout { details: THREE.Group; caches: THREE.Object3D[]; reflets?: THREE.Vector3 }
 
 /** Mode réaliste d'une ville : seconde série de matières, échangée d'un coup avec l'originale, qui n'est jamais modifiée. */
@@ -305,7 +305,7 @@ export class Realiste {
     if (d?.marches) this.arrondir(details, d.marches);
     if (this.level !== 'basse') this.semer(details, lieu.group, this.level === 'haute' ? 24 : 14);
     if (d?.fines) this.affiner(details, lieu.group, d.fines, caches);
-    this.buissonner(details, lieu.group, caches);
+    this.buissonner(details, lieu.group, caches, !!d?.tiges);
     lieu.group.add(details); lieu.group.updateMatrixWorld(true);
     this.ajouts.set(id, { details, caches, reflets: d?.reflets && new THREE.Vector3(...d.reflets).applyMatrix4(lieu.group.matrixWorld) });
     renderer.toneMapping = THREE.CustomToneMapping;
@@ -368,7 +368,7 @@ export class Realiste {
   }
 
   /** Broussailles d'Oran : un vrai buisson par volume d'origine, assez gros pour le recouvrir. */
-  private plants(details: THREE.Group, groupe: THREE.Group, caches: THREE.Object3D[]) {
+  private plants(details: THREE.Group, groupe: THREE.Group, caches: THREE.Object3D[], enVolume: boolean) {
     const l: { p: [number, number, number]; t: number }[] = [], b = new THREE.Box3(), v = new THREE.Vector3(); groupe.updateWorldMatrix(true, false); const inv = groupe.matrixWorld.clone().invert();
     // Les volumes d'origine sont à demi enterrés : la photo, elle, se pose sur le sol, sinon son pied découpé disparaît dessous.
     const pose = (x: number, y: number, z: number, t: number) => { v.set(x, y, z).applyMatrix4(groupe.matrixWorld); v.y = Math.max(v.y, this.sol(v.x, v.z) - 0.05 * t); return v.applyMatrix4(inv).y; };
@@ -379,13 +379,27 @@ export class Realiste {
     });
     if (!l.length) return;
     // Une plante sur deux vient de la nouvelle planche : romarins, cistes et arbousiers parmi les lentisques.
-    const autres = l.filter((_, i) => i % 2), w = new THREE.Mesh(sauvages(autres.map(({ p, t }, i) => ({ p, t: t * 1.3, cas: [3, 0, 2, 4, 1, 3][i % 6], n: 3 }))), this.flore!('sauvage')); w.name = 'buissons'; w.receiveShadow = true; w.frustumCulled = false; if (autres.length) details.add(w);
+    const autres = l.filter((_, i) => i % 2).map(({ p, t }, i) => ({ p, t: t * 1.3, cas: [3, 0, 2, 4, 1, 3][i % 6], n: 3 })), grandes = enVolume ? autres.filter((a) => a.cas === 2 || a.cas === 4) : [];
+    if (grandes.length) {
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.55 });
+      m.onBeforeCompile = (s) => {
+        s.uniforms.uWind = wind; s.vertexShader = 'uniform float uWind; varying vec2 vLong;\n' + MONDE.sommet(s.vertexShader).replace('#include <begin_vertex>', '#include <begin_vertex>\n vLong = uv; transformed.xz += (sin(uWind * 1.4 + position.x * .8 + position.z * .6) + .5 * sin(uWind * 3.1 + position.x * 2.3 + position.y * 3.)) * .011;');
+        s.fragmentShader = 'varying vec3 vMonde; varying vec2 vLong;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', `if (length(vViewPosition) < .55 + .12 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard; // rien ne bouche la vue
+          if (vLong.x < 1.5) { float dF = abs(vLong.y), prF = 1. - smoothstep(3., 9., length(vViewPosition)), nF = abs(fract(vLong.x * 7. - dF * 1.6) - .5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24, .3, .1), smoothstep(.12, .03, dF) * .6 * prF) * (1. - .16 * smoothstep(.12, .02, nF) * prF) * mix(1., .84, smoothstep(.8, 1., dF) * prF); }`);
+        ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .4; reflectedLight.indirectSpecular *= .4;
+          #if NUM_DIR_LIGHTS > 0
+            reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.2, 1.15, .45) * directionalLights[0].color * pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.) * .5 * RECIPROCAL_PI;
+          #endif`);
+      };
+      m.customProgramCacheKey = () => 'tiges'; grandes.forEach((a, i) => { const o = new THREE.Mesh(tiges([a], { haute: 2, moyenne: 1, basse: 0 }[this.level], i), m); o.name = 'buissons'; o.receiveShadow = true; details.add(o); }); // une par une : hors de vue, elles ne coûtent rien
+    }
+    const w = new THREE.Mesh(sauvages(autres.filter((a) => !grandes.includes(a))), this.flore!('sauvage')); w.name = 'buissons'; w.receiveShadow = true; w.frustumCulled = false; if (autres.length) details.add(w);
     const o = new THREE.Mesh(buissonVrai(l.filter((_, i) => !(i % 2))), this.flore!('buisson')); o.name = 'buissons'; o.receiveShadow = true; o.frustumCulled = false; details.add(o);
   }
 
   /** Broussailles : bouquets de feuilles semés sur les volumes d'origine, qu'ils remplacent. */
-  private buissonner(details: THREE.Group, groupe: THREE.Group, caches: THREE.Object3D[]) {
-    if (this.flore) { this.plants(details, groupe, caches); return; }
+  private buissonner(details: THREE.Group, groupe: THREE.Group, caches: THREE.Object3D[], enVolume: boolean) {
+    if (this.flore) { this.plants(details, groupe, caches, enVolume); return; }
     const r = rng(77), M = new THREE.Matrix4(), ms: THREE.Matrix4[] = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), d = { haute: 9, moyenne: 3.5, basse: 2.5 }[this.level];
     groupe.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh || (this.inverse.get(m.material as THREE.Material) ?? m.material) !== this.mats.broussaille && (m.material !== this.mats.buis || this.cite !== 'tlemcen')) return;
