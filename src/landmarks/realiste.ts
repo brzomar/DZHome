@@ -9,6 +9,7 @@ import { leafTex } from '../world/textures';
 import { brise, buissonVrai, face, type Kind, sauvages, wind } from '../world/vegetation';
 import { FEUILLE, tiges } from './plantes';
 import { TILE, type MatKey, type Materials } from './kit';
+import { BuissonsProches, fondu } from '../world/buissons';
 import type { Landmark } from './types';
 import { massifs } from './oran/massifs';
 import type { DecorSoir } from './soir';
@@ -214,16 +215,38 @@ export class Realiste {
   private planche?: THREE.Texture; private planche2?: THREE.Texture; private flores = new Map<string, THREE.MeshStandardMaterial>();
   get flore() {
     const p1 = this.planche, p2 = this.planche2; if (!p1 || !p2) return undefined;
-    return (k: Kind | 'sauvage' | 'gazon') => {
-      const t = k === 'sauvage' || k === 'gazon' ? p2 : p1, cle = k === 'sauvage' || k === 'gazon' ? k : k === 'pin' ? 'pin' : k === 'olive' ? 'olive' : k === 'buisson' ? 'buisson' : 'feuille'; if (this.flores.has(cle)) return this.flores.get(cle)!;
+    /** `pres` : photo qui s'efface devant l'arbuste en volume. */
+    return (k: Kind | 'sauvage' | 'gazon', pres = false) => {
+      const t = k === 'sauvage' || k === 'gazon' ? p2 : p1, cle = k === 'sauvage' || k === 'gazon' ? k : k === 'pin' ? 'pin' : k === 'olive' ? 'olive' : k === 'buisson' ? 'buisson' : 'feuille', rang = cle + (pres ? '-pres' : ''); if (this.flores.has(rang)) return this.flores.get(rang)!;
       const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: this.level === 'haute' ? 0.12 : cle === 'gazon' ? 0.74 : 0.5, alphaToCoverage: this.level === 'haute', side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 }); m.color.setRGB(...({ pin: [2.1, 2.75, 1.95], olive: [1.9, 2.3, 2.1], buisson: [1.1, 1.5, 1.15], sauvage: [1.45, 1.6, 1.4], gazon: [2.3, 2.5, 1.35], feuille: [1.5, 2.25, 1.6] } as Record<string, [number, number, number]>)[cle]);
-      face(m); const avant = m.onBeforeCompile, pied = cle === 'buisson' ? 'true' : cle === 'sauvage' ? 'vMapUv.y > .5' : ''; // les herbes gardent leurs brins
-      m.onBeforeCompile = (s, r) => { avant(s, r); s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; if (pied) { s.uniforms.uBruit = { value: bruit() }; s.fragmentShader = 'uniform sampler2D uBruit;\n' + s.fragmentShader.replace('vec2 finF', PIED(pied)); } ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .1; reflectedLight.indirectSpecular *= .2;
+      face(m); const f = pres && fondu(this.portee, false, cle === 'sauvage' ? '(uv.y > .5 && !(uv.x > .75 && uv.y < .75))' : 'true'); const avant = m.onBeforeCompile, pied = cle === 'buisson' ? 'true' : cle === 'sauvage' ? 'vMapUv.y > .5' : ''; // les herbes gardent leurs brins
+      m.onBeforeCompile = (s, r) => { if (f) s.fragmentShader = f.pixel(s.fragmentShader); avant(s, r); if (f) s.vertexShader = f.sommet(s.vertexShader); s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; if (pied) { s.uniforms.uBruit = { value: bruit() }; s.fragmentShader = 'uniform sampler2D uBruit;\n' + s.fragmentShader.replace('vec2 finF', PIED(pied)); } ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .1; reflectedLight.indirectSpecular *= .2;
           #if NUM_DIR_LIGHTS > 0
             float contreR = pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.15, 1.1, .5) * directionalLights[0].color * (contreR * .55 + .05) * RECIPROCAL_PI;
           #endif`); };
-      m.customProgramCacheKey = () => 'flore' + (pied && `-pied-${cle}`); const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.52, side: THREE.DoubleSide }); face(d); d.customProgramCacheKey = () => 'flore-ombre'; m.userData.ombre = d; this.flores.set(cle, m); return m;
+      m.customProgramCacheKey = () => 'flore' + (pied && `-pied-${cle}`) + (pres ? '-pres' : ''); const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.52, side: THREE.DoubleSide }); face(d); d.customProgramCacheKey = () => 'flore-ombre'; m.userData.ombre = d; this.flores.set(rang, m); return m;
     };
+  }
+  /** Distance en deçà de laquelle un arbuste est en volume. */
+  private get portee() { return { haute: 10, moyenne: 7, basse: 5 }[this.level]; }
+  private volumes?: BuissonsProches;
+  /** Arbustes en volume, à Oran. */
+  get proches() { if (!this.volumes) { this.volumes = new BuissonsProches(this.rameaux(true), { haute: 2, moyenne: 1, basse: 0 }[this.level], this.portee); this.monde.add(this.volumes.group); } return this.volumes; }
+  /** Matière des arbustes en volume : rameaux, feuilles nervurées et soleil au travers. */
+  private rameaux(pres: boolean) {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.55 });
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uWind = wind; s.vertexShader = 'uniform float uWind; varying vec2 vLong;\n' + MONDE.sommet(s.vertexShader).replace('#include <begin_vertex>', '#include <begin_vertex>\n vLong = uv; transformed.xz += (sin(uWind * 1.4 + position.x * .8 + position.z * .6) + .5 * sin(uWind * 3.1 + position.x * 2.3 + position.y * 3.)) * .011;');
+      if (pres) { const f = fondu(this.portee, true); s.vertexShader = f.sommet(s.vertexShader); s.fragmentShader = f.pixel(s.fragmentShader); }
+      s.fragmentShader = 'varying vec3 vMonde; varying vec2 vLong;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', `if (length(vViewPosition) < .55 + .12 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard; // rien ne bouche la vue
+        if (vLong.x < 1.5) { float dF = abs(vLong.y), prF = 1. - smoothstep(3., 9., length(vViewPosition)), nF = abs(fract(vLong.x * 7. - dF * 1.6) - .5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24, .3, .1), smoothstep(.12, .03, dF) * .6 * prF) * (1. - .16 * smoothstep(.12, .02, nF) * prF) * mix(1., .84, smoothstep(.8, 1., dF) * prF); }`);
+      ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .4; reflectedLight.indirectSpecular *= .4;
+        #if NUM_DIR_LIGHTS > 0
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.2, 1.15, .45) * directionalLights[0].color * pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.) * .5 * RECIPROCAL_PI;
+        #endif`);
+    };
+    m.customProgramCacheKey = () => 'tiges' + (pres ? '-pres' : '');
+    return m;
   }
   /** Teinte des touffes sauvages : moins blondes sur les prairies de Tlemcen. */
   get paille() { return this.cite === 'tlemcen' ? '#a9ad78' : '#ffffff'; }
@@ -381,20 +404,12 @@ export class Realiste {
     // Une plante sur deux vient de la nouvelle planche : romarins, cistes et arbousiers parmi les lentisques.
     const autres = l.filter((_, i) => i % 2).map(({ p, t }, i) => ({ p, t: t * 1.3, cas: [3, 0, 2, 4, 1, 3][i % 6], n: 3 })), grandes = enVolume ? autres.filter((a) => a.cas === 2 || a.cas === 4) : [];
     if (grandes.length) {
-      const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.55 });
-      m.onBeforeCompile = (s) => {
-        s.uniforms.uWind = wind; s.vertexShader = 'uniform float uWind; varying vec2 vLong;\n' + MONDE.sommet(s.vertexShader).replace('#include <begin_vertex>', '#include <begin_vertex>\n vLong = uv; transformed.xz += (sin(uWind * 1.4 + position.x * .8 + position.z * .6) + .5 * sin(uWind * 3.1 + position.x * 2.3 + position.y * 3.)) * .011;');
-        s.fragmentShader = 'varying vec3 vMonde; varying vec2 vLong;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', `if (length(vViewPosition) < .55 + .12 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard; // rien ne bouche la vue
-          if (vLong.x < 1.5) { float dF = abs(vLong.y), prF = 1. - smoothstep(3., 9., length(vViewPosition)), nF = abs(fract(vLong.x * 7. - dF * 1.6) - .5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24, .3, .1), smoothstep(.12, .03, dF) * .6 * prF) * (1. - .16 * smoothstep(.12, .02, nF) * prF) * mix(1., .84, smoothstep(.8, 1., dF) * prF); }`);
-        ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .4; reflectedLight.indirectSpecular *= .4;
-          #if NUM_DIR_LIGHTS > 0
-            reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.2, 1.15, .45) * directionalLights[0].color * pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.) * .5 * RECIPROCAL_PI;
-          #endif`);
-      };
-      m.customProgramCacheKey = () => 'tiges'; grandes.forEach((a, i) => { const o = new THREE.Mesh(tiges([a], { haute: 2, moyenne: 1, basse: 0 }[this.level], i), m); o.name = 'buissons'; o.receiveShadow = true; details.add(o); }); // une par une : hors de vue, elles ne coûtent rien
+      const m = this.rameaux(false); grandes.forEach((a, i) => { const o = new THREE.Mesh(tiges([a], { haute: 2, moyenne: 1, basse: 0 }[this.level], i), m); o.name = 'buissons'; o.receiveShadow = true; details.add(o); }); // une par une : hors de vue, elles ne coûtent rien
     }
-    const w = new THREE.Mesh(sauvages(autres.filter((a) => !grandes.includes(a))), this.flore!('sauvage')); w.name = 'buissons'; w.receiveShadow = true; w.frustumCulled = false; if (autres.length) details.add(w);
-    const o = new THREE.Mesh(buissonVrai(l.filter((_, i) => !(i % 2))), this.flore!('buisson')); o.name = 'buissons'; o.receiveShadow = true; o.frustumCulled = false; details.add(o);
+    const w = new THREE.Mesh(sauvages(autres.filter((a) => !grandes.includes(a))), this.flore!('sauvage', enVolume)); w.name = 'buissons'; w.receiveShadow = true; w.frustumCulled = false; if (autres.length) details.add(w);
+    const lentisques = l.filter((_, i) => !(i % 2)), o = new THREE.Mesh(buissonVrai(lentisques), this.flore!('buisson', enVolume));
+    if (enVolume) for (const { p, t, cas } of [...autres.filter((a) => !grandes.includes(a)), ...lentisques.map((e) => ({ ...e, cas: -1 }))]) { v.set(...p).applyMatrix4(groupe.matrixWorld); this.proches.inscrire({ x: v.x, y: v.y, z: v.z, t, cas }); }
+    o.name = 'buissons'; o.receiveShadow = true; o.frustumCulled = false; details.add(o);
   }
 
   /** Broussailles : bouquets de feuilles semés sur les volumes d'origine, qu'ils remplacent. */
@@ -444,8 +459,8 @@ export class Realiste {
   }
 
   /** Ne garde que l'herbe proche de la caméra. */
-  suivre(oeil: THREE.Vector3) {
-    this.rues?.suivre(oeil);
+  suivre(cam: THREE.Camera) {
+    const oeil = cam.position; this.rues?.suivre(oeil); this.volumes?.suivre(cam);
     const a = this.ajouts.get(this.lieu); if (!a) return;
     const p = a.details.worldToLocal(oeil.clone()), loin = (this.level === 'haute' ? 22 : 9) + 3.5;
     for (const h of a.details.children) if (h instanceof THREE.InstancedMesh && h.name !== 'buissons') h.visible = h.boundingSphere!.center.distanceTo(p) < loin;
@@ -458,6 +473,7 @@ export class Realiste {
     this.changer(this.monde, this.echange);
     centre.value.copy(this.centres.get(id)!); this.lieu = id; sol.value = y; this.oeil.copy(this.ajouts.get(id)!.reflets ?? this.oeil.set(...oeil)); this.heure = -99;
     for (const [k, a] of this.ajouts) a.details.visible = k === id;
+    if (this.volumes) this.volumes.group.visible = true;
     this.rues!.group.visible = this.jardins.visible = true; for (const [k, a] of this.ajouts) for (const o of a.caches) o.visible = k !== id;
   }
   /** Revêtements de sol, dans ce mode : ceux du lieu, plus la chaussée et les trottoirs. */
@@ -465,10 +481,10 @@ export class Realiste {
   get mer() { return this.echange.get(this.mats.mer); }
   /** Vitres et façades vitrées, dans ce mode. */
   get vitres() { return new Set([...this.echange].filter(([de]) => de.userData.monde === 'facade' || de === this.mats.carreau).map(([, m]) => m)); }
-  retirer() { this.changer(this.monde, this.inverse); for (const a of this.ajouts.values()) { a.details.visible = false; for (const o of a.caches) o.visible = true; } this.jardins.visible = false; if (this.rues) this.rues.group.visible = false; }
+  retirer() { if (this.volumes) this.volumes.group.visible = false; this.changer(this.monde, this.inverse); for (const a of this.ajouts.values()) { a.details.visible = false; for (const o of a.caches) o.visible = true; } this.jardins.visible = false; if (this.rues) this.rues.group.visible = false; }
 
   /** Relève les volumes autour du lieu, pour ombrer rues, porches et cours. */
-  relever(renderer: THREE.WebGLRenderer, scene: THREE.Scene, plantes: THREE.Object3D, x: number, z: number) { const g = this.rues!.group; g.visible = this.jardins.visible = false; relever(renderer, scene, (o) => (o === this.monde || o.parent === this.monde) && o !== plantes && o.visible, x, z, sol.value); g.visible = this.jardins.visible = true; }
+  relever(renderer: THREE.WebGLRenderer, scene: THREE.Scene, plantes: THREE.Object3D, x: number, z: number) { const g = this.rues!.group, vol = this.volumes?.group, vu = !!vol?.visible; if (vol) vol.visible = false; g.visible = this.jardins.visible = false; relever(renderer, scene, (o) => (o === this.monde || o.parent === this.monde) && o !== plantes && o.visible, x, z, sol.value); g.visible = this.jardins.visible = true; if (vol) vol.visible = vu; }
 
   /** Habille la salle où l'on entre, sans salissures ; rend ses matières d'origine à celle que l'on quitte. */
   interieur(salle: THREE.Object3D | null, quittee?: THREE.Object3D) {

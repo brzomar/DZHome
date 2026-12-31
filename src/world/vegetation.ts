@@ -279,8 +279,10 @@ export class Vegetation {
   }
 
   private origine?: { bois: THREE.Material; plus: Map<string, { tronc?: THREE.BufferGeometry; loin?: THREE.BufferGeometry; futLoin?: THREE.BufferGeometry; vrai?: ReturnType<typeof arbreVrai>; avant: THREE.BufferGeometry; apres: THREE.BufferGeometry; feuille: THREE.MeshStandardMaterial }> };
+  /** Buissons des jardins, en coordonnées monde, pour leur donner du volume de près. */
+  arbustes() { return this.especes.filter((e) => e.kind === 'buisson').flatMap((e) => e.list.map((_, i) => ({ x: e.mats[i * 16 + 12], y: e.mats[i * 16 + 13], z: e.mats[i * 16 + 14], t: 1.9 * Math.hypot(e.mats[i * 16], e.mats[i * 16 + 2]), cas: -1 }))); }
   /** Écorces véritables et palmes plus fournies ; sans argument, retour à l'original. */
-  ecorces(r?: { ecorce: (k: Kind) => THREE.Material | undefined; feuillage: (k: Kind, m: THREE.MeshStandardMaterial) => THREE.Material; richesse: number; paille: string; flore?: (k: Kind | 'sauvage') => THREE.Material }) {
+  ecorces(r?: { ecorce: (k: Kind) => THREE.Material | undefined; feuillage: (k: Kind, m: THREE.MeshStandardMaterial) => THREE.Material; richesse: number; paille: string; flore?: (k: Kind | 'sauvage', pres?: boolean) => THREE.Material }) {
     this.herbe = r?.flore?.('sauvage'); this.habiller();
     this.paille = r?.paille ?? '#ffffff'; if (this.brins) (this.brins.m as THREE.MeshStandardMaterial).color.set(this.paille);
     const de = r?.ecorce; if (this.vrais !== !!r?.flore) { this.vrais = !!r?.flore; this.rangeEn.cle = ''; this.grassAt.set(1e9, 1e9); }
@@ -292,11 +294,11 @@ export class Vegetation {
         const g = feuilles.geometry, n = r!.richesse, tours: [number, number][] = !n ? [] : e.kind === 'palmier' ? [] : ([[1.1, 0.94], [2.3, 0.82]] as [number, number][]).slice(0, n);
         o.plus.set(cle, { avant: g, feuille: feuilles.material as THREE.MeshStandardMaterial, apres: tours.length ? mergeGeometries([g, ...tours.map(([a, k]) => g.clone().rotateY(a).scale(k, k * 1.02, k))]) : g });
       }
-      const p = o.plus.get(cle)!, flore = CASES[e.kind] && r?.flore;
+      const p = o.plus.get(cle)!, flore = CASES[e.kind] && r?.flore, enVolume = e.kind === 'buisson';
       if (flore) {
         p.vrai ??= arbreVrai(e.kind, e.variante, r!.richesse > 0); p.tronc ??= tronc.geometry; p.loin ??= e.loin[0].geometry; p.futLoin ??= e.loin[1]?.geometry;
         feuilles.geometry = p.vrai.leaf; tronc.geometry = p.vrai.wood; e.loin[0].geometry = p.vrai.loin; if (e.loin[1]) e.loin[1].geometry = VIDE;
-        const mf = flore(e.kind); feuilles.material = e.loin[0].material = mf; feuilles.customDepthMaterial = mf.userData.ombre; tronc.material = de?.(e.kind) ?? o.bois; continue;
+        const mf = flore(e.kind, enVolume); feuilles.material = e.loin[0].material = mf; feuilles.customDepthMaterial = mf.userData.ombre; tronc.material = de?.(e.kind) ?? o.bois; continue;
       }
       if (p.tronc) { feuilles.customDepthMaterial = undefined; tronc.geometry = p.tronc; e.loin[0].geometry = p.loin!; if (e.loin[1]) e.loin[1].geometry = p.futLoin!; }
       const f = r ? r.feuillage(e.kind, p.feuille) : p.feuille;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { fbm, hash2, smoothstep } from '../core/math';
 import { surRoche } from './falaises';
 import type { Heightmap } from './heightmap';
+import type { Arbuste } from './buissons';
 import { buissonVrai, sauvages } from './vegetation';
 
 /** Lentisque, ciste grisé, genêt sec, romarin, palmier nain : teintes appliquées à la même touffe photographiée. */
@@ -12,7 +13,7 @@ type Plante = { p: [number, number, number]; t: number; cas: number; n?: number 
 const ARBUSTES = [0, 1, 2, 3, 4, 0, 1, 3, 6, 5, 4, 3];
 
 /** Garrigue du Murdjadjo : arbustes bas, touffes et blocs calcaires semés sur les pentes de Santa Cruz, par secteurs que l'on masque au loin. */
-export function garrigue(hm: Heightmap, feuille: THREE.Material, sauvage: THREE.Material, roche: THREE.Material, pas: number, portee: number, herbes: number, libre: (x: number, z: number) => number) {
+export function garrigue(hm: Heightmap, feuille: THREE.Material, sauvage: THREE.Material, roche: THREE.Material, pas: number, portee: number, herbes: number, libre: (x: number, z: number) => number, inscrire: (a: Arbuste) => void) {
   const lots = new Map<string, { b: { p: [number, number, number]; t: number }[]; c: [number, number, number][]; r: number[][]; s: Plante[]; h: Plante[] }>(), neuf = () => ({ b: [], c: [], r: [], s: [], h: [] }), mer = (hm.city.relief.mer ?? -1e9) + 3;
   for (let gx = -410; gx < -92; gx += pas) for (let gz = -165; gz < 262; gz += pas) {
     const a = hash2(gx, gz, 51), b = hash2(gx, gz, 52), c = hash2(gx, gz, 53), d = hash2(gx, gz, 54), x = gx + (a - 0.5) * pas * 1.5, z = gz + (b - 0.5) * pas * 1.5, p = hm.slope(x, z);
@@ -36,10 +37,10 @@ export function garrigue(hm: Heightmap, feuille: THREE.Material, sauvage: THREE.
     const s = surRoche(hm, x, z), k = `${Math.floor(x / T)},${Math.floor(z / T)}`; if (!lots.has(k)) lots.set(k, neuf()); const l = lots.get(k)!;
     if (c > 0.965 && p < 0.6) { l.r.push([...s, 0.18 + a * a * 0.6, b]); continue; }
     const t = Math.min(place, 0.62 + c * c * 1.7 + Math.max(0, n) * 1.6), q = ESPECES[Math.floor(hash2(gx, gz, 55) * 0.999 * (t > 1.2 ? 2 : 5))], e = 0.82 + b * 0.36;
-    if (hash2(gx, gz, 56) < 0.62) { l.s.push({ p: [s[0], s[1] - 0.06 * t, s[2]], t: t * 1.35, cas: ((e) => (place < 3 && (e === 2 || e === 4) ? 3 : e))(ARBUSTES[Math.floor(hash2(gx, gz, 58) * 11.99)]), // de près, les longues tiges du ciste trahissent la photo
-        n: t > 1 ? 3 : 2 }); continue; }
+    if (hash2(gx, gz, 56) < 0.62) { l.s.push({ p: [s[0], s[1] - 0.06 * t, s[2]], t: t * 1.35, cas: ARBUSTES[Math.floor(hash2(gx, gz, 58) * 11.99)], n: t > 1 ? 3 : 2 }); continue; }
     l.b.push({ p: [s[0], s[1] - 0.1 * t, s[2]], t }); l.c.push([q[0] * e, q[1] * e, q[2] * e]);
   }
+  for (const { b, c, s } of lots.values()) { b.forEach(({ p, t }, i) => inscrire({ x: p[0], y: p[1], z: p[2], t, cas: -1, ton: c[i] })); for (const { p, t, cas } of s) inscrire({ x: p[0], y: p[1], z: p[2], t, cas }); }
   const group = new THREE.Group(); group.name = 'garrigue';
   for (const [k, { b, c, r, s, h }] of lots) {
     const [i, j] = k.split(',').map(Number), g = new THREE.Group(); g.userData.centre = [(i + 0.5) * T, (j + 0.5) * T]; group.add(g);

@@ -254,7 +254,7 @@ export class Game {
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
     if (!this.save.classique && this.city.id === 'oran' && !this.roches) { this.roches = falaises(this.hm, this.rendu!.terre(this.dehors), this.level === 'haute' ? 1.15 : 2.1); this.dehors.add(this.roches); }
-    if (this.roches && !this.maquis && this.rendu?.flore) { const [pas, portee, herbes] = ({ haute: [1.9, 420, 5], moyenne: [2.1, 330, 3], basse: [4.4, 65, 2] } as const)[this.level]; this.maquis = garrigue(this.hm, this.rendu.flore('buisson'), this.rendu.flore('sauvage'), this.rendu.terre(this.dehors), pas, portee, herbes, (x, z) => this.placeGarrigue(x, z)); this.dehors.add(this.maquis.group); }
+    if (this.roches && !this.maquis && this.rendu?.flore) { const [pas, portee, herbes] = ({ haute: [1.9, 420, 5], moyenne: [2.1, 330, 3], basse: [4.4, 65, 2] } as const)[this.level]; this.maquis = garrigue(this.hm, this.rendu.flore('buisson', true), this.rendu.flore('sauvage', true), this.rendu.terre(this.dehors), pas, portee, herbes, (x, z) => this.placeGarrigue(x, z), (a) => this.rendu!.proches.inscrire(a)); this.dehors.add(this.maquis.group); this.veg.arbustes().forEach((a) => this.rendu!.proches.inscrire(a)); }
     if (this.roches) this.roches.visible = !this.save.classique; if (this.maquis) this.maquis.group.visible = !this.save.classique;
     const r = this.save.classique ? null : this.rendu!;
     const etaitSoir = this.soir; this.soir?.retirer(); this.soir = null; this.sky.soir = 0; this.sky.photo = null;
@@ -287,7 +287,7 @@ export class Game {
     for (const [l, m] of this.landmarks) if (l !== sc && m.blocked(x, z, 2)) return 0;
     if (u > -36 && u < 43 && v > -38 && v < 32) return 0; if (u > 11 && u < 23 && v > 54 && v < 66) return 0;
     if (u > -36 && u < 43 && v < 68 && v > 0) { let d = 1e9; for (const [ax, az, bx, bz] of [[12, 28, 19.5, 37], [19.5, 37, 23, 44], [23, 44, 21.5, 51], [21.5, 51, 17, 58]]) { const t = Math.max(0, Math.min(1, ((u - ax) * (bx - ax) + (v - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2))); d = Math.min(d, Math.hypot(u - ax - t * (bx - ax), v - az - t * (bz - az))); } return d < 2.6 ? 0 : d < 4.5 ? 0.7 : 1.15; }
-    return u > -41 && u < 48 && v > -43 && v < 72 ? 2.9 : 3; // à portée de main : moins de 3
+    return 3;
   }
   /** Accorde l'exposition, et la salle visitée, au mode affiché. */
   private habiller() {
@@ -603,7 +603,7 @@ export class Game {
     const ici = this.lieu && this.landmarks.get(this.lieu);
     if (!this.dedans) for (const l of this.landmarks.values()) l.anime?.(this.elapsed, l === ici ? this.character.position : null);
     this.rames();
-    if (!this.dedans && !ciel && this.vrai) { this.vrai.suivre(this.cam.position); this.sky.alentours = this.vrai.refleter(this.pmrem, this.scene, this.hour, this.sky.dir, this.sky.ciel); }
+    if (!this.dedans && !ciel && this.vrai) { this.vrai.suivre(this.cam); this.sky.alentours = this.vrai.refleter(this.pmrem, this.scene, this.hour, this.sky.dir, this.sky.ciel); }
     this.signaler();
     this.ecouter(dt);
     const haut = ciel || this.aerien.vol > 0.35;
