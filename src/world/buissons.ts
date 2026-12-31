@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { PORTS, tiges } from '../landmarks/plantes';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { PORTS, tiges, type Port } from '../landmarks/plantes';
 
 /** Un arbuste photographié : pied et largeur, en mètres monde ; `cas` : rang dans la planche garrigue-1, ou -1 pour un lentisque de la planche flore-1. */
 export interface Arbuste { x: number; y: number; z: number; t: number; cas: number; ton?: [number, number, number] }
@@ -23,6 +24,9 @@ export const fondu = (d: number, volume: boolean, si = 'true') => ({
       float rangP = fract(sin(dot(caseP, vec2(12.99, 78.23))) * 437.58), resteP = 1. - smoothstep(.3 + rangP * .4, .6 + rangP * .4, (${d.toFixed(1)} - vPres) / ${BANDE}), rayonP = resteP * .8 - length(fract(toufP) - .5); diffuseColor.a *= smoothstep(-.04, .04, rayonP); }`)),
 });
 
+/** Un arbuste modèle de largeur `t`, avec son feuillage du pied s'il en a un. */
+const gabarit = (t: number, fin: number, graine: number, port: Port): THREE.BufferGeometry => { const g = tiges([{ p: [0, 0, 0], t }], fin, graine, port); return port.dessous ? mergeGeometries([g, gabarit(t, fin, graine + 1, port.dessous)]) : g; };
+
 /** Arbustes en volume autour du visiteur : quelques gabarits par essence, reposés là où sont les photos les plus proches. */
 export class BuissonsProches {
   readonly group = new THREE.Group();
@@ -34,7 +38,7 @@ export class BuissonsProches {
 
   private lot(port: number, g: number) {
     const k = `${port}-${g}`; let m = this.lots.get(k);
-    if (!m) { m = new THREE.InstancedMesh(tiges([{ p: [0, 0, 0], t: GABARITS[g] }], this.fin, port * 7 + g, PORTS[port]), this.matiere, 48); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.lots.set(k, m); this.group.add(m); }
+    if (!m) { m = new THREE.InstancedMesh(gabarit(GABARITS[g], this.fin, port * 7 + g, PORTS[port]), this.matiere, 48); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); this.lots.set(k, m); this.group.add(m); }
     return m;
   }
 

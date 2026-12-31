@@ -76,7 +76,7 @@ export function penombre(plantes: { x: number; z: number; r: number }[], sol: (x
 }
 
 /** Port d'un arbuste, en proportion de sa largeur : hauteur, ouverture des tiges, écart des pieds ; nombre de tiges et de rameaux ; écart entre feuilles et longueur de feuille en mètres, largeur de la feuille ; part de tige nue ; couleur des feuilles, et celle des jeunes pousses en plus. */
-export interface Port { haut: number; ouvert: number; pied: number; tiges: number; rameaux: number; pas: number; l: number; w: number; nu: number; c: [number, number, number]; pousse: [number, number, number]; /** Feuilles menues : moins de facettes. */ menu?: boolean }
+export interface Port { haut: number; ouvert: number; pied: number; tiges: number; rameaux: number; pas: number; l: number; w: number; nu: number; c: [number, number, number]; pousse: [number, number, number]; /** Feuilles menues : moins de facettes. */ menu?: boolean; /** Feuilles plaquées contre la tige : part de l'écart habituel. */ serre?: number; /** Second feuillage mêlé au premier : feuilles du pied, sous les épis, puis cœur sombre. */ dessous?: Port }
 const CISTE: Port = { haut: 0.95, ouvert: 0.72, pied: 0.16, tiges: 1, rameaux: 1, pas: 0.052, l: 0.105, w: 0.2, nu: 0.05, c: [0.085, 0.17, 0.04], pousse: [0.17, 0.13, 0.02] };
 const ROMARIN: Port = { haut: 0.68, ouvert: 0.62, pied: 0.36, tiges: 2.1, rameaux: 1.5, pas: 0.021, l: 0.092, w: 0.1, nu: 0.1, c: [0.085, 0.115, 0.03], pousse: [0.1, 0.09, 0], menu: true };
 /** Dans l'ordre : lentisque, puis les cases 0 à 6 de la planche garrigue-1 (romarins, ciste, arbousier, ciste, nerprun, genêt). */
@@ -85,7 +85,11 @@ export const PORTS: Port[] = [
   ROMARIN, { ...ROMARIN, haut: 0.75, ouvert: 0.5 }, CISTE,
   { haut: 0.66, ouvert: 1.05, pied: 0.3, tiges: 1.8, rameaux: 1.8, pas: 0.032, l: 0.074, w: 0.31, nu: 0.05, c: [0.24, 0.25, 0.12], pousse: [0.12, 0.1, 0.04], menu: true },
   { ...CISTE, haut: 0.85 }, { haut: 0.72, ouvert: 0.8, pied: 0.2, tiges: 1.4, rameaux: 1.5, pas: 0.045, l: 0.09, w: 0.4, nu: 0.06, c: [0.13, 0.25, 0.035], pousse: [0.1, 0.12, 0], menu: true },
-  { ...ROMARIN, haut: 0.62, ouvert: 0.55, pas: 0.024, l: 0.07, w: 0.17, c: [0.14, 0.13, 0.035], pousse: [0.24, 0.17, 0] },
+  // Genêt : épis dressés et serrés, blonds au bout, au-dessus d'un pied de feuilles rondes jaune-vert.
+  { haut: 0.45, ouvert: 0.46, pied: 0.33, tiges: 3.8, rameaux: 0.6, pas: 0.026, l: 0.098, w: 0.1, nu: 0, serre: 0.55, c: [0.17, 0.165, 0.025], pousse: [0.55, 0.52, 0.09], menu: true,
+    dessous: { haut: 0.34, ouvert: 0.9, pied: 0.34, tiges: 1.5, rameaux: 1, pas: 0.036, l: 0.055, w: 0.42, nu: 0.3, c: [0.31, 0.36, 0.03], pousse: [0.14, 0.14, 0], menu: true,
+      // Le cœur : de longues feuilles sombres, peu nombreuses, qui bouchent les jours.
+      dessous: { haut: 0.31, ouvert: 0.5, pied: 0.31, tiges: 2.2, rameaux: 0, pas: 0.034, l: 0.125, w: 0.15, nu: 0, serre: 0.8, c: [0.05, 0.044, 0.012], pousse: [0.05, 0.05, 0.01], menu: true } } },
 ];
 /** Contour des feuilles, découpé au pixel dans un losange plus grand qu'elles : courbe de près comme de loin, sans facettes en plus. `vLong` : le long (0 à 1 dans la feuille) et en travers (-1 à 1) ; le long est décalé de -10 par forme : feuille, bractée, feuille ronde, pétale. */
 export const limbe = (retrait = '0.') => `float formeL = vLong.x < 1.5 ? floor((2. - vLong.x) * .1) : 0., uL = vLong.x + 10. * formeL, vL = abs(vLong.y), bordL = (formeL > 1.5 ? 1. - length(vec2(uL * 2. - 1., vL)) : 2.6 * sqrt(max(uL, 0.)) * (1. - uL) + min(uL, 0.) * 4. - vL) - (${retrait}), pasL = max(fwidth(bordL), 1e-4);
@@ -105,7 +109,7 @@ export function tiges(plantes: { p: [number, number, number]; t: number }[], fin
       const M = Math.ceil((L * (1 - nu)) / pas); let tour = r() * 6;
       for (let m = 0; m <= M; m++) {
         const u = nu + (1 - nu) * (m / M), f = Math.min(N - 1e-3, u * N), i = Math.floor(f), q = axe[i].clone().lerp(axe[i + 1], f - i), s = sens[i], a = new V(1, 0, 0).cross(s).normalize(), b = a.clone().cross(s); tour += 2.4 + (r() - 0.5) * 0.5;
-        const hors = a.multiplyScalar(Math.cos(tour)).addScaledVector(b, Math.sin(tour)), o = m === M ? 0.15 : 0.55 + 0.55 * (1 - u) + (r() - 0.5) * 0.3, long = s.clone().multiplyScalar(Math.cos(o)).addScaledVector(hors, Math.sin(o)).normalize(), trav = long.clone().cross(s).normalize(); if (trav.lengthSq() < 0.5) trav.crossVectors(long, hors).normalize();
+        const hors = a.multiplyScalar(Math.cos(tour)).addScaledVector(b, Math.sin(tour)), o = m === M ? 0.15 : (0.55 + 0.55 * (1 - u) + (r() - 0.5) * 0.3) * (port.serre ?? 1), long = s.clone().multiplyScalar(Math.cos(o)).addScaledVector(hors, Math.sin(o)).normalize(), trav = long.clone().cross(s).normalize(); if (trav.lengthSq() < 0.5) trav.crossVectors(long, hors).normalize();
         const haut = trav.clone().cross(long).normalize(); if (haut.dot(s) < 0) { haut.negate(); }
         const l = port.l * (1 + r() * 0.48) * (1 - 0.35 * u ** 4) * [1.45, port.menu ? 1.32 : 1.2, port.menu ? 1.28 : 1][fin], w = l * port.w, plie = 0.34, jeune = Math.max(0, u - 0.72) * 2.6, g = r(), base = q.clone().addScaledVector(long, 0.012), dehors = q.clone().sub(centre).normalize();
         const c = port.c.map((k, i) => k * (0.95 + 0.5 * g) + port.pousse[i] * jeune), lum = 0.4 + 0.6 * Math.min(1, Math.hypot(q.x - pied.x, (q.y - pied.y) * 0.8, q.z - pied.z) / (H * 0.62));
