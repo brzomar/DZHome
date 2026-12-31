@@ -138,14 +138,22 @@ function stipe() {
 /** Case de l'atlas de plantes photographiées, 4 × 4 : colonne et rangée depuis le haut. */
 const CASES: Partial<Record<Kind, [number, number[]]>> = { pin: [0, [0, 1]], feuillu: [1, [2]], olive: [1, [3]], oranger: [1, [2]], buisson: [2, []] };
 /** Cartes de feuillage toujours tournées vers l'œil : centre, coin, puis normale « en boule ». */
-function touffes(l: { p: [number, number, number]; t: number; h?: number; cas: [number, number]; roule: number; clair: number; n: [number, number, number] }[]) {
+function touffes(l: { p: [number, number, number]; t: number; h?: number; cas: [number, number]; roule: number; clair: number; ton?: number[]; n: [number, number, number] }[]) {
   const pos: number[] = [], coin: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = [];
-  l.forEach((c, i) => { const s = Math.sin(c.roule), k = Math.cos(c.roule), d = Math.hypot(...c.n) || 1; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = (a * c.t) / 2, y = (b * (c.h ?? c.t)) / 2; pos.push(...c.p); coin.push(x * k - y * s, x * s + y * k); nor.push(...c.n.map((e) => e / d)); uv.push((c.cas[0] + 0.5 + a * 0.496) / 4, 1 - (c.cas[1] + 0.5 - b * 0.496) / 4); col.push(c.clair, c.clair, c.clair); } ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
+  l.forEach((c, i) => { const s = Math.sin(c.roule), k = Math.cos(c.roule), d = Math.hypot(...c.n) || 1; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = (a * c.t) / 2, y = (b * (c.h ?? c.t)) / 2; pos.push(...c.p); coin.push(x * k - y * s, x * s + y * k); nor.push(...c.n.map((e) => e / d)); uv.push((c.cas[0] + 0.5 + a * 0.496) / 4, 1 - (c.cas[1] + 0.5 - b * 0.496) / 4); col.push(...(c.ton ?? [1, 1, 1]).map((e) => e * c.clair)); } ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
   const g = new THREE.BufferGeometry(); for (const [n, a, q] of [['position', pos, 3], ['aCoin', coin, 2], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, q)); g.setIndex(ix); return g;
 }
 /** Buisson isolé, posé en `p` : plusieurs plants vus de face, serrés les uns contre les autres. */
 export function buissonVrai(l: { p: [number, number, number]; t: number }[], graine = 5) {
   const r = rng(graine); return touffes(l.flatMap(({ p, t }) => [0, 1, 2].map((i) => { const a = i * 2.1 + r() * 2, d = t * 0.3, e = t * (0.8 + r() * 0.35) * (i ? 0.8 : 1); return { p: [p[0] + Math.cos(a) * d, p[1] + e * 0.44, p[2] + Math.sin(a) * d] as [number, number, number], t: e * 1.15, h: e, cas: [Math.floor(r() * 4), 2] as [number, number], roule: 0, clair: 0.8 + r() * 0.3, n: [Math.cos(a) * 0.4, 1, Math.sin(a) * 0.4] as [number, number, number] }; })));
+}
+/** Planche garrigue-1 : hauteur sur largeur de chaque case, rangée par rangée (arbustes, arbustes, herbes et fleurs, gazon). */
+const ELANCE = [0.47, 0.54, 0.82, 0.51, 0.71, 0.77, 0.52, 0.41, 0.62, 0.73, 0.66, 0.66, 0.26, 0.27, 0.31, 0.32];
+/** Correction de teinte des cases photographiées trop sombres : romarin gris-vert, ciste, genêt. */
+const TONS: Record<number, number[]> = { 0: [2, 2.75, 2.7], 1: [1.8, 2.5, 2.1], 2: [1.15, 1.35, 1.1], 4: [1.45, 1.75, 1.35], 5: [0.72, 0.8, 0.7], 6: [1.5, 1.75, 1], 8: [0.92, 1.08, 1.3], 9: [0.86, 1.08, 1.45] };
+/** Plantes sauvages photographiées : `t` est la largeur, `cas` le rang dans la planche, `n` le nombre de plants serrés. */
+export function sauvages(l: { p: [number, number, number]; t: number; cas: number; n?: number; clair?: number }[], graine = 9) {
+  const r = rng(graine); return touffes(l.flatMap(({ p, t, cas, n = 1, clair = 1 }) => Array.from({ length: n }, (_, i) => { const a = i * 2.4 + r() * 2, d = n > 1 ? t * 0.24 : 0, e = t * (i ? 0.78 : 1) * (0.9 + r() * 0.2), h = e * ELANCE[cas] * (0.9 + r() * 0.25) * (cas < 4 ? 1.35 : cas > 11 ? 1.7 : 1); return { p: [p[0] + Math.cos(a) * d, p[1] + h * 0.42, p[2] + Math.sin(a) * d] as [number, number, number], t: e, h, cas: [cas % 4, Math.floor(cas / 4)] as [number, number], roule: 0, ton: TONS[cas], clair: clair * (0.82 + r() * 0.32), n: [Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35] as [number, number, number] }; })));
 }
 /** Arbre réaliste : bois ramifié, touffes photographiées, et silhouette d'une seule carte pour le lointain. */
 function arbreVrai(k: Kind, variante: number, fin: boolean) {
@@ -166,14 +174,14 @@ export function face(mat: THREE.Material, vent = '.006') {
     s.vertexShader = 'uniform float uWind; attribute vec2 aCoin;\n' + s.vertexShader.replace('#include <begin_vertex>', `
       vec3 transformed = position;
       #ifdef USE_INSTANCING
-        mat3 rotF = mat3(instanceMatrix); vec3 lieuF = instanceMatrix[3].xyz;
+        mat3 rotF = mat3(instanceMatrix); vec3 lieuF = instanceMatrix[3].xyz; float brasF = position.y;
       #else
-        mat3 rotF = mat3(1.); vec3 lieuF = position;
+        mat3 rotF = mat3(1.); vec3 lieuF = position; float brasF = max(0., aCoin.y); // et non l'altitude, qui ferait glisser les buissons de la montagne
       #endif
       vec3 coteF = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), hautF = normalize(mix(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), vec3(0., 1., 0.), .55));
       float eF = dot(rotF[1], rotF[1]), wF = sin(uWind * 1.3 + lieuF.x * .13 + position.x) + .5 * sin(uWind * 2.7 + position.z * 1.7 + lieuF.z);
       transformed += transpose(mat3(modelMatrix) * rotF) * (coteF * aCoin.x + hautF * (aCoin.y + wF * .02)) / sqrt(eF) * smoothstep(.7, 2., distance(cameraPosition, (modelMatrix * vec4(rotF * position + (lieuF == position ? vec3(0.) : lieuF), 1.)).xyz));
-      transformed.xz += wF * position.y * ${vent};`);
+      transformed.xz += wF * brasF * ${vent};`);
     // La couverture se conserve quand la carte s'éloigne.
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <map_fragment>', `diffuseColor *= texture2D(map, vMapUv, -1.1);
       vec2 finF = max(fwidth(vMapUv), vec2(1e-6)) * 1024.; diffuseColor.a *= 1. + max(0., .5 * log2(dot(finF, finF))) * .03;
@@ -272,8 +280,9 @@ export class Vegetation {
 
   private origine?: { bois: THREE.Material; plus: Map<string, { tronc?: THREE.BufferGeometry; loin?: THREE.BufferGeometry; futLoin?: THREE.BufferGeometry; vrai?: ReturnType<typeof arbreVrai>; avant: THREE.BufferGeometry; apres: THREE.BufferGeometry; feuille: THREE.MeshStandardMaterial }> };
   /** Écorces véritables et palmes plus fournies ; sans argument, retour à l'original. */
-  ecorces(r?: { ecorce: (k: Kind) => THREE.Material | undefined; feuillage: (k: Kind, m: THREE.MeshStandardMaterial) => THREE.Material; richesse: number; paille: string; flore?: (k: Kind) => THREE.Material }) {
-    this.paille = r?.paille ?? '#ffffff'; if (this.grass) (this.grass.material as THREE.MeshStandardMaterial).color.set(this.paille);
+  ecorces(r?: { ecorce: (k: Kind) => THREE.Material | undefined; feuillage: (k: Kind, m: THREE.MeshStandardMaterial) => THREE.Material; richesse: number; paille: string; flore?: (k: Kind | 'sauvage') => THREE.Material }) {
+    this.herbe = r?.flore?.('sauvage'); this.habiller();
+    this.paille = r?.paille ?? '#ffffff'; if (this.brins) (this.brins.m as THREE.MeshStandardMaterial).color.set(this.paille);
     const de = r?.ecorce; if (this.vrais !== !!r?.flore) { this.vrais = !!r?.flore; this.rangeEn.cle = ''; this.grassAt.set(1e9, 1e9); }
     if (!de && !this.origine) return;
     for (const e of this.especes) {
@@ -294,6 +303,14 @@ export class Vegetation {
       feuilles.geometry = r ? p.apres : p.avant; feuilles.material = f; e.loin[0].material = f;
       tronc.material = de?.(e.kind) ?? o.bois; if (e.loin[1]) e.loin[1].material = tronc.material;
     }
+  }
+
+  private herbe?: THREE.Material; private brins?: { g: THREE.BufferGeometry; m: THREE.Material };
+  /** Herbe folle : graminées photographiées en mode réaliste, brins dessinés sinon. */
+  private habiller() {
+    if (!this.grass || !this.brins) return;
+    if (this.herbe && this.grass.material !== this.herbe) { this.grass.geometry = sauvages([{ p: [0, 0, 0], t: 0.62, cas: 8 }, { p: [0.42, 0, 0.18], t: 0.5, cas: 10 }, { p: [-0.2, 0, 0.44], t: 0.55, cas: 9 }], 12); this.grass.material = this.herbe; this.grassAt.set(1e9, 1e9); }
+    else if (!this.herbe && this.grass.material !== this.brins.m) { this.grass.geometry.dispose(); this.grass.geometry = this.brins.g; this.grass.material = this.brins.m; this.grassAt.set(1e9, 1e9); }
   }
 
   setGrass(count: number, radius: number) {
@@ -318,7 +335,7 @@ export class Vegetation {
     mat.color.set(this.paille);
     this.grass.frustumCulled = false;
     this.grass.receiveShadow = true;
-    this.group.add(this.grass);
+    this.group.add(this.grass); this.brins = { g, m: mat }; this.habiller();
   }
 
   /** `ciel` : vue aérienne, tous les arbres en version légère et sans herbe. */
@@ -359,9 +376,9 @@ export class Vegetation {
       const dens = fbm(x / 19, z / 19, 2, 301);
       if (dens < -0.22 + a * 0.3 || this.hm.distToRoad(x, z) < 1.2 || this.hm.urban(x, z) > 0.55 || this.hm.slope(x, z) > 0.8 || this.blocked(x, z, 0.4)) continue;
       const k = (0.65 + b * 0.8) * (1 - (d / R) ** 4);
-      m.compose(v.set(x, this.hm.height(x, z) - 0.02, z), q.setFromAxisAngle(Y, a * 6.28), s.set(k, k * (this.vrais ? 1.4 : 1), k));
+      m.compose(v.set(x, this.hm.height(x, z) - 0.02, z), q.setFromAxisAngle(Y, a * 6.28), s.set(k, k, k));
       this.grass.setMatrixAt(n, m);
-      this.grass.setColorAt(n, c.setHSL(0.13 + dens * 0.07 + b * 0.02, 0.36, 0.3 + a * 0.12));
+      this.grass.setColorAt(n, this.herbe ? c.setRGB(1 - dens * 0.5, 0.95 + dens * 0.25, 0.85).multiplyScalar(0.75 + a * 0.4) : c.setHSL(0.13 + dens * 0.07 + b * 0.02, 0.36, 0.3 + a * 0.12));
       n++;
     }
     this.grass.count = n;

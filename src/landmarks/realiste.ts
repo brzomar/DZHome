@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng } from '../core/math';
+import { fbm, rng } from '../core/math';
 import type { Level } from '../core/quality';
 import { EMBRASURE, PIECE_VILLE, RIDEAUX, ombrer, relever, sansCiel, soleil } from './ambiance';
 import { moulures, type Rues } from '../world/moulures';
 import type { Town } from '../world/town';
 import { leafTex } from '../world/textures';
-import { brise, buissonVrai, face, type Kind } from '../world/vegetation';
+import { brise, buissonVrai, face, type Kind, sauvages } from '../world/vegetation';
 import { TILE, type MatKey, type Materials } from './kit';
 import type { Landmark } from './types';
 import { massifs } from './oran/massifs';
@@ -118,7 +118,7 @@ const PLIS = `float plisR(vec2 u){ return texture2D(uBruit, u * vec2(3., 1.2) + 
   ${TOMBE}
   vec3 froisser(vec3 n, float h, vec3 p, float f){ vec3 a = dFdx(p), b = dFdy(p), r1 = cross(b, n), r2 = cross(n, a); float d = dot(a, r1) * f; vec3 g = sign(d) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(d) * n - g); }\n`;
 /** Sol naturel : photo de terre à deux échelles, et roche projetée sur les pentes, sans étirement. */
-function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: THREE.Texture | null, maquis: boolean) {
+function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: THREE.Texture | null, maquis: boolean, leger: boolean) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uRoche = { value: roche }; if (relief) s.uniforms.uRelief = { value: relief }; s.uniforms.uMS = { value: new THREE.Vector3(...TEINTES.rocky_trail) }; s.uniforms.uMR = { value: new THREE.Vector3(...TEINTES.rock_face_03) };
     s.vertexShader = 'varying vec3 vPente;\n' + MONDE.sommet(s.vertexShader).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vPente = objectNormal;');
@@ -126,16 +126,16 @@ function terrain(m: THREE.MeshStandardMaterial, roche: THREE.Texture, relief: TH
       vec4 parois(sampler2D t, float e){ return texture2D(t, vec2(vMonde.z, vMonde.y) / e) * axeR.x + texture2D(t, vec2(vMonde.x, vMonde.y) / e) * axeR.y; }\n` + s.fragmentShader.replace('#include <map_fragment>', `
       vec3 nP = normalize(vPente); rocR = smoothstep(.1, .3, 1. - nP.y); axeR = pow(abs(nP.xz), vec2(3.)); axeR /= axeR.x + axeR.y + 1e-4;
       vec3 terreR = texture2D(map, vMapUv).rgb / uMS; terreR = mix(terreR, vec3(1.), smoothstep(25., 120., -(viewMatrix * vec4(vMonde, 1.)).z) * .6) * mix(vec3(1.), texture2D(map, vMapUv.yx * .061 + .31).rgb / uMS, .6);
-      vec3 rocheR = mix(vec3(1.), parois(uRoche, 4.).rgb / uMR, .75) * mix(vec3(1.), parois(uRoche, 46.).rgb / uMR, .7);
+      vec3 rocheR = mix(vec3(1.), parois(uRoche, 4.).rgb / uMR, .75) * mix(vec3(1.), parois(uRoche, 46.).rgb / uMR, .7); float presR = ${maquis ? '1. - smoothstep(8., 40., -(viewMatrix * vec4(vMonde, 1.)).z)' : '0.'}; if (presR > 0. && rocR > .01) rocheR *= mix(vec3(1.), parois(uRoche, 1.1).rgb / uMR, .8 * presR);
       diffuseColor.rgb *= mix(terreR, rocheR, rocR) * vec3(.57, .6, .585);${maquis ? `
       { float nM = texture2D(map, vMapUv * .019 + .37).g / uMS.g + .35 * texture2D(map, vMapUv * .11).g / uMS.g; diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.93, .98, .95), vec3(.62, .82, .5), smoothstep(1.12, 1.5, nM)), smoothstep(-130., -175., vMonde.x) * (1. - rocR * .6)); }
-      { float dT = distance(vMonde, cameraPosition); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .088, .036) * (.55 + .9 * dot(rocheR, vec3(.333))), smoothstep(-165., -215., vMonde.x) * smoothstep(120., 420., dT) * .8); }` : ''}`); if (relief) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `vec3 lisseR = normal;
+      { float dT = distance(vMonde, cameraPosition); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .088, .036) * (.55 + .9 * dot(rocheR, vec3(.333))), smoothstep(-165., -215., vMonde.x) * smoothstep(120., 420., dT) * .8); }` : ''}`); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', !relief ? '#include <normal_fragment_maps>' : `vec3 lisseR = normal;
       #include <normal_fragment_maps>
-      vec2 bR = (parois(uRelief, 4.).xy * 2. - 1.) * 1.1 + (parois(uRelief, 46.).xy * 2. - 1.) * 1.2;
+      vec2 bR = (parois(uRelief, ${leger ? '2.6' : '4.'}).xy * 2. - 1.) * 1.1;${leger ? '' : ' bR += (parois(uRelief, 46.).xy * 2. - 1.) * 1.2;'}${maquis && !leger ? ' if (presR > 0.) bR += (parois(uRelief, 1.1).xy * 2. - 1.) * .9 * presR;' : ''}
       normal = normalize(mix(normal, lisseR + (viewMatrix * vec4(bR.x * axeR.y, bR.y, bR.x * axeR.x, 0.)).xyz, rocR));`);
     ombrer(s, 'nP');
   };
-  m.customProgramCacheKey = () => (relief ? 'terrain' : 'terrain-leger') + (maquis ? '-maquis' : '');
+  m.customProgramCacheKey = () => (relief ? 'terrain' : 'terrain-plat') + (leger ? '-leger' : '') + (maquis ? '-maquis' : '');
 }
 /** Ombre douce, lueurs et brume du soir, sans usure. */
 function ombreSeule(m: THREE.Material) { m.onBeforeCompile = (s) => { s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'normalize(cross(dFdx(vMonde), dFdy(vMonde)))'); }; m.customProgramCacheKey = () => 'ombre-seule'; }
@@ -201,12 +201,12 @@ export class Realiste {
     return this.feuilles.get(de)!;
   };
   /** Plantes photographiées, à Oran : une même image pour les touffes, les buissons et les silhouettes lointaines. */
-  private planche?: THREE.Texture; private flores = new Map<string, THREE.MeshStandardMaterial>();
+  private planche?: THREE.Texture; private planche2?: THREE.Texture; private flores = new Map<string, THREE.MeshStandardMaterial>();
   get flore() {
-    const t = this.planche; if (!t) return undefined;
-    return (k: Kind) => {
-      const cle = k === 'pin' ? 'pin' : k === 'olive' ? 'olive' : k === 'buisson' ? 'buisson' : 'feuille'; if (this.flores.has(cle)) return this.flores.get(cle)!;
-      const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: this.level === 'haute' ? 0.12 : 0.5, alphaToCoverage: this.level === 'haute', side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 }); m.color.setRGB(...({ pin: [2.1, 2.75, 1.95], olive: [1.9, 2.3, 2.1], buisson: [1.1, 1.5, 1.15], feuille: [1.5, 2.25, 1.6] } as Record<string, [number, number, number]>)[cle]);
+    const p1 = this.planche, p2 = this.planche2; if (!p1 || !p2) return undefined;
+    return (k: Kind | 'sauvage' | 'gazon') => {
+      const t = k === 'sauvage' || k === 'gazon' ? p2 : p1, cle = k === 'sauvage' || k === 'gazon' ? k : k === 'pin' ? 'pin' : k === 'olive' ? 'olive' : k === 'buisson' ? 'buisson' : 'feuille'; if (this.flores.has(cle)) return this.flores.get(cle)!;
+      const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: this.level === 'haute' ? 0.12 : cle === 'gazon' ? 0.74 : 0.5, alphaToCoverage: this.level === 'haute', side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 }); m.color.setRGB(...({ pin: [2.1, 2.75, 1.95], olive: [1.9, 2.3, 2.1], buisson: [1.1, 1.5, 1.15], sauvage: [1.45, 1.6, 1.4], gazon: [2.3, 2.5, 1.35], feuille: [1.5, 2.25, 1.6] } as Record<string, [number, number, number]>)[cle]);
       face(m); const avant = m.onBeforeCompile;
       m.onBeforeCompile = (s, r) => { avant(s, r); s.vertexShader = MONDE.sommet(s.vertexShader); s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .1; reflectedLight.indirectSpecular *= .2;
           #if NUM_DIR_LIGHTS > 0
@@ -247,8 +247,8 @@ export class Realiste {
       Object.defineProperty(m, 'emissiveIntensity', { get: () => de.emissiveIntensity, set: () => {} });
       m.envMapIntensity = 1; this.miroirs.add(m); user(m, 0.7, { photo: await this.photo('plastered_wall', 'diff'), moyenne: TEINTES.plastered_wall });
     } else if (k === 'terrain') {
-      const [map, normalMap, roche, relief] = await Promise.all([this.photo('rocky_trail', 'diff', false), this.photo('rocky_trail', 'nor', false), this.photo('rock_face_03', 'diff', false), this.level === 'haute' ? this.photo('rock_face_03', 'nor', false) : null]);
-      m.map = map.clone(); m.normalMap = normalMap.clone(); for (const t of [m.map, m.normalMap]) t.repeat.setScalar(7 / METRES.rocky_trail); m.bumpMap = null; terrain(m, roche, relief, this.cite === 'oran');
+      const [map, normalMap, roche, relief] = await Promise.all([this.photo('rocky_trail', 'diff', false), this.photo('rocky_trail', 'nor', false), this.photo('rock_face_03', 'diff', false), this.level === 'haute' || (this.level === 'moyenne' && this.cite === 'oran') ? this.photo('rock_face_03', 'nor', false) : null]);
+      m.map = map.clone(); m.normalMap = normalMap.clone(); for (const t of [m.map, m.normalMap]) t.repeat.setScalar(7 / METRES.rocky_trail); m.bumpMap = null; terrain(m, roche, relief, this.cite === 'oran', this.level !== 'haute');
     } else {
       const [id, teinte, taille] = ({ asphalte: ['asphalt_02', '#6b625b', 5], trottoir: ['floor_pavement', '#aa9b86', 5], pave: ['patterned_cobblestone', '#8d8172', 5], terre: ['rocky_trail', '#b39a78', 5], toit: ['clay_roof_tiles_02', '#a8613f', 2.6] } as Record<string, [Photo, string, number]>)[k];
       await this.regler(m, id, teinte, taille / METRES[id], 1, id !== 'rocky_trail' && id !== 'clay_roof_tiles_02'); user(m, 0.5);
@@ -278,7 +278,7 @@ export class Realiste {
       else if (!cle && m instanceof THREE.MeshStandardMaterial && m.map && m.roughnessMap) { const p = physique(m, { clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 1 }); this.miroirs.add(p); this.poser(m, p); }
     }
     for (const t of new Set(lieu.trees.map((a) => a.kind))) taches.push(this.tronc(t === 'palmier' ? 'palm_tree_bark' : 'pine_bark'));
-    if (this.cite === 'oran' && !this.planche) taches.push(new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}matieres/flore-1-${this.level === 'haute' ? 2048 : 1024}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.level === 'haute' ? 4 : 1; this.planche = t; }));
+    if (this.cite === 'oran' && !this.planche) taches.push(new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}matieres/flore-1-${this.level === 'haute' ? 2048 : 1024}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.level === 'haute' ? 4 : 1; this.planche = t; }), new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}matieres/garrigue-1-${this.level === 'haute' ? 2048 : 1024}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.level === 'haute' ? 4 : 1; this.planche2 = t; }));
     taches.push(this.photo('rough_linen', 'nor').then((t) => { this.trame = t; }));
     await Promise.all(taches);
     if (!this.rues) {
@@ -350,7 +350,9 @@ export class Realiste {
       for (const n of (m.userData.parts as number[] | undefined) ?? [p.count]) { b.makeEmpty(); for (let i = i0; i < i0 + n; i++) b.expandByPoint(v.fromBufferAttribute(p, i)); i0 += n; const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), t = Math.max(s.x, s.y, s.z); l.push({ p: [c.x, b.min.y + s.y * 0.12, c.z], t: Math.min(2.6, Math.max(0.55, t * 1.25)) }); }
     });
     if (!l.length) return;
-    const o = new THREE.Mesh(buissonVrai(l), this.flore!('buisson')); o.name = 'buissons'; o.receiveShadow = true; o.frustumCulled = false; details.add(o);
+    // Une plante sur deux vient de la nouvelle planche : romarins, cistes et arbousiers parmi les lentisques.
+    const autres = l.filter((_, i) => i % 2), w = new THREE.Mesh(sauvages(autres.map(({ p, t }, i) => ({ p, t: t * 1.3, cas: [3, 0, 2, 4, 1, 3][i % 6], n: 3 }))), this.flore!('sauvage')); w.name = 'buissons'; w.receiveShadow = true; w.frustumCulled = false; if (autres.length) details.add(w);
+    const o = new THREE.Mesh(buissonVrai(l.filter((_, i) => !(i % 2))), this.flore!('buisson')); o.name = 'buissons'; o.receiveShadow = true; o.frustumCulled = false; details.add(o);
   }
 
   /** Broussailles : bouquets de feuilles semés sur les volumes d'origine, qu'ils remplacent. */
@@ -378,14 +380,16 @@ export class Realiste {
     const r = rng(303), pos: number[] = [], nor: number[] = [], col: number[] = [], places = new Map<string, number[]>(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
     groupe.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh || (this.inverse.get(m.material as THREE.Material) ?? m.material) !== this.mats.gazon) return;
-      const p = m.geometry.getAttribute('position');
-      for (let i = 0; i < p.count; i += 3) {
-        a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); n.crossVectors(b, c); const aire = n.length() / 2;
+      const p = m.geometry.getAttribute('position'), ix = this.cite === 'oran' ? m.geometry.index : null, I = (i: number) => (ix ? ix.getX(i) : i);
+      for (let i = 0; i < (ix ? ix.count : p.count); i += 3) {
+        a.fromBufferAttribute(p, I(i)); b.fromBufferAttribute(p, I(i + 1)).sub(a); c.fromBufferAttribute(p, I(i + 2)).sub(a); n.crossVectors(b, c); const aire = n.length() / 2;
         if (aire < 1e-4 || n.y / (aire * 2) < 0.7) continue;
         for (let k = Math.floor(aire * d + r()); k > 0; k--) { let u = r(), v = r(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const x = a.x + b.x * u + c.x * v, y = a.y + b.y * u + c.y * v, z = a.z + b.z * u + c.z * v, cle = `${Math.floor(x / 5)} ${Math.floor(z / 5)}`; (places.get(cle) ?? places.set(cle, []).get(cle)!).push(x, y, z); }
       }
     });
     if (!places.size) return;
+    // Gazon photographié : des touffes basses et serrées donnent son épaisseur à la pelouse, les brins l'affinent de près.
+    if (this.flore) { const l: Parameters<typeof sauvages>[0] = [], pas = this.level === 'haute' ? 2 : 1; for (const p of places.values()) for (let i = 0; i < p.length; i += 3 * pas) { const m = fbm(p[i] / 3.2, p[i + 2] / 3.2, 3, 41), fleur = m > 0.08 && r() < 0.03; l.push({ p: [p[i], p[i + 1] - 0.015, p[i + 2]], t: fleur ? 0.22 : (0.24 + r() * 0.16) * (1 + m * 0.9), cas: fleur ? 11 : 12 + Math.floor(r() * 4), clair: fleur ? 0.75 : (1.5 + m * 1.2) * (0.85 + r() * 0.3) }); } const o = new THREE.Mesh(sauvages(l, 21), this.flore('gazon')); o.name = 'pelouse'; o.receiveShadow = true; details.add(o); }
     for (let i = 0; i < 16; i++) { const a = r() * 6.28, e = r() * 0.17, x = Math.cos(a) * e, z = Math.sin(a) * e, h = 0.08 + r() * 0.15, w = 0.006 + r() * 0.006, t = r() * 6.28, dx = Math.cos(t) * w, dz = Math.sin(t) * w; pos.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + (r() - 0.5) * 0.12, h, z + (r() - 0.5) * 0.12); for (let k = 0; k < 3; k++) { nor.push(0, 1, 0); const c = k === 2 ? 1.95 : 0.75; col.push(c * (0.9 + r() * 0.25), c, c * 0.8); } }
     const g = new THREE.BufferGeometry(); for (const [k, v] of [['position', pos], ['normal', nor], ['color', col]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3));
     const m = new THREE.MeshStandardMaterial({ color: '#557428', vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }); brise(m, 'position.y * .1');

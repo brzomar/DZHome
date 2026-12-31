@@ -29,7 +29,7 @@ https://polyhaven.com/a/lythwood_lounge
 https://polyhaven.com/a/anniversary_lounge
 https://polyhaven.com/a/reading_room
 https://polyhaven.com/a/hotel_room
-Plantes, fruits et objets en volume (flore-1-*, denrees-1-*, fabriqués par scripts/objets) : Poly Haven, licence CC0 (domaine public).
+Plantes, fruits et objets en volume (flore-1-*, garrigue-1-*, denrees-1-*, fabriqués par scripts/objets) : Poly Haven, licence CC0 (domaine public).
 https://polyhaven.com/a/antique_ceramic_vase_01
 https://polyhaven.com/a/bananas
 https://polyhaven.com/a/brass_goblets
@@ -68,3 +68,13 @@ https://polyhaven.com/a/wooden_bucket_01
 https://polyhaven.com/a/wooden_crate_01
 https://polyhaven.com/a/wooden_lantern_01
 https://polyhaven.com/a/yellow_onion
+https://polyhaven.com/a/wild_rooibos_bush
+https://polyhaven.com/a/shrub_02
+https://polyhaven.com/a/shrub_03
+https://polyhaven.com/a/shrub_04
+https://polyhaven.com/a/didelta_spinosa
+https://polyhaven.com/a/leipoldtia_schultzei
+https://polyhaven.com/a/grass_medium_01
+https://polyhaven.com/a/grass_medium_02
+https://polyhaven.com/a/flower_heliophila
+https://polyhaven.com/a/dandelion_01

@@ -5,6 +5,7 @@ const MATIERES = ['marble_01', 'sandstone_cracks', 'plastered_wall', 'floor_pave
 const VOULUES = process.argv.length > 3 ? process.argv.slice(3) : MATIERES;
 /** Fichiers produits : carte, taille, qualité. La couleur porte l'essentiel du détail, elle seule existe en 2048. */
 const SORTIES = [['diff', 2048, 0.7], ['diff', 1024, 0.74], ['diff', 512, 0.76], ['nor', 1024, 0.78], ['nor', 512, 0.8], ['arm', 1024, 0.62], ['arm', 512, 0.66]], CLES = { diff: 'Diffuse', nor: 'nor_gl', arm: 'arm' };
+// Allégés ensuite à la main (sharp, effort 6) : asphalt_02-diff-2048 en qualité 40, patterned_cobblestone-diff-2048 en qualité 36.
 const brut = process.argv[2], dest = 'public/matieres'; if (!brut) throw new Error('Indiquer un dossier temporaire'); mkdirSync(brut, { recursive: true }); mkdirSync(dest, { recursive: true });
 const lire = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return r; };
 await Promise.all(VOULUES.map(async (id) => {

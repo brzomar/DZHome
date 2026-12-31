@@ -254,7 +254,7 @@ export class Game {
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
     if (!this.save.classique && this.city.id === 'oran' && !this.roches) { this.roches = falaises(this.hm, this.rendu!.terre(this.dehors), this.level === 'haute' ? 1.15 : 2.1); this.dehors.add(this.roches); }
-    if (this.roches && !this.maquis && this.rendu?.flore) { const [pas, portee] = ({ haute: [1.9, 420], moyenne: [2.1, 330], basse: [4.4, 65] } as const)[this.level]; this.maquis = garrigue(this.hm, this.rendu.flore('buisson'), this.rendu.terre(this.dehors), pas, portee, (x, z) => this.placeGarrigue(x, z)); this.dehors.add(this.maquis.group); }
+    if (this.roches && !this.maquis && this.rendu?.flore) { const [pas, portee, herbes] = ({ haute: [1.9, 420, 5], moyenne: [2.1, 330, 3], basse: [4.4, 65, 2] } as const)[this.level]; this.maquis = garrigue(this.hm, this.rendu.flore('buisson'), this.rendu.flore('sauvage'), this.rendu.terre(this.dehors), pas, portee, herbes, (x, z) => this.placeGarrigue(x, z)); this.dehors.add(this.maquis.group); }
     if (this.roches) this.roches.visible = !this.save.classique; if (this.maquis) this.maquis.group.visible = !this.save.classique;
     const r = this.save.classique ? null : this.rendu!;
     const etaitSoir = this.soir; this.soir?.retirer(); this.soir = null; this.sky.soir = 0; this.sky.photo = null;
