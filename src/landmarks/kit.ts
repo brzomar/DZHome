@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash2, noise2 } from '../core/math';
-import { asphaltTex, rubbleTex, brickTex, bronzeTex, carpetTex, fallTex, foamTex, carvedTex, pavingTex, piseTex, plasterTex, rippleTex, rockTex, stoneTex, stuccoTex, rosaceTex, tileTex, woodTex, zelligeTex } from '../world/textures';
+import { asphaltTex, rubbleTex, brickTex, bronzeTex, carpetTex, fallTex, foamTex, carvedTex, pavingTex, piseTex, plasterTex, rippleTex, rockTex, stoneTex, stuccoTex, rosaceTex, gypseTex, quadrilleTex, friseTex, dalleMarbreTex, tileTex, woodTex, zelligeTex } from '../world/textures';
 
 export type P2 = [number, number];
 
@@ -22,10 +22,12 @@ export function createMaterials() { // teintes relevées sur des photos du site
     creme: std({ ...plaster, bumpScale: 2, color: '#ead2a6' }),
     ocre: std({ ...plaster, bumpScale: 2, color: '#dfae78' }),
     tuile: std({ ...tileTex(), bumpScale: 6 }),
+    tuilePale: std({ ...tileTex(), bumpScale: 6, color: '#e8c9a4' }),
     vernis: std({ ...tileTex(true), bumpScale: 6, roughness: 0.45 }),
     zellige: std({ ...zelligeTex(), bumpScale: 1, roughness: 0.3 }),
     rosace: std({ ...rosaceTex(), bumpScale: 1, roughness: 0.28 }),
     stuc: std({ ...stuc, bumpScale: 5 }),
+    gypse: std({ ...gypseTex(), bumpScale: 5 }), quadrille: std({ ...quadrilleTex(), bumpScale: 1, roughness: 0.35 }), frise: std({ ...friseTex(), bumpScale: 1, roughness: 0.35 }), dalleMarbre: std({ ...dalleMarbreTex(), bumpScale: 1, roughness: 0.7 }), marbreGris: std({ color: '#c3c5c6', roughness: 0.45 }),
     stucOcre: std({ ...sculpte, bumpScale: 8, color: new THREE.Color(1.25, 1.5, 1.95) }),
     bronze: std({ ...bronzeTex(), bumpScale: 6, roughness: 0.55, metalness: 0.25 }),
     bois: std({ ...woodTex(), bumpScale: 3, roughness: 0.7 }),
@@ -82,7 +84,7 @@ export function createMaterials() { // teintes relevées sur des photos du site
 }
 export type Materials = ReturnType<typeof createMaterials>;
 export type MatKey = keyof Materials;
-export const TILE: Partial<Record<MatKey, number>> = { paveBleu: 4, paveJaune: 4, murDeco: 5, murDecoGris: 5, murPeche: 4, gres: 3, opus: 7, zinc: 4, paveRose: 3.2, paveGris: 3.2, granit: 3, faienceVerte: 1.2, murSafranPale: 4, dome: 3, betonSombre: 4, moellon: 5, bitume: 6, dallePale: 5, murCitron: 4, murSafran: 4, roseVif: 4, rosePale: 4, bandeVerte: 4, ocreRouge: 4, gradinRouge: 4, enduitGris: 4, carrelage: 3, pierreBlanche: 5, pierreBlonde: 4, briqueJaune: 1.6, tomette: 6, beton: 4, sable: 4, piste: 4, pierre: 5, pise: 5.1, brique: 1.6, sculpte: 2.6, chaux: 4, creme: 4, ocre: 4, tuile: 2.6, vernis: 2.6, zellige: 1.8, rosace: 1.56, stuc: 1.5, stucOcre: 1.4, bronze: 1.5, bois: 1.6, dalle: 4, damier: 8, roche: 7, travertin: 5, humide: 6, falaise: 6, bassin: 9, eau: 5, chute: 5, grotte: 5 };
+export const TILE: Partial<Record<MatKey, number>> = { gypse: 1.7, tuilePale: 2.6, quadrille: 0.44, dalleMarbre: 2.6, paveBleu: 4, paveJaune: 4, murDeco: 5, murDecoGris: 5, murPeche: 4, gres: 3, opus: 7, zinc: 4, paveRose: 3.2, paveGris: 3.2, granit: 3, faienceVerte: 1.2, murSafranPale: 4, dome: 3, betonSombre: 4, moellon: 5, bitume: 6, dallePale: 5, murCitron: 4, murSafran: 4, roseVif: 4, rosePale: 4, bandeVerte: 4, ocreRouge: 4, gradinRouge: 4, enduitGris: 4, carrelage: 3, pierreBlanche: 5, pierreBlonde: 4, briqueJaune: 1.6, tomette: 6, beton: 4, sable: 4, piste: 4, pierre: 5, pise: 5.1, brique: 1.6, sculpte: 2.6, chaux: 4, creme: 4, ocre: 4, tuile: 2.6, vernis: 2.6, zellige: 1.8, rosace: 1.56, stuc: 1.5, stucOcre: 1.4, bronze: 1.5, bois: 1.6, dalle: 4, damier: 8, roche: 7, travertin: 5, humide: 6, falaise: 6, bassin: 9, eau: 5, chute: 5, grotte: 5 };
 
 /** Coordonnées de texture projetées selon la face dominante, à l'échelle du monde. Géométrie non indexée. */
 export function boxUV(g: THREE.BufferGeometry, tile: number) {
@@ -260,7 +262,7 @@ export function ruinWall(len: number, h: number, thick: number, seed: number, en
 export const at = (x: number, y: number, z: number, yaw = 0) => new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z);
 
 /** Toit en tuiles : pan plan dont les rangs suivent la pente. Sommets : bas gauche, bas droit, haut droit, haut gauche. */
-function pan(b: Builder, mat: MatKey, m: THREE.Matrix4 | undefined, p: number[][]) {
+export function pan(b: Builder, mat: MatKey, m: THREE.Matrix4 | undefined, p: number[][]) {
   const [A, B, C, D] = p.map((v) => new THREE.Vector3(...(v as [number, number, number]))), g = new THREE.BufferGeometry();
   const along = B.clone().sub(A).normalize(), n = B.clone().sub(A).cross(D.clone().sub(A)).normalize(), up = n.clone().cross(along);
   const pos: number[] = [], uv: number[] = [];

@@ -342,6 +342,62 @@ export const stuccoTex = () => pair(512, 89, (c, b, s, r) => {
   speckle(c, s, r, 5000, 0.2);
 });
 
+/** Stuc du Mechouar : khatams entrelacés, rosettes et palmettes en relief clair sur fond ocre. Aucune inscription. */
+export const gypseTex = () => pair(1024, 97, (c, b, s, r) => {
+  c.fillStyle = '#c9b797'; c.fillRect(0, 0, s, s); b.fillStyle = '#1c1c1c'; b.fillRect(0, 0, s, s);
+  speckle(c, s, r, 7000, 0.16);
+  const n = 4, q = s / n;
+  // Chaque trait est tiré trois fois : ombre portée, corps du relief, arête éclairée.
+  const trait = (chemin: (k: CanvasRenderingContext2D) => void, l: number) => {
+    for (const [k, dx, dy, f, w] of [[c, 3, 4, '#8f7a5a', l + 2], [c, 0, 0, '#e6d9bf', l], [c, -1, -1.5, '#f5ecd8', l * 0.45], [b, 0, 0, '#a8a8a8', l], [b, 0, 0, '#fff', l * 0.55]] as [CanvasRenderingContext2D, number, number, string, number][]) {
+      k.save(); k.translate(dx, dy); k.strokeStyle = f; k.lineWidth = w; k.lineJoin = 'round'; k.lineCap = 'round'; k.beginPath(); chemin(k); k.stroke(); k.restore();
+    }
+  };
+  const poly = (k: CanvasRenderingContext2D, x: number, y: number, R: number, m: number, a0: number) => { for (let i = 0; i <= m; i++) { const a = a0 + (i / m) * Math.PI * 2; k[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * R, y + Math.sin(a) * R); } };
+  for (let j = -1; j <= n; j++) for (let i = -1; i <= n; i++) {
+    const x = (i + 0.5) * q, y = (j + 0.5) * q;
+    trait((k) => { poly(k, x, y, q * 0.49, 4, 0); poly(k, x, y, q * 0.49, 4, Math.PI / 4); }, 9);
+    trait((k) => { for (let a = 0; a < 8; a++) { const t = (a * Math.PI) / 4, u = t + 0.28, w = t - 0.28; k.moveTo(x, y); k.quadraticCurveTo(x + Math.cos(u) * q * 0.17, y + Math.sin(u) * q * 0.17, x + Math.cos(t) * q * 0.25, y + Math.sin(t) * q * 0.25); k.quadraticCurveTo(x + Math.cos(w) * q * 0.17, y + Math.sin(w) * q * 0.17, x, y); } }, 5);
+    trait((k) => { k.moveTo(x + q * 0.055, y); k.arc(x, y, q * 0.055, 0, 7); }, 5);
+    // Semis de petites feuilles dans les creux, pour un relief serré.
+    trait((k) => { for (let a = 0; a < 16; a++) { const t = ((a + 0.5) * Math.PI) / 8, d = a % 2 ? 0.335 : 0.3, u = x + Math.cos(t) * q * d, v = y + Math.sin(t) * q * d; k.moveTo(u + q * 0.022, v); k.arc(u, v, q * 0.022, 0, 7); } }, 4);
+    // Palmettes entre les étoiles.
+    const X = i * q, Y = j * q;
+    trait((k) => { for (let a = 0; a < 4; a++) { const t = Math.PI / 4 + (a * Math.PI) / 2, ux = Math.cos(t), uy = Math.sin(t); k.moveTo(X, Y); k.bezierCurveTo(X + (ux - uy) * q * 0.15, Y + (uy + ux) * q * 0.15, X + (ux * 1.5 - uy * 0.5) * q * 0.16, Y + (uy * 1.5 + ux * 0.5) * q * 0.16, X + ux * q * 0.13, Y + uy * q * 0.13); k.moveTo(X, Y); k.bezierCurveTo(X + (ux + uy) * q * 0.15, Y + (uy - ux) * q * 0.15, X + (ux * 1.5 + uy * 0.5) * q * 0.16, Y + (uy * 1.5 - ux * 0.5) * q * 0.16, X + ux * q * 0.13, Y + uy * q * 0.13); } }, 5);
+    for (const [mx, my, v] of [[x, Y, 0], [X, y, 1]]) trait((k) => { for (const e of [-1, 1]) { k.moveTo(mx + (v ? 0 : e * q * 0.02), my + (v ? e * q * 0.02 : 0)); k.ellipse(mx + (v ? 0 : e * q * 0.075), my + (v ? e * q * 0.075 : 0), v ? q * 0.03 : q * 0.055, v ? q * 0.055 : q * 0.03, 0, 0, 7); } }, 4);
+  }
+  speckle(c, s, r, 2500, 0.1);
+});
+
+/** Petits carreaux en diagonale, noirs et ocre sur blanc, du bassin d'El Mechouar. */
+export const quadrilleTex = () => pair(256, 101, (c, b, s) => {
+  c.fillStyle = '#ece6d8'; c.fillRect(0, 0, s, s); b.fillStyle = '#777'; b.fillRect(0, 0, s, s);
+  const n = 8, q = s / n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if ((i + j) % 2) { const f = 1 - ((i * 7 + j * 13) % 5) * 0.03; c.fillStyle = (((i - j + 16) / 2) | 0) % 2 ? `rgb(${196 * f} ${134 * f} ${66 * f})` : `rgb(${40 * f} ${38 * f} ${42 * f})`; c.fillRect(i * q + 2.5, j * q + 2.5, q - 5, q - 5); b.fillStyle = '#fff'; b.fillRect(i * q + 2, j * q + 2, q - 4, q - 4); }
+});
+
+/** Frise à redents noirs qui couronne les lambris de zellige, entre deux filets verts. */
+export const friseTex = () => pair(256, 103, (c, b, s) => {
+  c.fillStyle = '#ece6d8'; c.fillRect(0, 0, s, s); b.fillStyle = '#999'; b.fillRect(0, 0, s, s);
+  const p = s / 2, h = s * 0.2;
+  c.fillStyle = '#1d1c20';
+  for (let i = 0; i < 2; i++) for (let k = 0; k < 4; k++) { const w = p * (0.94 - k * 0.25); c.fillRect((i + 0.5) * p - w / 2, s * 0.86 - (k + 1) * h * 0.86, w, h * 0.86 + 1); }
+  c.fillStyle = '#1f5a48'; c.fillRect(0, 0, s, s * 0.09); c.fillRect(0, s * 0.86, s, s * 0.14);
+});
+
+/** Dalles de marbre gris veiné, posées en damier irrégulier. */
+export const dalleMarbreTex = () => pair(1024, 107, (c, b, s, r) => {
+  c.fillStyle = '#8f8f8d'; c.fillRect(0, 0, s, s); b.fillStyle = '#555'; b.fillRect(0, 0, s, s);
+  const n = 8, q = s / n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const l = 66 + r() * 17, x = i * q, y = j * q;
+    c.save(); c.beginPath(); c.rect(x + 1.5, y + 1.5, q - 3, q - 3); c.clip();
+    c.fillStyle = hsl(210, 4, l); c.fillRect(x, y, q, q);
+    for (let v = 0; v < 5; v++) { c.strokeStyle = hsl(210, 5, l - 6 - r() * 12, 0.45); c.lineWidth = 1 + r() * 3; c.beginPath(); let vx = x + r() * q, vy = y - 5; c.moveTo(vx, vy); while (vy < y + q + 5) { vx += (r() - 0.35) * 26; vy += 12 + r() * 14; c.lineTo(vx, vy); } c.stroke(); }
+    c.restore(); b.fillStyle = '#eee'; b.fillRect(x + 2, y + 2, q - 4, q - 4);
+  }
+});
+
 /** Bois sombre clouté des portes. */
 export const woodTex = () => pair(512, 97, (c, b, s, r) => {
   c.fillStyle = hsl(9, 42, 24); c.fillRect(0, 0, s, s); b.fillStyle = '#777'; b.fillRect(0, 0, s, s);

@@ -5,7 +5,7 @@ import { rng } from '../../core/math';
 import { archBand, at, Builder, horseshoe, plate, rect, shift, type MatKey, type P2 } from '../kit';
 import { Site } from '../site';
 import type { LandmarkFactory } from '../types';
-import { boule, fuseau, immeuble, peinture, TOUR, v3 } from './outils';
+import { boule, fuseau, immeuble, peinture, TOUR, v3, drapeauAlgerien } from './outils';
 import { tramway } from './tram';
 
 export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
@@ -49,11 +49,7 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   const corniche = (m: M4, mat: MatKey, x0: number, x1: number, y: number, z: number, saillie = 0.6, pas = 0.62) => { const w = x1 - x0, x = (x0 + x1) / 2; box(m, mat, w, 0.18, saillie * 0.5, x, y - 0.5, z + saillie * 0.25); for (let i = 0, n = Math.round(w / pas); i < n; i++) box(m, mat, 0.2, 0.26, saillie * 0.7, x0 + ((i + 0.5) * w) / n, y - 0.28, z + saillie * 0.35); box(m, mat, w + saillie * 0.6, 0.2, saillie, x, y - 0.05, z + saillie / 2); };
   const vase = (m: M4, mat: MatKey, x: number, y: number, z: number, h = 0.9) => geo(m, mat, profil([[0.2, 0], [0.12, 0.2], [0.3, 0.45], [0.32, 0.65], [0.12, 0.85], [0, 1]].map(([a, c]) => [a * h, c * h]), 10).translate(x, y, z));
   const dessine = (w: number, h: number, f: (c: CanvasRenderingContext2D) => void) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; f(cv.getContext('2d')!); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-  const drapeau = (m: M4, w: number) => peinture(s, m, w, w * 0.667, (c, W, H) => {
-    c.fillStyle = '#006233'; c.fillRect(0, 0, W / 2, H); c.fillStyle = '#fff'; c.fillRect(W / 2, 0, W / 2, H); c.fillStyle = '#d21034';
-    c.beginPath(); c.arc(W / 2, H / 2, H / 4, 0.6, TOUR - 0.6); c.arc(W / 2 + H * 0.05, H / 2, H / 5, TOUR - 0.75, 0.75, true); c.fill();
-    c.beginPath(); for (let i = 0; i < 10; i++) { const a = Math.PI + (i * Math.PI) / 5, q = H * (i % 2 ? 0.042 : 0.11); c.lineTo(W / 2 + H * 0.12 + Math.cos(a) * q, H / 2 + Math.sin(a) * q); } c.fill();
-  });
+  const drapeau = (m: M4, w: number) => drapeauAlgerien(s, m, w);
 
   // --- Hôtel de ville -----------------------------------------------------------------
   const V = at(8, 0, -24), SOL = 2.4, E1 = 8.9, CO = 14, ARCS = [-4.4, 0, 4.4];

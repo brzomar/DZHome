@@ -94,6 +94,7 @@ export const tlemcen: City = {
       position: [0, 89], cap: 0, rayon: 84, plateforme: 72, raccord: 20,
       borne: { position: [7.5, 10], cap: Math.PI },
       zone: [-66, -87, 66, 64],
+      interieur: true,
       resume: 'Une ville royale dans la ville : des remparts crénelés, un minaret et un patio où l’eau reflète les arcades.',
       histoire: [
         'Au XIIIe siècle, Yaghmoracen, fondateur de la dynastie zianide, fait du Mechouar sa résidence officielle. Le mot désigne la salle du conseil, et on le retrouve dans plusieurs villes du Maghreb.',

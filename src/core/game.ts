@@ -8,6 +8,7 @@ import { LANDMARKS } from '../landmarks';
 import { createMaterials, type Materials, type MatKey } from '../landmarks/kit';
 import type { Landmark } from '../landmarks/types';
 import { grotte } from '../interiors/grotte';
+import { apparat } from '../interiors/apparat';
 import { bibliotheque } from '../interiors/bibliotheque';
 import { sallePriere } from '../interiors/priere';
 import type { Interior } from '../interiors/types';
@@ -75,6 +76,7 @@ export class Game {
   /** Scènes intérieures : construites à la première entrée, pour ne pas retarder le démarrage. */
   private readonly interieurs: Record<string, { invite: string; faire: (m: Materials) => Interior; /** Matières de la salle à préparer en mode réaliste. */ matieres: MatKey[]; /** Portes signalées, si ce n'est pas la première seule. */ signalees?: number[] }> = {
     'grande-mosquee': { invite: 'Entrer dans la salle de prière', faire: sallePriere, matieres: ['creme', 'tapis', 'chaux', 'bois', 'sculpte', 'stuc', 'fer', 'marbre', 'laiton'], signalees: [0, 3] }, 'beni-add': { invite: 'Entrer dans la grotte', faire: grotte, matieres: ['travertin', 'grotte', 'pierre', 'chaux', 'eau'] },
+    mechouar: { invite: 'Entrer dans la salle d’apparat', faire: apparat, matieres: ['gypse', 'rosace', 'frise', 'stuc', 'chaux', 'boisRouge', 'brun', 'bois', 'or', 'zellige', 'turquoise', 'quadrille', 'laiton'] },
     'sacre-coeur': { invite: 'Entrer dans la bibliothèque', faire: bibliotheque, matieres: ['bois', 'dalle', 'laiton'] },
   };
   private solides = new Set<Place>();

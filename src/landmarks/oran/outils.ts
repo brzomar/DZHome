@@ -15,15 +15,28 @@ export function fuseau(sec: [number, number, number, number, number][], n = 14, 
 }
 export const boule = (rx: number, ry: number, rz: number, x: number, y: number, z: number, rot = 0, n = 10) => new THREE.SphereGeometry(1, n, Math.round(n * 0.7)).scale(rx, ry, rz).rotateX(rot).translate(x, y, z);
 
+function etoffe(w: number, h: number, plis: number) {
+  const g = new THREE.PlaneGeometry(w, h, 14, 4), p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w + 0.5, v = p.getY(i) / h; p.setZ(i, Math.sin(u * 8 + v * 1.4) * plis * (0.25 + u)); p.setY(i, p.getY(i) - u * u * h * 0.16); }
+  g.computeVertexNormals(); return g;
+}
 /** Image peinte (enseigne, mosaïque, drapeau) posée sur un plan de w × h mètres. */
-export function peinture(s: { extra: THREE.Group }, m: THREE.Matrix4, w: number, h: number, dessin: (c: CanvasRenderingContext2D, W: number, H: number) => void, o: { px?: number; lumiere?: number; decoupe?: boolean } = {}) {
+export function peinture(s: { extra: THREE.Group }, m: THREE.Matrix4, w: number, h: number, dessin: (c: CanvasRenderingContext2D, W: number, H: number) => void, o: { px?: number; lumiere?: number; decoupe?: boolean; /** Étoffe : profondeur des plis, croissante vers le bord libre. */ plis?: number } = {}) {
   const cv = document.createElement('canvas'), k = o.px ?? 128;
   cv.width = Math.min(2048, Math.round(w * k)); cv.height = Math.min(2048, Math.round(h * k));
   dessin(cv.getContext('2d')!, cv.width, cv.height);
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.7, side: THREE.DoubleSide, alphaTest: o.decoupe ? 0.5 : 0, ...(o.lumiere ? { emissive: '#fff', emissiveMap: map, emissiveIntensity: o.lumiere } : {}) }));
+  const mesh = new THREE.Mesh(o.plis ? etoffe(w, h, o.plis) : new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.7, side: THREE.DoubleSide, alphaTest: o.decoupe ? 0.5 : 0, ...(o.lumiere ? { emissive: '#fff', emissiveMap: map, emissiveIntensity: o.lumiere } : {}) }));
   mesh.applyMatrix4(m); mesh.receiveShadow = true;
   s.extra.add(mesh);
+}
+
+export function drapeauAlgerien(s: { extra: THREE.Group }, m: THREE.Matrix4, w: number, plis = 0) {
+  peinture(s, m, w, w * 0.667, (c, W, H) => {
+    c.fillStyle = '#006233'; c.fillRect(0, 0, W / 2, H); c.fillStyle = '#fff'; c.fillRect(W / 2, 0, W / 2, H); c.fillStyle = '#d21034';
+    c.beginPath(); c.arc(W / 2, H / 2, H / 4, 0.6, TOUR - 0.6); c.arc(W / 2 + H * 0.05, H / 2, H / 5, TOUR - 0.75, 0.75, true); c.fill();
+    c.beginPath(); for (let i = 0; i < 10; i++) { const a = Math.PI + (i * Math.PI) / 5, q = H * (i % 2 ? 0.042 : 0.11); c.lineTo(W / 2 + H * 0.12 + Math.cos(a) * q, H / 2 + Math.sin(a) * q); } c.fill();
+  }, { plis });
 }
 
 export interface Facade { w: number; etages: number; volets: MatKey; y0?: number; pas?: number; haut?: number; balcons?: 'tous' | 'un-sur-deux' | 'aucun'; cadre?: MatKey }
