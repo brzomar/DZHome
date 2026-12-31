@@ -10,7 +10,7 @@ import type { Landmark } from '../landmarks/types';
 import { grotte } from '../interiors/grotte';
 import { apparat } from '../interiors/apparat';
 import { bibliotheque } from '../interiors/bibliotheque';
-import { nefs } from '../interiors/nefs';
+import { Clarte } from '../interiors/clarte';
 import { sallePriere } from '../interiors/priere';
 import type { Interior } from '../interiors/types';
 import { Car } from '../player/car';
@@ -77,10 +77,11 @@ export class Game {
   /** Scènes intérieures : construites à la première entrée, pour ne pas retarder le démarrage. */
   private readonly interieurs: Record<string, { invite: string; faire: (m: Materials) => Interior; /** Matières de la salle à préparer en mode réaliste. */ matieres: MatKey[]; /** Portes signalées, si ce n'est pas la première seule. */ signalees?: number[] }> = {
     'grande-mosquee': { invite: 'Entrer dans la salle de prière', faire: sallePriere, matieres: ['creme', 'tapis', 'chaux', 'bois', 'sculpte', 'stuc', 'fer', 'marbre', 'laiton'], signalees: [0, 3] }, 'beni-add': { invite: 'Entrer dans la grotte', faire: grotte, matieres: ['travertin', 'grotte', 'pierre', 'chaux', 'eau'] },
-    'sidi-boumediene': { invite: 'Entrer dans la salle de prière', faire: nefs, matieres: ['gypse', 'stuc', 'chaux', 'blanc', 'murBeige', 'alveole', 'moquette', 'arabesque', 'semis', 'bois', 'brun', 'boisRouge', 'bronzeNoir', 'laiton', 'onyx', 'cobalt', 'creme', 'toileRouge'] },
     mechouar: { invite: 'Entrer dans la salle d’apparat', faire: apparat, matieres: ['gypse', 'rosace', 'frise', 'stuc', 'chaux', 'boisRouge', 'brun', 'bois', 'or', 'zellige', 'turquoise', 'quadrille', 'laiton'] },
     'sacre-coeur': { invite: 'Entrer dans la bibliothèque', faire: bibliotheque, matieres: ['bois', 'dalle', 'laiton'] },
   };
+  /** Salles ouvertes, où l'on entre en marchant ; celle du lieu visité, et ce qu'elle cache quand on y est. */
+  private clartes = new Map<Place, Clarte>(); private clarte: Clarte | null = null; private enSalle = false; private caches: THREE.Object3D[] | null = null;
   private solides = new Set<Place>();
   private caisses?: RAPIER.RigidBody[];
   private coups = 0;
@@ -164,6 +165,7 @@ export class Game {
       const l = LANDMARKS[p.id](p, this.hm, mats);
       this.landmarks.set(p, l);
       this.dehors.add(l.group);
+      if (l.salle) { l.salle.group.traverse((o) => { o.renderOrder = -1; }); l.salle.group.visible = false; this.dehors.add(l.salle.group); this.clartes.set(p, new Clarte(l.salle, mats)); }
       await pause();
     }
     if (this.city.relief.mer !== undefined) this.dehors.add(buildSea(this.city.relief.mer, mats.mer));
@@ -255,7 +257,7 @@ export class Game {
     if (!this.save.classique) {
       const r = this.rendu ??= new Realiste(this.dehors, this.mats, this.level, this.town, this.city.id, (x, z) => this.hm.height(x, z));
       this.ui.noteGraphisme('Chargement des matières…');
-      try { if (this.soirVoulu) { [photos, pack] = await Promise.all([photosSoir(this.level), chargerDenrees(this.level)]); this.landmarks.get(l)!.marchandises?.(pack); } await r.preparer(l.id, this.landmarks.get(l)!, [...(this.interieurs[l.id]?.matieres ?? []), ...(VOISINS[l.id] ?? [])], this.renderer, this.scene, this.cam); } catch { if (voulu()) this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
+      try { if (this.soirVoulu) { [photos, pack] = await Promise.all([photosSoir(this.level), chargerDenrees(this.level)]); this.landmarks.get(l)!.marchandises?.(pack); } await r.preparer(l.id, this.landmarks.get(l)!, [...(this.interieurs[l.id]?.matieres ?? this.clartes.get(l)?.cles ?? []), ...(VOISINS[l.id] ?? [])], this.renderer, this.scene, this.cam); } catch { if (voulu()) this.ui.noteGraphisme('Chargement impossible. Vérifiez la connexion, puis choisissez à nouveau « Réaliste ».'); return; }
       if (!voulu()) { if (this.lieu === l) this.ui.noteGraphisme(); return; }
       this.ui.noteGraphisme('Mode réaliste affiché.');
     } else this.ui.noteGraphisme();
@@ -263,6 +265,7 @@ export class Game {
     if (this.roches && !this.maquis && this.rendu?.flore) { const [pas, portee, herbes] = ({ haute: [1.9, 420, 5], moyenne: [2.1, 330, 3], basse: [4.4, 65, 2] } as const)[this.level]; this.maquis = garrigue(this.hm, this.rendu.flore('buisson', true), this.rendu.flore('sauvage', true), this.rendu.terre(this.dehors), pas, portee, herbes, (x, z) => this.placeGarrigue(x, z), (a) => this.rendu!.proches.inscrire(a)); this.dehors.add(this.maquis.group); this.veg.arbustes().forEach((a) => this.rendu!.proches.inscrire(a)); }
     if (this.roches) this.roches.visible = !this.save.classique; if (this.maquis) this.maquis.group.visible = !this.save.classique;
     const r = this.save.classique ? null : this.rendu!;
+    this.clarte?.rendre(); this.masquer(false);
     const etaitSoir = this.soir; this.soir?.retirer(); this.soir = null; this.sky.soir = 0; this.sky.photo = null;
     const change = this.vrai !== r, avait = !!etaitSoir;
     if (change) this.repit = 4;
@@ -281,9 +284,20 @@ export class Game {
       this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit', 'paveRose', 'dallePale', 'dalle', 'tomette', 'carrelage', 'bitume', 'opus', 'piste', 'damier']), r.vitres, r.mer);
     }
     if ((change || avait !== !!this.soir) && this.input.touch) this.resize();
-    laine.value = this.soir ? 1 : 0; this.habiller();
+    laine.value = this.soir ? 1 : 0; this.habiller(); this.eclairer(l);
     if (this.contact) this.contact.enabled = !!r && !this.soir && !this.sansContact;
     if (r) { this.fige++; try { await r.chauffer(this.renderer, this.scene, this.cam, this.sky.ciel, !this.composer); } finally { this.fige--; } }
+  }
+  /** La salle ouverte du lieu prend ses matières et sa lumière, et le visiteur avec elle. */
+  private eclairer(l: Place) {
+    this.clarte?.rendre(); const c = this.clarte = this.clartes.get(l) ?? null; if (!c) return;
+    c.habiller(this.vrai?.version ?? ((m) => m), this.renderer.toneMappingExposure); c.accueillir(this.character.object); c.salle.group.visible = true;
+  }
+  /** Du fond de la salle, la ville, les arbres et la montagne sont derrière les murs : on ne les dessine plus. */
+  private masquer(on: boolean) {
+    if (on === !!this.caches) return;
+    if (on) this.caches = [this.town.group, this.veg.group, this.maquis?.group, this.roches, this.horizon].filter((o): o is THREE.Object3D => !!o?.visible);
+    for (const o of this.caches!) o.visible = !on; if (!on) this.caches = null;
   }
   private horizon?: THREE.Object3D; private roches?: THREE.Object3D; private maquis?: ReturnType<typeof garrigue>;
   /** Taille permise à un arbuste sauvage : rien sur les terrasses, les routes et le sentier, des touffes basses dans le pré du belvédère. */
@@ -334,7 +348,7 @@ export class Game {
     if (this.lieu) this.resume(); else this.ouvrirCarte();
   }
 
-  changerLook(l: Game['save']['look']) { this.save.look = l; store(this.save); if (this.character) { this.character.setLook(l); this.follow.regard = this.character.regard; this.vrai?.tisser(this.character.object, true); } }
+  changerLook(l: Game['save']['look']) { this.save.look = l; store(this.save); if (this.character) { this.clarte?.rendre(); this.character.setLook(l); this.follow.regard = this.character.regard; this.vrai?.tisser(this.character.object, true); this.clarte?.accueillir(this.character.object); } }
   /** Avant d'ouvrir une autre ville : la progression est déjà enregistrée, le monde s'arrête. */
   quitter() { this.renderer.setAnimationLoop(null); this.ambiance.pause(true); }
 
@@ -350,7 +364,7 @@ export class Game {
     if (this.dedans) { this.dedans.salle.group.visible = false; this.vrai?.interieur(null, this.dedans.salle.group); this.dedans = null; this.sky.setIndoor(null); this.habiller(); }
     this.dehors.visible = true;
     this.lieu = l; this.plafond = 1; if (!this.input.touch && this.echelle < 1) { this.echelle = 1; this.resize(); } this.horloge();
-    this.solidifier(l);
+    this.solidifier(l); this.enSalle = false; this.masquer(false); this.eclairer(l);
     // Derrière le rideau, inutile de dessiner le lieu à moitié prêt : sur téléphone, cette image perdue figeait l'arrivée plusieurs secondes.
     this.fige++; let rendu = false; const degeler = () => { if (!rendu) { rendu = true; this.fige--; } };
     this.pret = this.graphisme().finally(degeler); setTimeout(degeler, 2800);
@@ -434,7 +448,7 @@ export class Game {
   /** Ce que l'on entend ici : l'eau proche, la nuit, ou le silence de la salle de prière. */
   private ecouter(dt: number) {
     const p = this.focus(), id = this.lieu?.id, eaux: Record<string, [number, number, number]> = { 'el-ourit': [230, 112, 1], 'mechouar': [0, 89, 0.22], 'grande-mosquee': [0, -82, 0.18], 'front-de-mer': [185, -112, 0.3] };
-    const e = id ? eaux[id] : undefined, milieu = this.dedans ? (this.dedans.lieu.id === 'beni-add' ? 'grotte' : 'silence') : this.ui.screen === 'accueil' ? 'silence' : 'dehors';
+    const e = id ? eaux[id] : undefined, milieu = this.dedans ? (this.dedans.lieu.id === 'beni-add' ? 'grotte' : 'silence') : this.enSalle && this.ui.screen !== 'accueil' ? 'silence' : this.ui.screen === 'accueil' ? 'silence' : 'dehors';
     const r = milieu === 'dehors' && this.ui.screen === 'jeu' && this.lieu ? this.landmarks.get(this.lieu)?.rame : undefined;
     const loin = r ? Math.min(1e3, ...r.caisses.filter((k) => k.visible).map((k) => Math.hypot(k.x - p.x, k.z - p.z))) : 1e3;
     if (r && r.coups !== this.coups) { this.coups = r.coups; this.ambiance.cloche(1 / (1 + (loin / 22) ** 2)); }
@@ -625,6 +639,11 @@ export class Game {
     this.ecouter(dt);
     const haut = ciel || this.aerien.vol > 0.35;
     for (const [l, m] of this.landmarks) m.group.visible = haut || l.repere || l === this.lieu || Math.hypot(l.position[0] - p.x, l.position[1] - p.z) < q.monuments;
+    for (const [l, c] of this.clartes) c.salle.group.visible = haut || l === this.lieu && c.salle.versLe(p);
+    if (this.clarte) {
+      const k = this.clarte.suivre(p); if (k > 0.95 && !this.enSalle) { this.enSalle = true; this.ui.banner(this.clarte.salle.titre, this.clarte.salle.note); } else if (k < 0.05) this.enSalle = false;
+      this.masquer(!haut && this.clarte.salle.part(this.cam.position) > 0.8);
+    }
     if (this.maquis?.group.visible) this.maquis.suivre(haut ? this.cam.position : p);
     for (const [l, m] of this.landmarks) for (const d of m.proches ?? []) { const e = Math.hypot(d.x - p.x, d.z - p.z); if (d.objet.visible = l === this.lieu && !haut && e < d.portee) d.suivre?.(e); }
     // Au couchant arrêté, sur téléphone, les ombres du décor ne changent pas : on ne les redessine qu'après quelques pas, sans à-coup régulier.

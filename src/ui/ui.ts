@@ -1,3 +1,4 @@
+import { eclairer, traceHTML } from './trace';
 import type { City, Place, Vec2 } from '../data/types';
 import type { Save } from '../core/save';
 import type { Heightmap } from '../world/heightmap';
@@ -23,7 +24,7 @@ import { dessinePorte, PORTE } from './entree';
 const LOZENGE = '<svg class="losange" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l4.5 5.6L22 12l-5.500 5.400L12 23l-4.500-5.600L2 12l5.500-5.400z"/></svg>';
 
 export class UI {
-  screen: Screen = 'chargement';
+  screen: Screen = 'chargement'; private lumiere = 0;
   readonly touchParts: { pad: HTMLElement; knob: HTMLElement; buttons: Record<string, HTMLElement> };
   private mapImage!: HTMLCanvasElement;
   private mini: CanvasRenderingContext2D;
@@ -60,7 +61,7 @@ export class UI {
       <div class="carte-outils"><button data-zoom="0.75" aria-label="Zoomer">+</button><button data-zoom="1.33" aria-label="Dézoomer">−</button><button data-cadrer>Tout voir</button></div>
     </section>
 
-    <div id="fondu" aria-hidden="true"><span>Chargement du lieu…</span></div>
+    <div id="fondu" aria-hidden="true">${traceHTML}</div>
 
     <section id="menu" class="ecran" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="menu-titre" hidden>
       <div class="menu-corps">
@@ -100,7 +101,7 @@ export class UI {
   }
 
   /** Fondu au noir entre l'extérieur et une scène intérieure. */
-  fade(on: boolean) { el('#fondu').classList.toggle('visible', on); return new Promise<void>((r) => setTimeout(r, 380)); }
+  fade(on: boolean) { const f = el('#fondu'); f.classList.toggle('visible', on); clearTimeout(this.lumiere); this.lumiere = window.setTimeout(() => eclairer(f, on), on ? 300 : 380); return new Promise<void>((r) => setTimeout(r, 380)); }
 
   /** Liste des lieux de la ville ; un clic y emmène. */
   places(visites: string[], ici: string | null) {
@@ -182,7 +183,7 @@ export class UI {
     });
   }
 
-  progress(p: number, label: string) { el('.barre i').style.transform = `scaleX(${p})`; el('#etape').textContent = label; }
+  progress(p: number, label: string) { el('#chargement').style.setProperty('--p', String(p)); el('#etape').textContent = label; }
   noteGraphisme(t = 'Classique est plus fluide et télécharge moins de données.') { el('#graphisme-note').textContent = t; }
   /** Choix de l'ambiance, proposé seulement là où elle existe. */
   noteSoir(existe: boolean) { el('#ligne-soir').hidden = !existe; }

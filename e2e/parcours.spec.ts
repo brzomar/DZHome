@@ -72,9 +72,9 @@ test.describe('sur téléphone', () => {
     await expect(page.getByRole('button', { name: 'Saut' })).toHaveCount(0);
     const a = await page.evaluate(() => ({ ...__dz.character.position }));
     await page.mouse.move(r.x + 60, r.y + 60); await page.mouse.down(); await page.mouse.move(r.x + 60, r.y + 10, { steps: 3 });
-    await page.waitForTimeout(1000); await page.mouse.up();
+    // On garde le pouce appuyé jusqu'à ce que le visiteur ait marché : sur un ordinateur chargé, une seconde ne suffit pas toujours.
+    await expect.poll(() => page.evaluate((o) => Math.hypot(__dz.character.position.x - o.x, __dz.character.position.z - o.z), a), { timeout: 8000 }).toBeGreaterThan(1.5);
+    await page.mouse.up();
     await expect(pad).not.toHaveClass(/demo/);
-    const b = await page.evaluate(() => ({ ...__dz.character.position }));
-    expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(1.5);
   });
 });

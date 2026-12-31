@@ -28,6 +28,7 @@ export class Site {
   readonly ground: number;
   readonly extra = new THREE.Group();
   private readonly world: THREE.Matrix4;
+  get monde() { return this.world; }
   private readonly inv: THREE.Matrix4;
   private v = new THREE.Vector3();
   constructor(readonly place: Place, readonly hm: Heightmap, readonly mats: Materials) {

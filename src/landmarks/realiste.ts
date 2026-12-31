@@ -259,6 +259,10 @@ export class Realiste {
   get paille() { return this.cite === 'tlemcen' ? '#a9ad78' : '#ffffff'; }
   get richesse() { return this.level === 'haute' ? 2 : 0; }
 
+  private feuillesOranger?: THREE.Material;
+  /** Orangers : feuilles une à une, éclairées comme les arbustes en volume. */
+  get verger() { return { feuilles: this.feuillesOranger ??= this.rameaux(false), fin: { haute: 2, moyenne: 1, basse: 0 }[this.level] }; }
+
   private poser(de: THREE.Material, m: THREE.Material) { this.echange.set(de, m); this.inverse.set(m, de); }
 
   /** Matière d'un monument, selon sa recette. */
@@ -473,6 +477,9 @@ export class Realiste {
   }
 
   private changer(o: THREE.Object3D, table: Map<THREE.Material, THREE.Material>) { o.traverse((x) => { const m = x as THREE.Mesh, v = m.isMesh && table.get(m.material as THREE.Material); if (v) m.material = v; }); }
+
+  /** Version réaliste d'une matière. */
+  version = (m: THREE.Material) => this.echange.get(m) ?? m;
 
   /** Affiche le mode sur toute la ville, réglé pour un lieu : altitude du sol et point de reflet. */
   appliquer(id: string, y: number, oeil: [number, number, number]) {

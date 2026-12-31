@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fbm, hash2, rng } from '../core/math';
 import type { Heightmap } from './heightmap';
+import { feuillageOranger, oranger, troncOranger } from './oranger';
 import { charpente, tube, type Essence } from './arbres';
 import { leafTex } from './textures';
 import { saillie } from './falaises';
@@ -92,7 +93,7 @@ const KINDS: Record<Kind, (loin: boolean) => { leaf: THREE.BufferGeometry; wood:
     leaf: foliage([[0, 4.6, 0, 2.1, 1.7], [1.5, 4, 0.7, 1.6, 1.3], [-1.4, 4.1, 0.5, 1.6, 1.3], [0.2, 4, -1.6, 1.6, 1.3], [0, 6, 0, 1.4, 1.1]], k ? 6 : 24, k ? 2.6 : 1.45, 12),
     wood: trunk(2.5, 0.3, 0.2, 4, 6), radius: 0.34,
   }),
-  oranger: () => ({ leaf: foliage([[0, 1.75, 0, 0.85, 0.75]], 60, 0.62, 13), wood: trunk(1.2, 0.09, 0.07, 3, 4), radius: 0.12 }),
+  oranger: (k) => ({ leaf: oranger(k ? 0 : 1), wood: troncOranger(1), radius: 0.12 }),
   buisson: (k) => ({ leaf: foliage([[0, 0.7, 0, 1.3, 0.95], [1.1, 0.5, 0.5, 0.95, 0.7], [-0.9, 0.55, -0.6, 1, 0.8]], k ? 6 : 20, k ? 1.7 : 0.95, 17), wood: trunk(0.7, 0.08, 0.05, 3, 9), radius: 0.12 }),
   palmier: (k) => ({ leaf: palm(k), wood: stipe(), radius: 0.3 }),
 };
@@ -136,7 +137,7 @@ function stipe() {
 }
 
 /** Case de l'atlas de plantes photographiées, 4 × 4 : colonne et rangée depuis le haut. */
-const CASES: Partial<Record<Kind, [number, number[]]>> = { pin: [0, [0, 1]], feuillu: [1, [2]], olive: [1, [3]], oranger: [1, [2]], buisson: [2, []] };
+const CASES: Partial<Record<Kind, [number, number[]]>> = { pin: [0, [0, 1]], feuillu: [1, [2]], olive: [1, [3]], buisson: [2, []] };
 /** Cartes de feuillage toujours tournées vers l'œil : centre, coin, puis normale « en boule ». */
 function touffes(l: { p: [number, number, number]; t: number; h?: number; cas: [number, number]; roule: number; clair: number; ton?: number[]; n: [number, number, number] }[]) {
   const pos: number[] = [], coin: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = [];
@@ -162,8 +163,6 @@ function arbreVrai(k: Kind, variante: number, fin: boolean) {
   // Le pin d'Alep porte beaucoup de petites touffes serrées plutôt que quelques grosses boules.
   const semis = k !== 'pin' ? c.touffes.filter((_, i) => fin || i % 3 !== 1) : c.touffes.flatMap(([x, y, z, t, u]) => Array.from({ length: fin ? 3 : 2 }, (_, i): typeof c.touffes[number] => { const a = r() * 6.28, d = t * (0.2 + r() * 0.34); return [x + Math.cos(a) * d, y + (r() - 0.35) * t * 0.42, z + Math.sin(a) * d, t * (fin ? 0.66 : 0.78) * (0.8 + r() * 0.4), u * (i ? 0.9 : 1)]; }));
   const l = semis.map(([x, y, z, t, creux]) => ({ p: [x, y, z] as [number, number, number], t: t * (fin || k === 'pin' ? 1 : 1.2), cas: [Math.floor(r() * 4), rang] as [number, number], roule: (r() - 0.5) * (k === 'pin' ? 1.7 : 0.9), clair: (0.5 + 0.5 * creux) * (0.72 + 0.38 * ((y - y0) / (y1 - y0))) * (0.9 + r() * 0.2), n: [x, (y - cy) * 1.1 + c.large * 0.45, z] as [number, number, number] }));
-  // Oranges mûres, posées à la surface du feuillage.
-  if (k === 'oranger') for (let i = 0; i < (fin ? 46 : 22); i++) { const [x, y, z] = c.touffes[Math.floor(r() * c.touffes.length)], d = 0.1 + r() * 0.24, a = r() * 6.28; l.push({ p: [x * 1.12 + Math.cos(a) * d, y - r() * 0.2, z * 1.12 + Math.sin(a) * d], t: fin ? 0.15 : 0.19, cas: [i % 4, rang], roule: r() * 6, clair: 0.9 + r() * 0.3, n: [x, 0.6, z], ton: [6.5, 1.35, 0.12] } as (typeof l)[number]); }
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], ix: number[] = []; for (const b of c.bois) { const e = b[0][3]; if (!fin && e < 0.035) continue; tube(b, e > 0.12 ? 9 : e > 0.05 ? 5 : 3, pos, nor, uv, ix); }
   const wood = new THREE.BufferGeometry(); wood.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wood.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); wood.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); wood.setIndex(ix);
   const T = Math.max(c.haut / 2, c.large) * 2.04;
@@ -258,9 +257,9 @@ export class Vegetation {
     for (const [kind, variante] of (Object.keys(spots) as Kind[]).flatMap((k): [Kind, number][] => (k === 'pin' ? [[k, 0], [k, 1]] : [[k, 0]]))) {
       const list = kind === 'pin' ? spots.pin.filter((_, i) => i % 2 === variante) : spots[kind], n = list.length;
       if (!n) continue;
-      const { leaf, wood, radius } = KINDS[kind](false), futLoin = kind === 'palmier' ? new THREE.CylinderGeometry(0.19, 0.23, HAUT, 6, 1, true).translate(0.06, HAUT / 2, 0) : new THREE.CylinderGeometry(radius * 0.6, radius, 3, 5, 1, true).translate(0, 1.5, 0);
-      const mat = new THREE.MeshStandardMaterial({ map: leafTex(kind), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.95 });
-      sway(mat, 'position.y * .006'); if (kind === 'palmier') palmes(mat);
+      const { leaf, wood, radius } = KINDS[kind](false), futLoin = kind === 'oranger' ? troncOranger(0) : kind === 'palmier' ? new THREE.CylinderGeometry(0.19, 0.23, HAUT, 6, 1, true).translate(0.06, HAUT / 2, 0) : new THREE.CylinderGeometry(radius * 0.6, radius, 3, 5, 1, true).translate(0, 1.5, 0);
+      const mat = kind === 'oranger' ? feuillageOranger() : new THREE.MeshStandardMaterial({ map: leafTex(kind), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.95 });
+      if (kind !== 'oranger') sway(mat, 'position.y * .006'); if (kind === 'palmier') palmes(mat);
       const mats = new Float32Array(n * 16), teintes = new Float32Array(n * 3);
       list.forEach((s, i) => {
         const y = s.y ?? hm.height(s.x, s.z) - 0.12;
@@ -280,11 +279,12 @@ export class Vegetation {
     }
   }
 
+  private oranger?: { leaf: THREE.BufferGeometry; bois: THREE.BufferGeometry; m: THREE.Material; vrai?: THREE.BufferGeometry[] };
   private origine?: { bois: THREE.Material; plus: Map<string, { tronc?: THREE.BufferGeometry; loin?: THREE.BufferGeometry; futLoin?: THREE.BufferGeometry; vrai?: ReturnType<typeof arbreVrai>; avant: THREE.BufferGeometry; apres: THREE.BufferGeometry; feuille: THREE.MeshStandardMaterial }> };
   /** Buissons des jardins, en coordonnées monde, pour leur donner du volume de près. */
   arbustes() { return this.especes.filter((e) => e.kind === 'buisson').flatMap((e) => e.list.map((_, i) => ({ x: e.mats[i * 16 + 12], y: e.mats[i * 16 + 13], z: e.mats[i * 16 + 14], t: 1.9 * Math.hypot(e.mats[i * 16], e.mats[i * 16 + 2]), cas: -1 }))); }
   /** Écorces véritables et palmes plus fournies ; sans argument, retour à l'original. */
-  ecorces(r?: { ecorce: (k: Kind) => THREE.Material | undefined; feuillage: (k: Kind, m: THREE.MeshStandardMaterial) => THREE.Material; richesse: number; paille: string; flore?: (k: Kind | 'sauvage', pres?: boolean) => THREE.Material }) {
+  ecorces(r?: { ecorce: (k: Kind) => THREE.Material | undefined; feuillage: (k: Kind, m: THREE.MeshStandardMaterial) => THREE.Material; richesse: number; paille: string; verger?: { feuilles: THREE.Material; fin: number }; flore?: (k: Kind | 'sauvage', pres?: boolean) => THREE.Material }) {
     this.herbe = r?.flore?.('sauvage'); this.habiller();
     this.paille = r?.paille ?? '#ffffff'; if (this.brins) (this.brins.m as THREE.MeshStandardMaterial).color.set(this.paille);
     const de = r?.ecorce; if (this.vrais !== !!r?.flore) { this.vrais = !!r?.flore; this.rangeEn.cle = ''; this.grassAt.set(1e9, 1e9); }
@@ -292,6 +292,10 @@ export class Vegetation {
     for (const e of this.especes) {
       const [feuilles, tronc] = e.pres, o = this.origine ??= { bois: tronc.material as THREE.Material, plus: new Map() };
       const cle = e.kind + e.variante;
+      if (e.kind === 'oranger') { // les vraies feuilles servent partout : seuls leur nombre et leur matière changent
+        const v = r?.verger, p = this.oranger ??= { leaf: feuilles.geometry, bois: tronc.geometry, m: feuilles.material as THREE.Material, vrai: v && v.fin > 1 ? [oranger(2), troncOranger(2)] : undefined };
+        [feuilles.geometry, tronc.geometry] = (v && p.vrai) || [p.leaf, p.bois]; feuilles.material = e.loin[0].material = v?.feuilles ?? p.m; tronc.material = e.loin[1].material = de?.('oranger') ?? o.bois; continue;
+      }
       if (!o.plus.has(cle)) {
         const g = feuilles.geometry, n = r!.richesse, tours: [number, number][] = !n ? [] : e.kind === 'palmier' ? [] : ([[1.1, 0.94], [2.3, 0.82]] as [number, number][]).slice(0, n);
         o.plus.set(cle, { avant: g, feuille: feuilles.material as THREE.MeshStandardMaterial, apres: tours.length ? mergeGeometries([g, ...tours.map(([a, k]) => g.clone().rotateY(a).scale(k, k * 1.02, k))]) : g });

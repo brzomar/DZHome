@@ -1,12 +1,19 @@
 import * as THREE from 'three';
-import { archBand, arcade, at, Builder, horseshoe, type Materials, type P2, plate, rect, ribs, shift } from '../landmarks/kit';
+import { archBand, arcade, at, Builder, horseshoe, type Materials, type P2, plate, ribs, shift } from '../landmarks/kit';
 import { colonne } from '../landmarks/palais';
-import type { Interior } from './types';
 
-const Y = -600, X = 9.3, D = 14.6, H = 5.5, PI = Math.PI, BAS = 1.95;
+const X = 8.9, D = 13.2, H = 5.5, PI = Math.PI, BAS = 1.95;
+/** Arcs ouverts sur la cour, un par nef : milieu et largeur. */
+export const BAIES: [number, number][] = [[-7.45, 2.2], [-3.9, 3], [0, 2.7], [3.9, 3], [7.45, 2.2]];
+export const baie = (x: number, w: number, y = 0) => shift(horseshoe(w, y, Math.min(2.1, 4.35 - w * 0.828), 1.13), x);
 
-/** Salle de prière de Sidi Boumediene : d'après une visite filmée : moquette verte, piliers blancs, stuc ciselé, plafonds creusés d'étoiles et grand lustre. */
-export function nefs(mats: Materials): Interior {
+/** Pénombre au pied des piliers et des murs, sous les plafonds ; la salle est dans l'axe du monde. */
+export const OMBRE = `
+  float xS = abs(abs(p.x) - 3.9) - 1.8, zS = abs(fract(p.z / 3.3 + .5) - .5) * 3.3, dP = length(max(vec2(abs(xS) - .33, zS - .43), 0.)), dM = min(8.9 - abs(p.x), 13.2 - p.z);
+  lS *= n.y > .7 && p.y < .2 ? mix(.5, 1., smoothstep(0., .85, dP)) * mix(.6, 1., smoothstep(0., .8, dM)) : mix(.8, 1., smoothstep(0., .9, p.y)) * mix(1., .72, smoothstep(5.2, 6.9, p.y));`;
+
+/** Salle de prière de Sidi Boumediene, bâtie au bout de la cour, seuil en z = 0 : d'après une visite filmée : moquette verte, piliers blancs, stuc ciselé, plafonds creusés d'étoiles et grand lustre. */
+export function nefs(mats: Materials) {
   const b = new Builder(mats), files = [-5.7, -2.1, 2.1, 5.7], bords = [-X, ...files, X];
   const boite = (m: THREE.Matrix4 | undefined, mat: Parameters<Builder['add']>[0], w: number, h: number, d: number, x: number, y: number, z: number, solide = false) => b.add(mat, new THREE.BoxGeometry(w, h, d).translate(x, y, z), m, solide);
   b.box('creme', X * 2, 0.4, D, 0, -0.2, D / 2);
@@ -14,6 +21,7 @@ export function nefs(mats: Materials): Interior {
   const niche = (m: THREE.Matrix4) => m.elements[14] > D - 0.1;
   // Murs : lambris de chaux, bandeau, puis stuc.
   for (const [m, L] of [[at(0, 0, 0), X], [at(0, 0, D, PI), X], [at(X, 0, D / 2, -PI / 2), D / 2], [at(-X, 0, D / 2, PI / 2), D / 2]] as [THREE.Matrix4, number][]) {
+    const cour = !m.elements[14]; if (cour) { b.add('chaux', plate([[-L - 0.5, 0], ...BAIES.flatMap(([x, w]) => baie(x, w)), [L + 0.5, 0], [L + 0.5, 8.6], [-L - 0.5, 8.6]], [], -0.25, 0), m, true); b.add('murBeige', plate([[-L, BAS], ...BAIES.flatMap(([x, w]) => baie(x, w + 0.02, BAS)), [L, BAS], [L, H], [-L, H]], [], 0, 0.015), m, false); for (const [x, w] of BAIES) b.add('chaux', archBand(baie(x, w + 0.3), baie(x, w), 0, 0.09), m, false); boite(m, 'chaux', L * 2, 0.1, 0.16, 0, H - 0.05, 0.04); continue; }
     if (niche(m)) b.add('chaux', plate([[-L - 0.5, 0], ...horseshoe(1.7, 0, 2.2, 1.12), [L + 0.5, 0], [L + 0.5, 8.6], [-L - 0.5, 8.6]], [], -0.5, 0), m, true); else boite(m, 'chaux', L * 2 + 1, 8.6, 0.5, 0, 4.3, -0.25, true); if (niche(m)) for (const k of [-1, 1]) b.add('murBeige', new THREE.PlaneGeometry(L - 1.78, H - BAS).translate(k * (L + 1.78) / 2, (H + BAS) / 2, 0.015), m, false); else b.add('murBeige', new THREE.PlaneGeometry(L * 2, H - BAS).translate(0, (H + BAS) / 2, 0.015), m, false);
     if (L < X) { // étagère de bois rouge sur consoles, le long des bas-côtés
       boite(m, 'boisRouge', L * 2 - 0.6, 0.05, 0.26, 0, 1.72, 0.13); boite(m, 'boisRouge', L * 2 - 0.6, 0.16, 0.03, 0, 1.66, 0.25); for (let x = -L + 0.8; x < L; x += 1.25) b.add('boisRouge', plate([[0, 0], [0.2, 0], [0.16, -0.1], [0, -0.26]], [], -0.03, 0.03).rotateY(-PI / 2).translate(x, 1.69, 0), m, false);
@@ -80,7 +88,7 @@ export function nefs(mats: Materials): Interior {
 
   // --- Grand lustre, lanternes de cuivre bruni et ventilateurs -----------------------------------
   const tige = (x: number, z: number, y: number, haut: number) => b.add('bronzeNoir', new THREE.CylinderGeometry(0.012, 0.012, haut - y, 5).translate(x, (haut + y) / 2, z), undefined, false);
-  const lz = 8.4; tige(0, lz, 3.1, H + FL);
+  const lz = 7.5; tige(0, lz, 3.1, H + FL);
   for (const [y, r] of [[4.3, 0.13], [3.95, 0.16], [3.55, 0.2], [3.1, 0.15]]) b.add('bronzeNoir', new THREE.SphereGeometry(r, 12, 8).scale(1, 0.8, 1).translate(0, y, lz), undefined, false);
   for (const [y, r, n] of [[4.05, 0.5, 6], [3.6, 0.82, 10], [3.15, 1.08, 14]]) for (let i = 0; i < n; i++) {
     const g = new THREE.Matrix4().makeRotationY(((i + (n % 4) * 0.12) / n) * PI * 2).setPosition(0, y, lz), pose = (mat: 'bronzeNoir' | 'laiton' | 'lampe', o: THREE.BufferGeometry) => b.add(mat, o, g, false);
@@ -92,24 +100,10 @@ export function nefs(mats: Materials): Interior {
     for (let i = 0; i < 8; i++) b.add(i % 2 ? 'toileRouge' : 'laiton', new THREE.PlaneGeometry(r * 0.5, r * 0.5).rotateZ(PI / 4).translate(0, 0, r * 0.756).rotateY((i * PI) / 4).translate(x, y, z), undefined, false);
     b.add('laiton', new THREE.ConeGeometry(r * 0.9, r * 0.6, 8).translate(x, y + r, z), undefined, false); b.add('bronzeNoir', new THREE.ConeGeometry(r * 0.6, r * 0.6, 8).rotateX(PI).translate(x, y - r, z), undefined, false);
   };
-  for (const [x, z, y, r] of [[0, 3.6, 3.7, 0.2], [-3.9, 5.5, 3.5, 0.17], [3.9, 5.5, 3.5, 0.17], [-3.9, 12.8, 3.4, 0.15], [3.9, 12.8, 3.4, 0.15], [-7.5, 5.5, 3.5, 0.15], [7.5, 5.5, 3.5, 0.15]]) lanterne(x, z, y, r);
+  for (const [x, z, y, r] of [[0, 3.2, 3.7, 0.2], [-3.9, 5, 3.5, 0.17], [3.9, 5, 3.5, 0.17], [-3.9, 11.5, 3.4, 0.15], [3.9, 11.5, 3.4, 0.15], [-7.5, 5, 3.5, 0.15], [7.5, 5, 3.5, 0.15]]) lanterne(x, z, y, r);
   for (const x of files) for (const z of [1.5, 2.5]) { const zv = z * pas, y = 3.3; b.add('blanc', new THREE.CylinderGeometry(0.014, 0.014, 0.9, 5).translate(x, y + 0.45, zv), undefined, false); b.add('blanc', new THREE.CylinderGeometry(0.1, 0.08, 0.12, 12).translate(x, y, zv), undefined, false); for (let i = 0; i < 3; i++) b.add('blanc', new THREE.BoxGeometry(0.52, 0.012, 0.11).rotateX(0.2).translate(0.34, 0, 0).rotateY(i * 2.094 + x + z).translate(x, y - 0.02, zv), undefined, false); }
 
-  // --- Portes de la cour : le jour entre par trois arcs ------------------------------------------
-  const N = at(0, 0, 0);
-  for (const x of [-3.9, 0, 3.9]) {
-    const a = (w: number) => shift(horseshoe(w, 0, 2.35, 1.13), x); b.add('jour', plate(a(2.2), [], 0.02, 0.04), N, false); b.add('chaux', archBand(a(2.5), a(2.2), 0, 0.14), N, false);
-    if (x) b.add('toileRouge', plate(rect(x - 1.05, 0, x - 0.2, 2.6), [], 0.06, 0.09), N, false); else for (const k of [-1, 1]) b.add('bois', new THREE.BoxGeometry(1.05, 2.9, 0.07).translate(0.52, 1.45, 0).rotateY(-1.2).scale(k, 1, 1).translate(k * 1.12, 0, 0.12), N, false);
-  }
-
-  const { group, vertices } = b.build();
-  group.position.y = Y; for (let i = 1; i < vertices.length; i += 3) vertices[i] += Y;
-  group.traverse((o) => { o.castShadow = false; });
-  const lampe = (c: string, f: number, x: number, y: number, z: number, d: number) => { const l = new THREE.PointLight(c, f, d, 1.6); l.position.set(x, y, z); group.add(l); };
-  lampe('#fff6e8', 9, 0, 4.6, zc, 10); lampe('#fff4e2', 8, 0, 4.7, 7, 15); lampe('#e6eeff', 5, 0, 2.6, 1.6, 13); for (const k of [-1, 1]) lampe('#fff6ea', 9, k * 5.7, 4.2, 7.4, 13);
-  return {
-    titre: 'Salle de prière', note: 'On y entre déchaussé, en silence', group, vertices,
-    seuils: [{ arrivee: new THREE.Vector3(0, Y + 0.05, 2.4), cap: 0, sortie: new THREE.Vector3(0, Y, 0.7), texte: 'Sortir dans la cour' }],
-    air: { brume: '#3a3432', pres: 12, loin: 60, ciel: '#ffffff', sol: '#7f8a80', force: 0.62, reflets: 0.16 },
-  };
+  const { group, vertices } = b.build(), lampe = (teinte: string, force: number, x: number, y: number, z: number, portee: number) => ({ teinte, force, portee, position: new THREE.Vector3(x, y, z) });
+  group.traverse((o) => { o.castShadow = o.receiveShadow = false; });
+  return { group, vertices, lampes: [lampe('#fff6e8', 9, 0, 4.6, zc, 10), lampe('#fff4e2', 8, 0, 4.7, 6.6, 15), lampe('#ffeedd', 5, 0, 2.9, 1.2, 13), lampe('#fff6ea', 9, 5.7, 4.2, 6.8, 13), lampe('#fff6ea', 9, -5.7, 4.2, 6.8, 13)] };
 }

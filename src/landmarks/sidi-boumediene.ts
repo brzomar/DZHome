@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { arcade, archBand, at, balustrade, banc, Builder, gable, hip, horseshoe, lampadaire, type MatKey, merlons, type P2, pan, plate, pointed, rect, ribs, sebka, shift } from './kit';
-import { colonne, lambris, portail } from './palais';
+import { colonne, lambris } from './palais';
+import { BAIES, baie as arcSalle, nefs, OMBRE } from '../interiors/nefs';
 import { Site } from './site';
 import type { LandmarkFactory } from './types';
 
 type M4 = THREE.Matrix4;
-const PI = Math.PI;
+const PI = Math.PI, SEUIL = 6.6;
 const boite = (b: Builder, m: M4 | undefined, mat: MatKey, w: number, h: number, d: number, x: number, y: number, z: number, solide = false) => b.add(mat, new THREE.BoxGeometry(w, h, d).translate(x, y, z), m, solide);
 
 /** Corniche blanche à consoles serrées, sous un rang de tuiles ; le mur est en z = 0, la saillie vers +z. */
@@ -72,17 +73,19 @@ export const sidiBoumediene: LandmarkFactory = (place, hm, mats) => {
   const mur = (mat: MatKey, x0: number, z0: number, x1: number, z1: number, h: number, y = -1) => b.box(mat, x1 - x0, h - y, z1 - z0, (x0 + x1) / 2, (h + y) / 2, (z0 + z1) / 2);
 
   // --- Mosquée : murs chaulés, cinq nefs sous tuiles roses ----------------------
-  mur('chaux', -W, 6.2, W, 20, 7.6); for (const k of [-1, 1]) { mur('chaux', k > 0 ? W - 0.6 : -W, -9, k > 0 ? W : -W + 0.6, 6.2, 7.2); mur('chaux', k > 0 ? 4.6 : -W, -9, k > 0 ? W : -4.6, -8.2, 7.2); }
-  for (let i = 0; i < 5; i++) { const x = -W + i * 3.8; gable(b, undefined, x, x + 3.8, 6.2, 20, 7.6, 1.25, 'z', 'tuilePale', 'chaux'); }
-  mur('chaux', -W, 6.1, W, 6.6, 9.1, 7); b.box('tuilePale', W * 2 + 0.3, 0.2, 0.9, 0, 9.2, 6.35, false);
-  for (const x of [-6.4, -3.2, 0, 3.2, 6.4]) { const m = at(0, 0, 6.1, PI), a = shift(horseshoe(0.55, 7.75, 8.2, 1.12), x); b.add('brun', plate(a, [], 0, 0.03), m, false); b.add('chaux', archBand(shift(horseshoe(0.75, 7.75, 8.2, 1.12), x), a, 0, 0.07), m, false); }
+  // La salle de prière est bâtie dessous, sur place : murs minces, toits, et cinq arcs ouverts sur la cour.
+  for (const k of [-1, 1]) mur('chaux', k > 0 ? 1.2 : -W, 20.3, k > 0 ? W : -1.2, 20.4, 8.55); mur('chaux', -1.2, 20.3, 1.2, 20.4, 8.55, 5.4); for (const k of [-1, 1]) mur('chaux', k > 0 ? W - 0.1 : -W, 6.2, k > 0 ? W : -W + 0.1, 20.4, 8.55);
+  for (const k of [-1, 1]) { mur('chaux', k > 0 ? W - 0.6 : -W, -9, k > 0 ? W : -W + 0.6, 6.2, 7.2); mur('chaux', k > 0 ? 4.6 : -W, -9, k > 0 ? W : -4.6, -8.2, 7.2); }
+  for (let i = 0; i < 5; i++) { const x = -W + i * 3.8; gable(b, undefined, x, x + 3.8, 6.2, 20.4, 8.55, 1.25, 'z', 'tuilePale', 'chaux'); }
+  mur('chaux', -W, 6.1, W, 6.35, 10.05, 6.05); b.box('tuilePale', W * 2 + 0.3, 0.2, 0.9, 0, 10.15, 6.35, false);
+  for (const x of [-6.4, -3.2, 0, 3.2, 6.4]) { const m = at(0, 0, 6.1, PI), a = shift(horseshoe(0.55, 8.65, 9.1, 1.12), x); b.add('brun', plate(a, [], 0, 0.03), m, false); b.add('chaux', archBand(shift(horseshoe(0.75, 8.65, 9.1, 1.12), x), a, 0, 0.07), m, false); }
   for (const k of [-1, 1]) { b.box('tuilePale', 0.95, 0.2, 14.6, k * (W - 0.3), 7.3, -1.7, false); b.box('tuilePale', W - 4.6, 0.2, 1.1, k * (W + 4.8) / 2, 7.3, -8.6, false); }
-  b.box('chaux', 4.4, 2.6, 4.4, 0, 9, 17.6); hip(b, undefined, -2.2, 2.2, 15.4, 19.8, 10.3, 1.7, 'vernis');
+  for (const [w, d, x, z] of [[4.8, 0.1, 0, 15.45], [4.8, 0.1, 0, 20.15], [0.1, 4.8, -2.35, 17.8], [0.1, 4.8, 2.35, 17.8]]) b.box('chaux', w, 2.8, d, x, 9.8, z, false); hip(b, undefined, -2.4, 2.4, 15.4, 20.2, 11.2, 1.7, 'vernis');
   for (const [m, l] of [[at(W, 0, 6.2, PI / 2), [-12, -8, -4]], [at(-W, 0, 6.2, -PI / 2), [4, 8, 12]]] as [M4, number[]][]) for (const x of l) {
     const a = shift(horseshoe(0.7, 4.6, 5.6, 1.12), x); b.add('brun', plate(a, [], 0, 0.03), m, false); b.add('gypse', plate(shift(rect(-0.62, 4.35, 0.62, 6.4), x), [a], 0, 0.07), m, false);
     b.add('chaux', ribs([-0.18, 0, 0.18].map((o): P2[] => [[x + o, 4.6], [x + o, 5.95]]), 0.04, 0.02, 0.05), m, false);
   }
-  b.add('chaux', plate(pointed(3, 0, 3), [], 0, 0.7), at(0, 0, 20), true); // saillie du mihrab
+  b.add('chaux', plate(pointed(3.2, 0, 3.6), [], 1.3, 1.4), at(0, 0, 20.35), true); b.add('chaux', archBand(pointed(3.2, 0, 3.6), pointed(3, 0, 3.6), 0, 1.3), at(0, 0, 20.35), true); // saillie du mihrab
 
   // --- Porche : arc festonné dans la faïence, bandeau semé d'étoiles, corniche ------
   const f = at(0, 0, -11.6, PI), cyA = 4.26, arcP = (R: number, y0: number) => horseshoe((2 * R) / 1.12, y0, cyA - (R / 1.12) * Math.sqrt(1.12 ** 2 - 1), 1.12), a0 = arcP(2.576, 0), a1 = arcP(2.78, 0);
@@ -123,7 +126,7 @@ export const sidiBoumediene: LandmarkFactory = (place, hm, mats) => {
 
   // --- Cour : arcades blanches, consoles, tuiles vertes et vasque d'onyx -----------------
   const C = 5.2, z0 = -5, z1 = 5.2, H = 6.05;
-  b.box('losange', W * 2 - 1, 1.4, 14.4, 0, N - 0.7, -1);
+  b.box('losange', W * 2 - 1, 1.4, 14.85, 0, N - 0.7, -0.775);
   const arcs = { y0: N, spring: N + 2.35, top: H + 1.2, z: 0, t: 0.55, pile: 0.85, swell: 1.12 };
   for (const [m, x0, x1] of [[at(C, 0, z0, -PI / 2), 0, z1 - z0], [at(-C, 0, z1, PI / 2), 0, z1 - z0], [at(0, 0, z1, PI), -C, C]] as [M4, number, number][]) {
     const trous = arcade(b, m, 'chaux', x0, x1, 3, arcs);
@@ -150,16 +153,14 @@ export const sidiBoumediene: LandmarkFactory = (place, hm, mats) => {
     boite(b, m, 'chaux', L + 0.6, 6, 0.2, L / 2, N + 2.5, -0.3); b.add('murBeige', new THREE.PlaneGeometry(L, H - N - 1.7).translate(L / 2, (H + N + 1.1) / 2, 0.012), m, false); boite(b, m, 'boisRouge', L - 0.3, 0.05, 0.26, L / 2, N + 1.42, 0.13); boite(b, m, 'boisRouge', L - 0.3, 0.16, 0.03, L / 2, N + 1.36, 0.25);
     for (let x = 0.7; x < L; x += 1.3) b.add('boisRouge', plate([[0, 0], [0.2, 0], [0.16, -0.1], [0, -0.26]], [], -0.03, 0.03).rotateY(-PI / 2).translate(x, N + 1.4, 0), m, false);
   }
-  // Seuil de la salle : tentures rouges sous les arcs latéraux, porte au milieu.
-  const S = at(0, 0, z1 + 1, PI); b.add('chaux', new THREE.BoxGeometry(W * 2 - 1.2, H - N, 0.1).translate(0, (H + N) / 2, 0), S); b.box('bois', W * 2 - 1.2, 0.1, 1.2, 0, H - 0.3, z1 + 0.5, false);
-  portail(b, S, 0, N, 2, 2.35, 0.06, { cadre: 0.4, pied: 0 }); for (const k of [-1, 1]) portail(b, S, k * 3.47, N, 1.6, 2.1, 0.06, { cadre: 0.3, pied: 0 });
-  // Fontaine : vasque d'onyx cannelée, entre des banquettes de zellige coiffées de marbre, et ses pots.
+  // La salle s'ouvre de plain-pied sur la cour et ses galeries, par un arc devant chaque nef.
+  const S = at(0, 0, z1 + 1, PI); b.add('chaux', plate([[-W + 0.1, 0], ...BAIES.flatMap(([x, w]) => arcSalle(x, w)), [W - 0.1, 0], [W - 0.1, H - N + 0.1], [-W + 0.1, H - N + 0.1]], [], -0.15, 0), S.clone().multiply(at(0, N, 0))); for (const [x, w] of BAIES) b.add('chaux', archBand(arcSalle(x, w + 0.34), arcSalle(x, w), 0, 0.08), S.clone().multiply(at(0, N, 0)), false); b.box('bois', W * 2 - 1.2, 0.1, 1.2, 0, H - 0.3, z1 + 0.5, false);
+  // Fontaine : vasque d'onyx cannelée, entre des banquettes de zellige coiffées de marbre.
   for (let q = 0; q < 4; q++) for (const k of [-1, 1]) { const m = at(0, N, 0, (q * PI) / 2); boite(b, m, 'rosace', 1.12, 0.42, 0.4, k * 0.99, 0.21, 1.35); boite(b, m, 'onyx', 1.16, 0.07, 0.46, k * 0.99, 0.455, 1.35); }
   for (const k of [0, 1]) b.box('marbreGris', k ? 0.5 : 2.6, 0.03, k ? 2.6 : 0.5, 0, N + 0.015, 0, false);
   const po = (mat: MatKey, g: THREE.BufferGeometry, x = 0, y = 0, z = 0) => b.add(mat, g.translate(x, N + y, z), undefined, false);
   po('onyx', new THREE.CylinderGeometry(0.56, 0.5, 0.3, 24), 0, 0.15); for (let i = 0; i < 14; i++) { const q = (i / 14) * PI * 2; po('onyx', new THREE.CylinderGeometry(0.15, 0.12, 0.34, 10), Math.cos(q) * 0.56, 0.17, Math.sin(q) * 0.56); }
   po('eau', new THREE.CylinderGeometry(0.52, 0.52, 0.02, 20), 0, 0.31); for (const [y, r] of [[0.38, 0.2], [0.52, 0.12], [0.63, 0.08]]) po('onyx', new THREE.SphereGeometry(r, 14, 8), 0, y);
-  for (const [x, z] of [[-1.35, -1.35], [1.35, -1.35], [-1.35, 1.35], [1.35, 1.35]]) { po('ocreRouge', new THREE.CylinderGeometry(0.2, 0.14, 0.34, 14), x, 0.66, z); po('ocreRouge', new THREE.CylinderGeometry(0.225, 0.225, 0.06, 14), x, 0.83, z); }
   b.solide(new THREE.CylinderGeometry(1.95, 1.95, 1.6, 20).translate(0, N + 0.8, 0));
 
   minaret(b, at(-W - 2.7, 0, -6.5), 5.2, 21.6);
@@ -230,11 +231,17 @@ export const sidiBoumediene: LandmarkFactory = (place, hm, mats) => {
     const dt = Math.min(0.1, Math.max(0, t - avant)), but = v && Math.hypot(v.x - ox, v.z - oz) < 5.2 ? 1 : 0; avant = t; ouvert += Math.max(-dt * 0.9, Math.min(dt * 1.1, but - ouvert));
     const u = ouvert * ouvert * (3 - 2 * ouvert); for (const g of battants) g.group.rotation.y = g.cap + g.k * u * 1.42;
   };
-  return s.finish({
-    anime, portes: [{ x: 0, y: N, z: z1 + 0.35, cap: PI }],
-    zones: [[-W - 6, -13, W + 1, 21.5], [12, -26, 28, -12.5], [mx - mw - 1, mz0 - 1, mx + mw + 1, mz1 + 1]], libres: [[-36, -32, 31, -9], [-18, -44, 12, -30], [-22, -12, -8, 20]],
-    arbres: [[-18, 24, 'cypres', 1], [-6, 26, 'cypres', 1.15], [6, 26, 'cypres', 1.05], [16, 23, 'cypres', 1.1], [14, 0, 'cypres', 0.95], [18, 9, 'olive', 1.1], [24, 2, 'olive', 1], [-13, -34, 'olive', 0.9], [8, -34, 'olive', 0.95], [-17.4, -13.5, 'olive', 0.9], [8.6, -12, 'oranger', 1], [-1.35, -1.35, 'oranger', 0.3, N + 0.8], [1.35, -1.35, 'oranger', 0.26, N + 0.8], [-1.35, 1.35, 'oranger', 0.24, N + 0.8], [1.35, 1.35, 'oranger', 0.32, N + 0.8]],
+  const lieu = s.finish({
+    anime,
+    zones: [[-W - 6, -13, W + 1, 22], [12, -26, 28, -12.5], [mx - mw - 1, mz0 - 1, mx + mw + 1, mz1 + 1]], libres: [[-36, -32, 31, -9], [-18, -44, 12, -30], [-22, -12, -8, 20]],
+    arbres: [[-18, 24, 'cypres', 1], [-6, 26, 'cypres', 1.15], [6, 26, 'cypres', 1.05], [16, 23, 'cypres', 1.1], [14, 0, 'cypres', 0.95], [18, 9, 'olive', 1.1], [24, 2, 'olive', 1], [-13, -34, 'olive', 0.9], [8, -34, 'olive', 0.95], [-17.4, -13.5, 'olive', 0.9], [8.6, -12, 'oranger', 1]],
     focus: [0, 9, -8], decor: { soir: { sobre: true, sol: 0.08, feuilles: [[-34, -30, 30, -10]], faces: [{ cap: PI, x: 0, z: -11.6, y: 5.6, l: 12, h: 12, saillie: 1.2 }] } },
     plan: [[[-W, -11], [W, -11], [W, 20], [-W, 20]], [[15, -25.5], [27, -25.5], [27, -13.5], [15, -13.5]], [[mx - mw, mz0], [mx + mw, mz0], [mx + mw, mz1], [mx - mw, mz1]]],
   });
+  // Salle de prière : même sol que la cour, mais sa propre lumière.
+  const { group, vertices, lampes } = nefs(mats), M = s.monde.clone().multiply(new THREE.Matrix4().makeTranslation(0, N, SEUIL)), inv = M.clone().invert(), v = new THREE.Vector3();
+  group.applyMatrix4(M); for (const l of lampes) l.position.applyMatrix4(M); for (let i = 0; i < vertices.length; i += 3) { v.fromArray(vertices, i).applyMatrix4(M).toArray(vertices, i); }
+  const tout = new Float32Array(lieu.vertices.length + vertices.length); tout.set(lieu.vertices); tout.set(vertices, lieu.vertices.length); lieu.vertices = tout;
+  lieu.salle = { titre: 'Salle de prière', note: 'On y entre déchaussé, en silence', group, lampes, ombre: OMBRE, origine: new THREE.Vector3().setFromMatrixPosition(M), part: (p) => { v.copy(p).applyMatrix4(inv); return Math.abs(v.x) > 9.4 || v.z > 16 || v.y < -1.5 || v.y > 8 ? 0 : Math.min(1, Math.max(0, (v.z + 0.6) / 1.6)); }, versLe: (p) => { v.copy(p).applyMatrix4(inv); return Math.abs(v.x) < 13 && v.z > -19 && v.z < 16; } };
+  return lieu;
 };

@@ -1,5 +1,5 @@
 /** Charpente des arbres réalistes : tronc et branches en tubes, puis touffes de feuillage au bout. Sert au jeu et à scripts/objets.mjs, qui en tire les silhouettes lointaines. */
-export type Essence = 'pin' | 'feuillu' | 'olive' | 'oranger';
+export type Essence = 'pin' | 'feuillu' | 'olive';
 export interface Charpente { /** Branches : points x, y, z et rayon. */ bois: [number, number, number, number][][]; /** Touffes : centre, taille, et creux (0 au cœur, 1 au bord). */ touffes: [number, number, number, number, number][]; haut: number; large: number }
 const alea = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -23,10 +23,10 @@ export function charpente(k: Essence, graine: number): Charpente {
     const s = sur(tronc, 1); for (let i = 0; i < 4; i++) touffes.push([s[0] + j(0.9), s[1] + 0.15 + j(0.5), s[2] + j(0.9), 2 + r() * 0.4, 1]);
     return cadre(bois, touffes);
   }
-  const [fourche, rayon, centre, ry, limbes, e, n] = ({ feuillu: [2.3, 2.7, 5, 2.1, 6, 0.2, 40], olive: [1.15, 2.05, 3.1, 1.35, 5, 0.27, 28], oranger: [0.95, 0.85, 1.75, 0.75, 4, 0.07, 14] } as const)[k];
+  const [fourche, rayon, centre, ry, limbes, e, n] = ({ feuillu: [2.3, 2.7, 5, 2.1, 6, 0.2, 40], olive: [1.15, 2.05, 3.1, 1.35, 5, 0.27, 28] } as const)[k];
   const tronc = branche([0, -0.2, 0], [j(0.3), fourche, j(0.3)], e, e * 0.72, 5, 0, k === 'olive' ? 0.5 : 0.18), s = tronc[tronc.length - 1], bouts: number[][] = [];
   for (let i = 0; i < limbes; i++) { const a = (i / limbes) * 6.28 + j(0.6), d = rayon * (0.4 + r() * 0.35), b = [Math.cos(a) * d, centre + ry * (0.1 + r() * 0.55), Math.sin(a) * d], p = branche(s, b, e * 0.5, e * 0.12, 5, -ry * 0.12, rayon * 0.16); bouts.push(b); for (const u of [0.45, 0.7]) { const c = sur(p, u), h = a + (r() < 0.5 ? 1 : -1) * 0.9, m = rayon * 0.42; branche(c, [c[0] + Math.cos(h) * m, c[1] + ry * 0.3, c[2] + Math.sin(h) * m], c[3] * 0.6, e * 0.08, 3, 0, 0.12); } }
-  const T = k === 'feuillu' ? 1.75 : k === 'olive' ? 1.35 : 0.66;
+  const T = k === 'feuillu' ? 1.75 : 1.35;
   for (let i = 0; i < n; i++) { const y = 1 - ((i + 0.5) / n) * 1.62, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + j(0.4), f = i % 4 === 3 ? 0.55 : 0.8 + r() * 0.24, bosse = 1 + Math.sin(a * 3 + graine) * 0.12; touffes.push([Math.cos(a) * q * rayon * f * bosse, centre + y * ry * f, Math.sin(a) * q * rayon * f * bosse, T * (0.85 + r() * 0.4), f]); }
   return cadre(bois, touffes);
 }

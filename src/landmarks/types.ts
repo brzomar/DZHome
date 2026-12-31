@@ -3,6 +3,7 @@ import type { Place } from '../data/types';
 import type { Heightmap } from '../world/heightmap';
 import type { Materials } from './kit';
 import type { Decor } from './realiste';
+import type { SalleOuverte } from '../interiors/clarte';
 import type { Kind } from '../world/vegetation';
 
 /** Véhicule articulé en circulation, en coordonnées monde. */
@@ -37,5 +38,7 @@ export interface Landmark {
   /** Ce qu'il faut au mode réaliste, pour les lieux qui l'ont. */
   decor?: Decor;
   portes: { position: THREE.Vector3; cap: number }[];
+  /** Salle ouverte, où l'on entre en marchant. */
+  salle?: SalleOuverte;
 }
 export type LandmarkFactory = (place: Place, hm: Heightmap, mats: Materials) => Landmark;
