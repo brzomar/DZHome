@@ -87,7 +87,7 @@ export function releverFaces(renderer: THREE.WebGLRenderer, scene: THREE.Scene, 
   for (const e of scene.children) { cacher(e); if (e.visible) e.children.forEach(cacher); }
   const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: brut.texture }, m: { value: new THREE.Vector2() } }, vertexShader: flou.vertexShader, fragmentShader: `varying vec2 vUv; uniform sampler2D t; uniform vec2 m;
     float f(float e, float l){ float s = 0., k = 0.; for (int x = -4; x <= 4; x++) for (int y = -4; y <= 4; y++) { vec2 d = vec2(float(x), float(y)); float w = exp(-dot(d, d) * .14); s += max(textureLod(t, vUv + d * e * m, l).x, 0.) * w; k += w; } return s / k; }
-    void main(){ gl_FragColor = vec4(f(.09, 0.), f(.42, 2.), 0., 1.); }` }), q = new FullScreenQuad(m);
+    void main(){ gl_FragColor = vec4(f(.09, 1.), f(.42, 2.), 0., 1.); }` }), q = new FullScreenQuad(m);
   groupe.updateWorldMatrix(true, false); uniforms.uFaceA.value.forEach((v) => v.set(0, 1, 0, -1)); uniforms.uFaceN.value = n;
   faces.forEach((f, i) => {
     const s = f.saillie ?? 1.7, p = new THREE.Vector3(f.x, f.y, f.z).applyMatrix4(groupe.matrixWorld), d = new THREE.Vector3(Math.sin(f.cap), 0, Math.cos(f.cap)).transformDirection(groupe.matrixWorld), c = p.x * d.x + p.z * d.z;

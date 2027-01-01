@@ -86,13 +86,16 @@ export class Heightmap {
     this.roadDist = new Float32Array(this.data.length).fill(999);
 
     const { hauteur, sol } = city.relief;
-    const pads = city.lieux.map((l) => ({ x: l.position[0], z: l.position[1], r: l.plateforme, e: l.raccord ?? 90, h: l.id === 'el-ourit' ? OURIT.fond + 2.2 : l.belvedere !== undefined ? hauteur(...l.position) : sol }));
-    for (const t of city.terrasses ?? []) pads.push({ x: t.position[0], z: t.position[1], r: t.rayon, e: t.raccord, h: t.altitude });
+    const pads: { x: number; z: number; r: number; e: number; h: number; d?: Vec2; p?: number }[] = city.lieux.map((l) => ({ x: l.position[0], z: l.position[1], r: l.plateforme, e: l.raccord ?? 90, h: l.id === 'el-ourit' ? OURIT.fond + 2.2 : l.belvedere !== undefined ? hauteur(...l.position) : sol }));
+    for (const t of city.terrasses ?? []) pads.push({ x: t.position[0], z: t.position[1], r: t.demi ? 0 : t.rayon, e: t.raccord, h: t.altitude, d: t.demi, p: t.pente });
+    /** Distance à un aplat, rond ou rectangulaire. */
+    const ecart = (p: { x: number; z: number; d?: Vec2 }, x: number, z: number) => (p.d ? Math.hypot(Math.max(0, Math.abs(x - p.x) - p.d[0]), Math.max(0, Math.abs(z - p.z) - p.d[1])) : Math.hypot(x - p.x, z - p.z));
+    const fermes = (city.terrasses ?? []).filter((t) => t.ferme).map((t) => ({ x: t.position[0], z: t.position[1], d: t.demi }));
     const padded = (x: number, z: number) => {
       let h = hauteur(x, z);
       for (const p of pads) {
-        const k = 1 - smoothstep(p.r, p.r + p.e, Math.hypot(x - p.x, z - p.z));
-        if (k > 0) h = lerp(h, p.h, k);
+        const k = 1 - smoothstep(p.r, p.r + p.e, ecart(p, x, z));
+        if (k > 0) h = lerp(h, p.h + (p.p && p.d ? p.p * clamp(z - p.z, -p.d[1], p.d[1]) : 0), k);
       }
       for (const l of city.lieux) if (l.belvedere !== undefined && z < l.belvedere) {
         const cap = Math.max(sol, hauteur(...l.position) - 0.6 - (l.belvedere - z) * 0.45), k = 1 - smoothstep(75, 125, Math.abs(x - l.position[0]));
@@ -112,12 +115,17 @@ export class Heightmap {
           return s / n;
         });
       }
+      if (road.niveaux) {
+        // Rang du point le plus proche de chaque altitude imposée, puis correction répartie entre deux.
+        const c = road.niveaux.map((n, q) => { let k = 0; pts.forEach((p, i) => { if (Math.hypot(p[0] - road.points[q][0], p[1] - road.points[q][1]) < Math.hypot(pts[k][0] - road.points[q][0], pts[k][1] - road.points[q][1])) k = i; }); return [k, n === null ? 0 : n - h[k]] as Vec2; });
+        h = h.map((v, i) => { let q = 0; while (q < c.length - 2 && i > c[q + 1][0]) q++; return v + lerp(c[q][1], c[q + 1][1], clamp((i - c[q][0]) / Math.max(1, c[q + 1][0] - c[q][0]), 0, 1)); });
+      }
       return { road, pts, heights: h };
     });
 
     // Pour chaque route, distance minimale et hauteur de chaussée par sommet voisin.
     const sumW = new Float32Array(this.data.length), sumH = new Float32Array(this.data.length);
-    const reach = 34;
+    const reach = 34, impose = new Uint8Array(this.data.length);
     for (const r of this.roads) {
       const near = new Map<number, [number, number]>();
       r.pts.forEach(([px, pz], i) => {
@@ -132,7 +140,7 @@ export class Heightmap {
       });
       for (const [id, [dist, h]] of near) {
         const w2 = 1 / (dist * dist + 6);
-        sumW[id] += w2; sumH[id] += w2 * h;
+        sumW[id] += w2; sumH[id] += w2 * h; if (r.road.niveaux) impose[id] = Math.max(impose[id], r.road.largeur < 4 ? 1 : 2);
         this.roadDist[id] = Math.min(this.roadDist[id], dist - r.road.largeur / 2);
       }
     }
@@ -141,8 +149,10 @@ export class Heightmap {
       const id = j * (this.nx + 1) + i;
       let h = padded(i * CELL - this.halfX, j * CELL - this.halfZ);
       if (sumW[id] > 0) {
-        let k = 1 - smoothstep(9, 28, this.roadDist[id]);
-        for (const l of city.lieux) if (l.plat) k *= smoothstep(l.plat, l.plat + 20, Math.hypot(i * CELL - this.halfX - l.position[0], j * CELL - this.halfZ - l.position[1]));
+        // Un sentier en lacets ne modèle que ses abords : entre deux virages, le versant garde sa pente.
+        let k = impose[id] === 1 ? 1 - smoothstep(4.5, 12, this.roadDist[id]) : 1 - smoothstep(9, 28, this.roadDist[id]);
+        for (const t of fermes) k *= smoothstep(0, 7, ecart(t, i * CELL - this.halfX, j * CELL - this.halfZ));
+        for (const l of city.lieux) if (l.plat && !impose[id]) k *= smoothstep(l.plat, l.plat + 20, Math.hypot(i * CELL - this.halfX - l.position[0], j * CELL - this.halfZ - l.position[1]));
         // Au bord de la mer, la falaise reste une falaise.
         if (city.relief.mer !== undefined) k *= smoothstep(sol - 6, sol - 1, hauteur(i * CELL - this.halfX, j * CELL - this.halfZ));
         h = lerp(h, sumH[id] / sumW[id], k);

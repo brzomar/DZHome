@@ -41,6 +41,8 @@ export interface Place {
   repere?: boolean;
   /** Borne d'information à l'entrée : position, et direction vers laquelle l'affiche est tournée. */
   borne: { position: Vec2; cap: number };
+  /** Point d'arrivée, s'il n'est pas devant la borne ; `hauteur` : au-dessus du centre du lieu. */
+  arrivee?: { position: Vec2; hauteur: number; cap: number };
   /** Emprise où l'on se promène, dans le repère du monument : x0, z0, x1, z1. */
   zone: [number, number, number, number];
   /** On peut entrer : le lieu a une scène intérieure. */
@@ -54,7 +56,7 @@ export interface Place {
   sources: Source[];
 }
 
-export interface Road { id: string; largeur: number; sol: 'asphalte' | 'terre' | 'pave'; points: Vec2[]; /** Demi-fenêtre d'adoucissement du profil, en points de 5 m. */ lissage?: number; /** Rue partie du même point : le creux entre les deux chaussées, devant l'îlot, est goudronné. */ fourche?: string }
+export interface Road { id: string; largeur: number; sol: 'asphalte' | 'terre' | 'pave'; points: Vec2[]; /** Demi-fenêtre d'adoucissement du profil, en points de 5 m. */ lissage?: number; /** Altitude imposée à chaque point, ou `null` pour suivre le relief ; le terrain s'y accorde. */ niveaux?: (number | null)[]; /** Rue partie du même point : le creux entre les deux chaussées, devant l'îlot, est goudronné. */ fourche?: string }
 
 /** Zone bâtie : ellipse dont les rues se bordent de maisons. */
 export interface Quartier { centre: Vec2; rayon: Vec2; etages: [number, number]; tuiles: number }
@@ -68,7 +70,7 @@ export interface City {
   /** Nature et ville au loin, en mode réaliste ; zones : x0, z0, x1, z1. */
   nature: { falaises: Zone4; garrigue: Zone4; /** Roche claire, ocre et grise. */ roche: [string, string, string]; horizon: { zone: Zone4; centre: Vec2; /** Hauteur des immeubles. */ haut?: number; /** Lieux de pleine nature, d'où la ville ne se voit pas. */ sauf?: string[] } };
   /** Aplats supplémentaires, hors des lieux. */
-  terrasses?: { position: Vec2; rayon: number; raccord: number; altitude: number }[];
+  terrasses?: { position: Vec2; rayon: number; raccord: number; altitude: number; /** Demi-côtés : la terrasse est alors rectangulaire, et `rayon` ne sert plus. */ demi?: Vec2; /** Montée vers le sud, en mètres par mètre. */ pente?: number; /** Les routes voisines ne la déforment pas. */ ferme?: boolean }[];
   /** Dimensions du monde (est-ouest, nord-sud) en mètres, multiples de 200 pour se raccorder au relief lointain. */
   taille: Vec2;
   routes: Road[];

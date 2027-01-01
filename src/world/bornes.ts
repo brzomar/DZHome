@@ -51,7 +51,7 @@ const DESSINS: Record<string, Dessin> = {
     c.fillStyle = '#7d4a30'; for (let i = 0; i < 13; i++) { const x = i * 64, h = 120 + ((i * 53) % 90); forme(c, [[x - 32, 0], [x + 32, 0], [x + 3, h], [x - 3, h]]); forme(c, [[x - 6, IMG], [x + 58, IMG], [x + 27, IMG - h * 0.72]]); }
   },
   'santa-cruz': (c) => {
-    c.fillStyle = '#2f7f9e'; c.fillRect(0, 300, W, 120); c.fillStyle = '#4c6f45'; forme(c, [[0, 330], [120, 210], [250, 150], [420, 300], [W, 350], [W, IMG], [0, IMG]]);
+    c.fillStyle = '#2f7f9e'; c.fillRect(0, 300, W, 120); c.fillStyle = '#4c6f45'; forme(c, [[0, 330], [120, 210], [250, 150], [420, 300], [W, 350], [W, IMG], [0, IMG]]); c.fillStyle = '#c49a72'; forme(c, [[176, 190], [182, 138], [212, 138], [212, 112], [262, 112], [262, 132], [300, 128], [318, 212], [250, 172]]);
     c.fillStyle = '#f3e6cc'; c.fillRect(478, 170, 84, 250); c.fillRect(462, 160, 116, 14); forme(c, [[498, 162], [520, 116], [542, 162]]); c.beginPath(); c.arc(520, 78, 11, 0, 7); c.fill(); forme(c, [[502, 122], [512, 86], [528, 86], [538, 122]]); c.beginPath(); c.arc(660, 330, 66, Math.PI, 0); c.fill(); c.fillRect(594, 328, 132, 92);
     c.fillStyle = '#1b5a5c'; arc(c, 520, IMG, 24, 70); for (const x of [505, 535]) arc(c, x, 270, 9, 50); for (let i = 0; i < 5; i++) arc(c, 612 + i * 24, 380, 7, 22);
   },

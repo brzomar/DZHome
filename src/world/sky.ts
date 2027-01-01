@@ -31,6 +31,9 @@ export class Sky {
   get avecPhoto() { return this.u.avecPhoto.value > 0; }
   /** Force du grand couchant, de 0 à 1 : ciel en feu et brume dorée. */
   soir = 0;
+  /** Ciel limpide et soleil placé comme sur les images du lieu ; `null` : ciel et soleil de l'heure. */
+  private limpide: [number, number] | null = null;
+  set clair(c: [number, number] | null) { if (c === this.limpide) return; this.limpide = c; this.u.clair.value = c ? 1 : 0; this.envHour = this.nuagesA = -99; }
   set realiste(on: boolean) { if (on === this.vrai) return; this.vrai = on; this.envHour = -99; this.sun.shadow.radius = on ? 2.2 : 1; }
   /** Ambiance d'une scène fermée ; `null` à l'extérieur. */
   private clos: Interior['air'] | null = null;
@@ -43,13 +46,13 @@ export class Sky {
     this.nuages = new THREE.WebGLRenderTarget(taille, taille, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, generateMipmaps: false });
     this.u = {
       zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() },
-      sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, time: { value: 0 }, soir: { value: 0 }, nuages: { value: this.nuages.texture }, photo: { value: null as THREE.Texture | null }, avecPhoto: { value: 0 }, tour: { value: 0 },
+      sunDir: { value: new THREE.Vector3() }, night: { value: 0 }, time: { value: 0 }, soir: { value: 0 }, nuages: { value: this.nuages.texture }, photo: { value: null as THREE.Texture | null }, avecPhoto: { value: 0 }, tour: { value: 0 }, clair: { value: 0 },
     };
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.u,
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
       fragmentShader: `
-        varying vec3 vDir; uniform vec3 zenith, horizon, sunCol, sunDir; uniform float night, time, soir; uniform sampler2D nuages, photo; uniform float avecPhoto, tour;
+        varying vec3 vDir; uniform vec3 zenith, horizon, sunCol, sunDir; uniform float night, time, soir; uniform sampler2D nuages, photo; uniform float avecPhoto, tour, clair;
         float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         void main(){
           vec3 d = normalize(vDir); float y = max(d.y, 0.0);
@@ -77,7 +80,7 @@ export class Sky {
             cc *= 1.0 - smoothstep(.45, .95, lit) * .38;
             // Nuages éclairés par-dessous : bords ardents, cœur mauve.
             cc = mix(cc, mix(mix(vec3(.85, .22, .27), vec3(1.6, .5, .15), face * face), vec3(.2, .12, .24), smoothstep(.34, .78, lit)), soir);
-            col = mix(col, cc, m * .8);
+            col = mix(col, cc, m * mix(.8, .42, clair));
             vec2 g = d.xz / (d.y + .4) * 130.0; float st = h2(floor(g));
             col += step(.9965, st) * night * smoothstep(.45, .0, length(fract(g) - .5)) * (1.0 - m) * smoothstep(.02, .3, d.y);
           }
@@ -147,6 +150,7 @@ export class Sky {
     const a = KEYS[i], b = KEYS[i + 1], t = clamp((hour - a.h) / (b.h - a.h), 0, 1);
     const mix = (out: THREE.Color, k: 'zenith' | 'horizon' | 'sun' | 'ground') => out.set(a[k]).lerp(new THREE.Color(b[k]), t);
     mix(this.u.zenith.value, 'zenith'); mix(this.u.horizon.value, 'horizon'); mix(this.u.sunCol.value, 'sun');
+    if (this.limpide && !this.clos) { this.u.zenith.value.lerp(new THREE.Color('#1d5cae'), 0.6); this.u.horizon.value.lerp(new THREE.Color('#a8cbe6'), 0.8); this.u.sunCol.value.lerp(new THREE.Color('#fff0d6'), 0.55); }
     this.sun.color.copy(this.u.sunCol.value);
     this.sun.intensity = lerp(a.sunI, b.sunI, t);
     this.hemi.color.copy(this.u.zenith.value).lerp(this.u.horizon.value, 0.55);
@@ -165,7 +169,7 @@ export class Sky {
     // Lever à l'est, midi au sud, coucher à l'ouest-nord-ouest ; la nuit, une lune fixe.
     const dayT = (hour - 5.8) / (19.9 - 5.8);
     if (dayT > 0 && dayT < 1) {
-      const az = lerp(-0.15, Math.PI + 0.42, dayT), el = Math.sin(dayT * Math.PI) * 1.12 + 0.02;
+      const az = this.limpide?.[0] ?? lerp(-0.15, Math.PI + 0.42, dayT), el = this.limpide?.[1] ?? Math.sin(dayT * Math.PI) * 1.12 + 0.02;
       this.dir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
       this.sun.intensity *= smoothstep(0, 0.035, Math.min(dayT, 1 - dayT)) * 0.9 + 0.1;
     } else this.dir.set(-0.45, 0.62, -0.5).normalize();

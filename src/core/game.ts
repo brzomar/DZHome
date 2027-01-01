@@ -78,7 +78,7 @@ export class Game {
   private readonly interieurs: Record<string, { invite: string; faire: (m: Materials) => Interior; /** Matières de la salle à préparer en mode réaliste. */ matieres: MatKey[]; /** Portes signalées, si ce n'est pas la première seule. */ signalees?: number[] }> = {
     'grande-mosquee': { invite: 'Entrer dans la salle de prière', faire: sallePriere, matieres: ['creme', 'tapis', 'chaux', 'bois', 'sculpte', 'stuc', 'fer', 'marbre', 'laiton'], signalees: [0, 3] }, 'beni-add': { invite: 'Entrer dans la grotte', faire: grotte, matieres: ['travertin', 'grotte', 'pierre', 'chaux', 'eau'] },
     mechouar: { invite: 'Entrer dans la salle d’apparat', faire: apparat, matieres: ['gypse', 'rosace', 'frise', 'stuc', 'chaux', 'boisRouge', 'brun', 'bois', 'or', 'zellige', 'turquoise', 'quadrille', 'laiton'] },
-    'sacre-coeur': { invite: 'Entrer dans la bibliothèque', faire: bibliotheque, matieres: ['bois', 'dalle', 'laiton'] },
+    'sacre-coeur': { invite: 'Entrer dans la bibliothèque', faire: bibliotheque, matieres: ['bois', 'boisRouge', 'chaux', 'pilastre', 'marbre', 'betonSombre', 'rosePale', 'laiton', 'fer', 'toileNoire', 'blanc', 'rouge', 'vernis'] },
   };
   /** Salles ouvertes, où l'on entre en marchant ; celle du lieu visité, et ce qu'elle cache quand on y est. */
   private clartes = new Map<Place, Clarte>(); private clarte: Clarte | null = null; private enSalle = false; private caches: THREE.Object3D[] | null = null;
@@ -241,12 +241,15 @@ export class Game {
   /** Le mode, tant qu'il est affiché. */
   private vrai: Realiste | null = null;
   /** Ambiance du soir (essai) : par lieu, celle qui est affichée, et le refus du visiteur. */
-  private soirs = new Map<string, Soir>(); private soir: Soir | null = null; private sansSoir = false; private avantSoir: number | null = null;
-  private get soirVoulu() { return !this.sansSoir && !this.save.classique && !!this.lieu && !!this.landmarks.get(this.lieu)?.decor?.soir; }
+  private soirs = new Map<string, Soir>(); private soir: Soir | null = null; private sansSoir: boolean | null = null; private avantSoir: number | null = null;
+  /** Sans choix du visiteur, les lieux qui ont leur heure de jour s'ouvrent de jour, les autres le soir. */
+  private get soirVoulu() { const d = this.lieu && this.landmarks.get(this.lieu)?.decor; return !!d && !!d.soir && !this.save.classique && !(this.sansSoir ?? d.heure !== undefined); }
   /** Le soir s'arrête sur le couchant ; ailleurs, l'heure d'avant reprend. */
   private horloge() {
-    this.ui.noteSoir(!this.save.classique && !!this.lieu && !!this.landmarks.get(this.lieu)?.decor?.soir);
-    if (this.soirVoulu) { if (this.avantSoir === null) { this.avantSoir = this.hour; this.hour = HEURE_SOIR; } }
+    this.ui.noteSoir(!this.save.classique && !!this.lieu && !!this.landmarks.get(this.lieu)?.decor?.soir, this.soirVoulu);
+    this.sky.clair = (!this.save.classique && !this.soirVoulu && this.lieu && this.landmarks.get(this.lieu)?.decor?.clair) || null;
+    const jour = this.save.classique || !this.lieu ? undefined : this.landmarks.get(this.lieu)?.decor?.heure, heure = this.soirVoulu ? HEURE_SOIR : jour;
+    if (heure !== undefined) { this.avantSoir ??= this.hour; this.hour = heure; }
     else if (this.avantSoir !== null) { this.hour = this.avantSoir; this.avantSoir = null; }
   }
   /** Met l'image en accord avec le réglage « Graphisme » et le lieu visité. */
@@ -281,7 +284,7 @@ export class Game {
       if (soir.faces) releverFaces(this.renderer, this.scene, group, soir.faces, this.level === 'haute' ? 2048 : 1024);
       this.sky.photo = photos.ciel; soirU.uFlou.value = photos.flou;
       if (!this.soirs.has(l.id)) this.soirs.set(l.id, new Soir(group, soir, this.level, photos, { hauteur: (x, z) => this.hm.height(x, z), lampadaires: this.town.lampadaires.filter(([x, , z]) => pres(x, z)), arbres: trees }, pack));
-      this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'paveGris', 'granit', 'paveRose', 'dallePale', 'dalle', 'tomette', 'carrelage', 'bitume', 'opus', 'piste', 'damier']), r.vitres, r.mer);
+      this.soir = this.soirs.get(l.id)!; this.soir.poser(this.dehors, r.sols(['paveBleu', 'paveJaune', 'dalleQuai', 'dalleOcre', 'paveGris', 'granit', 'paveRose', 'dallePale', 'dalle', 'tomette', 'carrelage', 'bitume', 'opus', 'piste', 'damier']), r.vitres, r.mer);
     }
     if ((change || avait !== !!this.soir) && this.input.touch) this.resize();
     laine.value = this.soir ? 1 : 0; this.habiller(); this.eclairer(l);
@@ -314,15 +317,15 @@ export class Game {
     const sc = this.city.lieux.find((l) => l.id === 'santa-cruz'); if (!sc) { if (z < 150 && x < 85) return 0; for (const m of this.landmarks.values()) if (m.blocked(x, z, 2)) return 0; const e = this.horsZones(x, z); const p = this.hm.slope(x, z);
       // Loin des promenades : rien sur les plateaux, que l'on ne voit pas d'en bas, et des versants plus clairsemés.
       if (e > 38 && p < 0.35 || e > 90 && hash2(x, z, 88) > (e > 220 ? 0.3 : 0.5)) return 0; return e <= 0.5 ? (p > 0.95 ? 2 : 0) : e < 4 ? 0.8 : 3; }
-    const u = x - sc.position[0], v = z - sc.position[1];
+    const u = x - sc.position[0], v = z - sc.position[1], m0 = (a: number, c: number) => (a > -21.5 && a < 39 && c > -37.5 && c < 20) || (a > -35 && a < 39 && c > 11 && c < 37) || (a > -40 && a < 11 && c > 81 && c < 119);
     for (const [l, m] of this.landmarks) if (l !== sc && m.blocked(x, z, 2)) return 0;
-    if (u > -36 && u < 43 && v > -38 && v < 32) return 0; if (u > 11 && u < 23 && v > 54 && v < 66) return 0;
-    if (u > -36 && u < 43 && v < 68 && v > 0) { let d = 1e9; for (const [ax, az, bx, bz] of [[12, 28, 19.5, 37], [19.5, 37, 23, 44], [23, 44, 21.5, 51], [21.5, 51, 17, 58]]) { const t = Math.max(0, Math.min(1, ((u - ax) * (bx - ax) + (v - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2))); d = Math.min(d, Math.hypot(u - ax - t * (bx - ax), v - az - t * (bz - az))); } return d < 2.6 ? 0 : d < 4.5 ? 0.7 : 1.15; }
+    if (m0(u, v)) return 0;
+    if (u > -38 && u < 34 && v < 84 && v > 34) return this.hm.distToRoad(x, z) < 4.5 ? 0.7 : 1.5;
     return 3;
   }
   /** Accorde l'exposition, et la salle visitée, au mode affiché. */
   private habiller() {
-    this.vrai?.interieur(this.dedans?.salle.group ?? null);
+    this.vrai?.interieur(this.dedans?.salle.group ?? null); this.dedans?.salle.habiller?.(this.vrai?.version ?? ((m) => m));
     this.renderer.toneMapping = this.vrai ? THREE.CustomToneMapping : THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = this.vrai && !this.dedans ? (this.soir ? (this.sky.avecPhoto ? 0.72 : 1.16) : 1.38) : 1.55;
   }
@@ -361,7 +364,7 @@ export class Game {
 
   /** Installe le visiteur à l'entrée d'un lieu, face au monument et près de sa borne. */
   poser(l: Place) {
-    if (this.dedans) { this.dedans.salle.group.visible = false; this.vrai?.interieur(null, this.dedans.salle.group); this.dedans = null; this.sky.setIndoor(null); this.habiller(); }
+    if (this.dedans) { this.dedans.salle.group.visible = false; this.dedans.salle.rendre?.(); this.vrai?.interieur(null, this.dedans.salle.group); this.dedans = null; this.sky.setIndoor(null); this.habiller(); }
     this.dehors.visible = true;
     this.lieu = l; this.plafond = 1; if (!this.input.touch && this.echelle < 1) { this.echelle = 1; this.resize(); } this.horloge();
     this.solidifier(l); this.enSalle = false; this.masquer(false); this.eclairer(l);
@@ -372,8 +375,9 @@ export class Game {
     const { position: [bx, bz], cap } = l.borne, [px, pz] = l.position, sn = Math.sin(cap), cs = Math.cos(cap);
     const k = (px - bx) * cs - (pz - bz) * sn > 0 ? 2.2 : -2.2, x = bx + sn * 4.6 + cs * k, z = bz + cs * 4.6 - sn * k;
     this.limiter();
-    this.character.teleport(x, this.hm.height(x, z) + 0.15, z, cap + Math.PI);
-    this.follow.reset(cap + Math.PI);
+    const a = l.arrivee, vers = a ? a.cap : cap + Math.PI;
+    if (a) this.character.teleport(a.position[0], this.hm.height(px, pz) + a.hauteur + 0.15, a.position[1], vers); else this.character.teleport(x, this.hm.height(x, z) + 0.15, z, vers);
+    this.follow.reset(vers);
     this.ui.banner(l.nom, l.sousTitre);
     if (!this.save.visites.includes(l.id)) { this.save.visites.push(l.id); store(this.save); }
   }
@@ -579,7 +583,7 @@ export class Game {
     return this.fondu(() => {
       this.dedans = null;
       this.limiter();
-      this.dehors.visible = true; this.vrai?.interieur(null, salle.group); salle.group.visible = false; this.habiller();
+      this.dehors.visible = true; salle.rendre?.(); this.vrai?.interieur(null, salle.group); salle.group.visible = false; this.habiller();
       this.sky.setIndoor(null);
       this.character.teleport(o.position.x + Math.sin(o.cap) * 1.6, o.position.y + 0.1, o.position.z + Math.cos(o.cap) * 1.6, o.cap);
       this.follow.reset(o.cap);

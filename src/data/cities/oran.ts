@@ -8,8 +8,14 @@ export const oran: City = {
   relief: reliefOran,
   nature: { falaises: [-420, -170, -92, 268], garrigue: [-410, -165, -92, 262], roche: ['#dccfb4', '#bfa27c', '#aaa89c'], horizon: { zone: [150, -1300, 3400, 2100], centre: [700, 120] } },
   taille: [1200, 1200],
-  // Point de vue au bout du sentier, au-dessus de la chapelle.
-  terrasses: [{ position: [-198, 40], rayon: 5, raccord: 12, altitude: 113 }],
+  // Santa Cruz, à 109,6 m : versant derrière le parking, sommet du fort, parking, cloître, puis terrasse au pied de la tour.
+  terrasses: [
+    { position: [-217, 34], rayon: 0, demi: [32, 20], raccord: 8, altitude: 128, pente: 0.425 },
+    { position: [-229, 80], rayon: 0, demi: [24, 18], raccord: 10, altitude: 149.6 },
+    { position: [-213, 8], rayon: 0, demi: [36, 8], raccord: 7, altitude: 119.6, ferme: true },
+    { position: [-205, -24], rayon: 0, demi: [30, 16], raccord: 4, altitude: 109.557, ferme: true },
+    { position: [-205, -48], rayon: 0, demi: [29, 9], raccord: 7, altitude: 107.2, ferme: true },
+  ],
   // Plan relevé sur la carte d'Oran, distances resserrées : chaque lieu garde sa direction par rapport aux autres.
   // De la place, Disco Maghreb est au sud-est, la Bastille plus à l'est sur la même ligne, la cathédrale au sud, les arènes loin au sud-ouest.
   routes: [
@@ -21,15 +27,15 @@ export const oran: City = {
     { id: 'disco-nord', largeur: 6, sol: 'asphalte', points: [[-22, 60], [-9, 54], [6, 48], [24, 44], [72, 43]] },
     { id: 'disco-sud', fourche: 'disco-nord', largeur: 6, sol: 'asphalte', points: [[-22, 60], [-9, 66], [6, 72], [24, 76], [72, 77]] },
     // Le marché occupe la rue des Aurès ; une petite rue y débouche par le côté.
-    { id: 'rue-du-marche', largeur: 6, sol: 'asphalte', points: [[112, 48.5], [132, 48.5], [152, 48.5]] },
+    { id: 'rue-du-marche', largeur: 6, sol: 'asphalte', points: [[117.4, 48.5], [132, 48.5], [152, 48.5]] },
     { id: 'rue-des-aures', largeur: 11, sol: 'pave', points: [[112, 9], [112, 60], [112, 110]] },
     { id: 'rue-de-la-cathedrale', largeur: 7, sol: 'asphalte', points: [[72, -72], [72, 0], [72, 80], [74, 112], [84, 142], [84, 200], [84, 281]] },
     { id: 'rue-est', largeur: 7, sol: 'asphalte', points: [[152, -72], [152, 66], [152, 281]] },
     { id: 'rue-de-l-entree-du-marche', largeur: 7, sol: 'asphalte', points: [[74, 110], [112, 110], [152, 110]] },
     { id: 'rue-sud', largeur: 8, sol: 'asphalte', points: [[-131, 281], [-80, 281], [20, 281], [152, 281]] },
     { id: 'rue-centrale', largeur: 6, sol: 'asphalte', points: [[-30, 231], [40, 231], [152, 231]] },
-    { id: 'route-santa-cruz', largeur: 6, sol: 'asphalte', lissage: 10, points: [[-252, 2], [-268, 20], [-284, 60], [-280, 110], [-250, 150], [-205, 172], [-166, 188], [-139, 192]] },
-    { id: 'sentier-du-point-de-vue', largeur: 3.4, sol: 'pave', lissage: 8, points: [[-203, 8], [-192, 24], [-198, 38]] },
+    { id: 'route-santa-cruz', largeur: 6, sol: 'asphalte', lissage: 10, niveaux: [119.6, 117, 110.5, null, null, null, null, null], points: [[-252, 2], [-268, 20], [-284, 60], [-280, 110], [-250, 150], [-205, 172], [-166, 188], [-139, 192]] },
+    { id: 'sentier-du-fort', largeur: 2.8, sol: 'terre', lissage: 2, niveaux: [119.6, 123, 125.6, 130, 136.6, 141.6, 145.6, 148.6, 149.6], points: [[-205, 13], [-195, 22], [-191, 30], [-205, 37], [-225, 42], [-241, 49], [-247, 58], [-242, 66], [-231, 67]] },
     { id: 'rue-du-haut-du-marche', largeur: 6, sol: 'asphalte', points: [[72, 9], [112, 9], [152, 9]] },
     // Immeubles entre les lieux : derrière la place, au sud de l'hôtel de ville et derrière le Front de mer.
     { id: 'rue-derriere-la-place', largeur: 6, sol: 'asphalte', points: [[-30, -10], [20, -10], [72, -10]] },
@@ -52,16 +58,18 @@ export const oran: City = {
     {
       id: 'santa-cruz',
       nom: 'Santa Cruz',
-      sousTitre: 'La chapelle et la Vierge au-dessus de la baie',
-      position: [-215, -20], cap: 0, rayon: 60, plateforme: 52, raccord: 20, plat: 44, belvedere: -56, plancher: -3.5, repere: true,
-      borne: { position: [-209, 3], cap: 0 },
-      zone: [-34.5, -35.2, 41.5, 66.5],
-      resume: 'Une chapelle née d’une épidémie, un cloître ouvert sur la mer, et la plus belle vue sur Oran et son port.',
+      sousTitre: 'La Vierge, son cloître et le fort espagnol au-dessus de la baie',
+      position: [-215, -20], cap: 0, rayon: 60, plateforme: 52, raccord: 20, plat: 44, belvedere: -56, plancher: -4.5, repere: true,
+      borne: { position: [-210, 2.6], cap: 0 }, arrivee: { position: [-219, -5.6], hauteur: 10.1, cap: Math.PI - 0.12 },
+      zone: [-36.5, -37, 38.5, 95],
+      resume: 'Une chapelle née d’une épidémie, un fort espagnol perché au-dessus, et la plus belle vue sur Oran et sa rade.',
       histoire: [
         'En 1849, le choléra fait plus d’un millier de morts à Oran. Le 4 novembre, une procession monte implorer la Vierge. La pluie se met à tomber, puis l’épidémie recule. Une petite chapelle est construite dès 1850 en souvenir.',
         'La tour date de 1873 et porte une statue de la Vierge, réplique de celle de Fourvière, à Lyon. Le cloître et la basilique à coupole ont été ajoutés dans les années 1950.',
+        'Le fort est bien plus ancien. Les Espagnols le bâtissent entre 1577 et 1604, à près de 400 mètres d’altitude, pour surveiller la baie d’Oran et celle de Mers el-Kébir. Le génie militaire français le restaure de 1856 à 1860.',
       ],
       reperes: [
+        { date: '1577–1604', texte: 'Construction du fort' },
         { date: '1850', texte: 'Première chapelle' },
         { date: '1873', texte: 'Tour et statue de la Vierge' },
         { date: '1959', texte: 'Ouverture de la basilique' },
@@ -70,10 +78,12 @@ export const oran: City = {
         { valeur: '1873', libelle: 'l’année de la tour' },
         { valeur: '1 178 kg', libelle: 'pour la cloche de la tour' },
       ],
-      observer: 'Au fond du cloître, montez l’escalier sous la grande arcade : du pied de la tour, la baie et le port s’ouvrent devant vous. De l’autre côté, un court sentier monte à un banc d’où l’on voit tout le sanctuaire.',
+      observer: 'De la rambarde blanche, tout le sanctuaire apparaît d’un coup. L’escalier de brique, à gauche, descend aux toits-terrasses, puis à la cour et au pied de la tour. Derrière les voitures, le sentier grimpe en lacets jusqu’à la porte du fort : c’est de là-haut que la vue est la plus belle.',
       pratique: 'On y va en voiture ou en taxi depuis le centre. Le sanctuaire est un lieu de recueillement : vérifiez les horaires et habillez-vous avec respect.',
       sources: [
         { titre: 'Wikipédia, « Sanctuaire de Santa Cruz »', url: 'https://fr.wikipedia.org/wiki/Sanctuaire_de_Santa_Cruz' },
+        { titre: 'Wikipédia, « Fort de Santa-Cruz (Oran) »', url: 'https://fr.wikipedia.org/wiki/Fort_de_Santa-Cruz_(Oran)' },
+        { titre: 'Unica Algeria, Santa Cruz filmé par drone', url: 'https://www.youtube.com/watch?v=HXDoe29q2lQ' },
       ],
     },
     {
@@ -125,13 +135,14 @@ export const oran: City = {
         { valeur: '600+', libelle: 'places au théâtre' },
         { valeur: '22 m', libelle: 'de haut pour le théâtre' },
       ],
-      observer: 'Montez saluer les deux lions, puis regardez le théâtre : la montagne de Santa Cruz dépasse derrière lui.',
+      observer: 'Suivez l’allée jusqu’à l’obélisque, puis montez les larges marches pour saluer les deux lions. De la terrasse ouest, on voit toute la place, ses guirlandes de globes et le théâtre.',
       pratique: 'La place est en plein centre et le tramway la traverse. Pour voir une pièce, renseignez-vous auprès du théâtre.',
       sources: [
         { titre: 'Wikipédia, « Hôtel de ville d’Oran »', url: 'https://fr.wikipedia.org/wiki/H%C3%B4tel_de_ville_d%27Oran' },
         { titre: 'Wikipédia, « Théâtre régional d’Oran »', url: 'https://fr.wikipedia.org/wiki/Th%C3%A9%C3%A2tre_r%C3%A9gional_d%27Oran' },
         { titre: 'Petit Futé, « Place du 1er-Novembre, hôtel de ville et théâtre »', url: 'https://petitfute.com/v41760-oran/c1173-visites-points-d-interet/c975-rue-place-quartier/109771-place-du-1er-novembre-hotel-de-ville-et-theatre.html' },
         { titre: 'Université de Stirling, « The Sidi-Brahim Monument »', url: 'https://pieds-noirs.stir.ac.uk/the-sidi-brahim-monument/' },
+        { titre: 'Visite Oran, la place filmée en 2024', url: 'https://www.youtube.com/watch?v=gCBYLbrI3KI' },
       ],
     },
     {
@@ -201,7 +212,7 @@ export const oran: City = {
       ],
       reperes: [{ date: '2026', texte: 'Rénovation de la rue et des étals' }],
       chiffres: [{ valeur: '140', libelle: 'étals concernés par la rénovation' }],
-      observer: 'Comparez les étals : les fruits à l’entrée, puis les légumes, les épices et le poisson.',
+      observer: 'Suivez le couloir qui longe les bâches roses : raisins et agrumes d’abord, puis les olives sous leurs ampoules, et le poisson au bout de la rue.',
       pratique: 'Venez le matin, quand les étals sont pleins. Des travaux sont en cours : l’installation peut changer d’un mois à l’autre.',
       sources: [
         { titre: 'TSA, « L’emblématique marché des Aurès fait peau neuve »', url: 'https://www.tsa-algerie.com/oran-lemblematique-marche-des-aures-fait-peau-neuve/' },
@@ -215,7 +226,7 @@ export const oran: City = {
       sousTitre: 'Une cathédrale devenue bibliothèque',
       position: [33, 168], cap: 0, rayon: 50, plateforme: 5, raccord: 5,
       borne: { position: [38.6, 199], cap: 0 },
-      zone: [-31, -3.6, 31, 58],
+      zone: [-31, -64, 31, 58],
       interieur: true,
       resume: 'Deux tours de brique, un arc géant couvert de mosaïques et, à l’intérieur, des tables de lecture.',
       histoire: [
@@ -234,6 +245,7 @@ export const oran: City = {
       sources: [
         { titre: 'Wikipédia, « Cathédrale du Sacré-Cœur d’Oran »', url: 'https://fr.wikipedia.org/wiki/Cath%C3%A9drale_du_Sacr%C3%A9-C%C5%93ur_d%27Oran' },
         { titre: 'Mélanges de la Casa de Velázquez, « La cathédrale du Sacré-Cœur d’Oran (1898-1913) »', url: 'https://journals.openedition.org/mcv/5838' },
+        { titre: 'La cathédrale et sa bibliothèque, visite filmée', url: 'https://www.youtube.com/watch?v=PrLe0eyAXRI' },
       ],
     },
   ],

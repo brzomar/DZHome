@@ -52,7 +52,9 @@ describe.each(VILLES.map((v) => [v.nom, v] as const))('terrain de %s', (_nom, vi
   it('garde des routes praticables', () => {
     for (const r of hm.roads) for (let i = 4; i < r.pts.length - 4; i++) {
       const a = r.pts[i - 4], b = r.pts[i + 4];
-      const pente = Math.abs(hm.height(...b) - hm.height(...a)) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+      // Longueur suivie, et non à vol d'oiseau : un sentier en lacets revient sur lui-même.
+      let l = 0; for (let k = i - 4; k < i + 4; k++) l += Math.hypot(r.pts[k + 1][0] - r.pts[k][0], r.pts[k + 1][1] - r.pts[k][1]);
+      const pente = Math.abs(hm.height(...b) - hm.height(...a)) / l;
       expect(pente, `${r.road.id} point ${i}`).toBeLessThan(0.5);
     }
   });

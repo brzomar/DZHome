@@ -186,7 +186,7 @@ export class UI {
   progress(p: number, label: string) { el('#chargement').style.setProperty('--p', String(p)); el('#etape').textContent = label; }
   noteGraphisme(t = 'Classique est plus fluide et télécharge moins de données.') { el('#graphisme-note').textContent = t; }
   /** Choix de l'ambiance, proposé seulement là où elle existe. */
-  noteSoir(existe: boolean) { el('#ligne-soir').hidden = !existe; }
+  noteSoir(existe: boolean, soir: boolean) { el('#ligne-soir').hidden = !existe; if (existe) el<HTMLSelectElement>('#soir').value = soir ? 'soir' : 'normale'; }
   /** Le nom du lieu est affiché en grand. */
   get titreVisible() { return el('#banniere').classList.contains('visible'); }
   /** Le visiteur a compris comment marcher. */

@@ -4,8 +4,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../../core/math';
 import { archBand, at, Builder, horseshoe, plate, rect, shift, type MatKey, type P2 } from '../kit';
 import { Site } from '../site';
+import type { Kind } from '../../world/vegetation';
 import type { LandmarkFactory } from '../types';
 import { boule, fuseau, immeuble, peinture, TOUR, v3, drapeauAlgerien } from './outils';
+import { esplanade, HAUT } from './esplanade';
 import { tramway } from './tram';
 
 export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
@@ -52,7 +54,7 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   const drapeau = (m: M4, w: number) => drapeauAlgerien(s, m, w);
 
   // --- Hôtel de ville -----------------------------------------------------------------
-  const V = at(8, 0, -24), SOL = 2.4, E1 = 8.9, CO = 14, ARCS = [-4.4, 0, 4.4];
+  const V = at(8, HAUT, -24), SOL = 2.4, E1 = 8.9, CO = 14, ARCS = [-4.4, 0, 4.4];
   box(V, P, 58, CO, 13, 0, CO / 2, -8, true); box(V, P, 15.6, 6.6, 2.6, 0, E1 + 3.3, -0.3); box(V, 'sable', 58.2, 2.1, 0.5, 0, 0.75, -1.6, true);
   for (const k of [-1, 1]) {
     box(V, P, 8.4, 15.4, 14.4, k * 25, 7.7, -7.3, true); box(V, 'sable', 8.7, 2.1, 14.7, k * 25, 0.75, -7.3); box(V, P, 0.9, E1, 2.4, k * 7.35, E1 / 2, -0.3, true);
@@ -94,6 +96,15 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   // Armoiries sculptées : écu, couronne et rameaux.
   geo(V, C, plate([[-0.75, 18.3], [0.75, 18.3], [0.8, 17.2], [0, 16.3], [-0.8, 17.2]], [], 1, 1.25)); for (let i = 0; i < 5; i++) geo(V, C, boule(0.17, 0.26, 0.17, -0.6 + i * 0.3, 18.55, 1.15)); for (const k of [-1, 1]) for (let i = 0; i < 9; i++) { const a = -0.9 + i * 0.27; geo(V, C, boule(0.13, 0.3, 0.12, k * (0.35 + Math.cos(a) * 1.2), 17.4 + Math.sin(a) * 1.15, 1.12)); }
   geo(V, 'chaux', cyl(0.04, 0.07, 6, 0, 20.4, 0.2, 8)); drapeau(M(V, 1.45, 25.4, 0.2), 2.8);
+  // Cordons lumineux : vert à l'est, rouge au centre, blanc à l'ouest ; lueur chaude entre les pilastres.
+  for (const [i, x] of ARCS.entries()) { const t = (['neonVert', 'neonRouge', 'neonBlanc'] as MatKey[])[i]; geo(V, t, new THREE.TorusGeometry(1.95, 0.035, 6, 28, Math.PI).translate(x, 6.1, 1.24)); geo(V, t, new THREE.TorusGeometry(1.74, 0.03, 6, 20, Math.PI).rotateX(Math.PI / 2).translate(x, E1 + 0.06, 1.02)); }
+  const filet = (mat: MatKey, p: P2[], z: number) => geo(V, mat, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map(([x, y]) => v3(x, y, z)), false, 'catmullrom', 0.1), 24, 0.032, 5));
+  for (const k of [-1, 1]) { filet('neonRouge', [[k * 7.7, 16.7], [k * 6.4, 16.8], [k * 4.9, 17.3], [k * 3.8, 18.3]], 1.06); filet(k < 0 ? 'neonVert' : 'neonBlanc', [[k * 7.9, CO + 1.16], [k * 20.6, CO + 1.16]], -1.15); }
+  const chaud = dessine(64, 128, (c) => { // projecteur posé sur le balcon : vif en bas, éteint sur les bords
+    const g = c.createRadialGradient(32, 126, 4, 32, 126, 120), l = c.createLinearGradient(0, 0, 64, 0); g.addColorStop(0, '#ffc45e'); g.addColorStop(0.55, '#b87426'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(0, 0, 64, 128);
+    c.globalCompositeOperation = 'multiply'; l.addColorStop(0, '#000'); l.addColorStop(0.3, '#fff'); l.addColorStop(0.7, '#fff'); l.addColorStop(1, '#000'); c.fillStyle = l; c.fillRect(0, 0, 64, 128);
+  });
+  for (const [x, z] of [[-4.4, 1.3], [4.4, 1.3], [-25, 0.2], [25, 0.2]]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.4), new THREE.MeshBasicMaterial({ map: chaud, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.8 })); q.applyMatrix4(M(V, x, E1 + 2.5, z)); q.material.userData.propre = true; s.extra.add(q); }
   // Grand escalier entre ses dés de pierre, réverbères et lions.
   for (let i = 0; i < 14; i++) { const h = (SOL * (i + 1)) / 14, d = (14 - i) * 0.4; box(V, 'marbre', 12.6, h, d, 0, h / 2, 1 + d / 2, true); box(V, C, 12.6, 0.04, 0.05, 0, h - 0.02, 1.02 + d); }
   for (const k of [-1, 1]) {
@@ -109,10 +120,13 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
       p(boule(0.13, 0.15, 0.08, k * 0.32, 3.3, 0.4)); p(boule(0.12, 0.06, 0.1, k * 0.19, 3.2, 0.86, 0.3)); b.add('toileNoire', boule(0.06, 0.045, 0.04, k * 0.2, 3.11, 0.92), m, false); p(boule(0.3, 0.64, 0.72, k * 0.4, 0.72, -0.62, 0.35, 18)); p(fuseau([[k * 0.52, 0.35, -0.85, 0.2, 0.2], [k * 0.56, 0.17, -0.3, 0.17, 0.14], [k * 0.56, 0.13, 0.2, 0.19, 0.13]], 10)); p(boule(0.21, 0.13, 0.24, k * 0.56, 0.13, 0.28));
       p(fuseau([[k * 0.36, 1.85, 0.2, 0.26, 0.32], [k * 0.33, 1.25, 0.5, 0.21, 0.24], [k * 0.31, 0.7, 0.62, 0.15, 0.16], [k * 0.31, 0.2, 0.62, 0.16, 0.17]], 12)); p(boule(0.21, 0.14, 0.27, k * 0.31, 0.14, 0.76)); for (const q of [-0.11, 0, 0.11]) p(boule(0.065, 0.08, 0.09, k * 0.31 + q, 0.1, 0.99));
     }
-    for (let j = 0; j < 8; j++) for (let i = 0; i < 15; i++) { // rangs de mèches, de la nuque au poitrail
-      const a = ((i + (j % 2) / 2) / 15) * TOUR, t = j / 7, y = 3.2 - t * 1.6, z0 = 0.36 - t * 0.3, w = 0.37 + Math.sin(Math.min(1, t * 1.5) * 1.57) * 0.24, d = v3(Math.sin(a) * 0.45, -1, Math.cos(a) * 0.32).normalize(), x = Math.sin(a) * w, z = z0 + Math.cos(a) * w * 0.95; if (j < 3 && Math.cos(a) > 0.62) continue; if (t > 0.6 && Math.cos(a) < 0) continue;
-      p(new THREE.SphereGeometry(1, 6, 5).scale(0.13, 0.38, 0.1).translate(0, 0.1, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), d)).translate(x, y, z));
+    // Crinière : longues mèches ondulées qui se recouvrent, de la nuque au poitrail, puis mèches du front rejetées en arrière.
+    const h = rng(7), meche = (q: [number, number, number][], e: number) => p(fuseau(q.map(([x, y, z], k): [number, number, number, number, number] => { const g = e * [0.75, 1, 0.9, 0.62, 0.14][k]; return [x, y, z, g, g * 0.8]; }), 6));
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 19; i++) {
+      const a0 = ((i + (j % 2) / 2) / 19) * TOUR, t0 = j * 0.15, dos = Math.cos(a0) < -0.1, phase = h() * 6, l = 0.36 + h() * 0.16; if (j < 2 && Math.cos(a0) > 0.55) continue; if (dos && j > 3) continue;
+      meche([0, 1, 2, 3, 4].map((k): [number, number, number] => { const t = t0 + (k / 4) * l, a = a0 + Math.sin(k * 1.5 + phase) * 0.075, w = 0.4 + Math.sin(Math.min(1, t * 1.5) * 1.57) * 0.25 + Math.sin((k / 4) * Math.PI) * 0.05; return [Math.sin(a) * w, 3.28 - t * 1.75, 0.36 - t * 0.3 + Math.cos(a) * w * 0.95]; }), 0.1 + h() * 0.025);
     }
+    for (let i = 0; i < 9; i++) { const x = (i - 4) * 0.075, c = Math.cos((i - 4) * 0.32), o = (h() - 0.5) * 0.06; meche([[x * 0.8, 3.2 + c * 0.12, 0.84], [x + o, 3.27 + c * 0.14, 0.62], [x * 1.3 - o, 3.25 + c * 0.14, 0.34], [x * 1.6 + o, 3.08 + c * 0.1, 0.08], [x * 1.8, 2.75, -0.1]], 0.085); }
     p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v3(0.2, 0.3, -1.4), v3(0.7, 0.12, -1.35), v3(1, 0.1, -0.7), v3(0.95, 0.12, 0)]), 16, 0.075, 7)); p(boule(0.13, 0.11, 0.24, 0.94, 0.13, 0.1));
     box(m, 'toileNoire', 2.3, 0.14, 3.3, 0, -0.02, -0.2); b.solide(new THREE.BoxGeometry(1.3, 3.2, 2.4).translate(0, 1.6, -0.2), m);
   };
@@ -162,57 +176,33 @@ export const place1erNovembre: LandmarkFactory = (place, hm, mats) => {
   for (const z of [1.6, 26.4]) { const L = at(41.6, 0, z); for (const [a, c, h, y] of [[0.3, 0.36, 0.7, 0], [0.17, 0.26, 0.5, 0.7], [0.08, 0.13, 3, 1.2]]) geo(L, 'toileNoire', cyl(a, c, h, 0, y, 0, 10), !y); for (const [x, y] of [[0, 4.5], [-0.62, 4.15], [0.62, 4.15]]) { geo(L, 'lampe', cyl(0.17, 0.11, 0.38, x, y, 0, 6)); geo(L, 'toileNoire', cyl(0.03, 0.22, 0.2, x, y + 0.38, 0, 6)); if (x) geo(L, 'toileNoire', new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(v3(0, 3.7, 0), v3(x, 3.5, 0), v3(x, y, 0)), 8, 0.035, 5)); } geo(L, 'toileNoire', cyl(0.05, 0.05, 0.5, 0, 4, 0, 6)); }
 
   // --- Monument : socle évasé, fût incisé et Victoire de bronze -----------------------
-  const O = at(8, 0, 3.5); for (const [w1, w0, h, y] of [[6.8, 6.8, 0.4, -0.05], [5.8, 5.8, 0.35, 0.35], [4.9, 5.1, 0.4, 0.7], [3.7, 4.8, 1.1, 1.1], [3.5, 3.6, 1.1, 2.2], [3.9, 3.7, 0.28, 3.3], [2.7, 3.4, 0.8, 3.58], [1.45, 2.45, 8.4, 4.38], [1.9, 1.6, 0.3, 12.78], [1.5, 1.5, 0.35, 13.08], [0.9, 1.2, 0.5, 13.43]]) geo(O, 'marbre', pyr(w1, w0, h, y), y < 5);
-  for (let i = 0; i < 4; i++) peinture(s, M(O, 0, 0, 0, (i * Math.PI) / 2).multiply(at(0, 8.4, 1.05)).multiply(new THREE.Matrix4().makeRotationX(-0.0595)), 1.35, 2.6, (c, W, H) => { c.clearRect(0, 0, W, H); c.fillStyle = '#8d8778'; for (let l = 0; l < 7; l++) for (let x = W * (0.12 + r() * 0.1); x < W * 0.86;) { const w = 6 + r() * 16; c.fillRect(x, H * (0.1 + l * 0.12) + r() * 4, w, 7); if (r() < 0.5) c.fillRect(x + w * 0.4, H * (0.1 + l * 0.12) - 10, 5, 12); x += w + 5; } }, { decoupe: true });
-  // Visage sculpté sous son burnous, au pied du fût.
-  { const m = M(O, 0, 4.1, 1.15); geo(m, 'marbre', fuseau([[0, 0, 0.1, 1.05, 0.5], [0, 0.7, 0.05, 0.85, 0.5], [0, 1.25, 0, 0.5, 0.42], [0, 1.75, -0.05, 0.46, 0.44], [0, 2.25, -0.12, 0.3, 0.3], [0, 2.5, -0.2, 0.08, 0.08]], 16)); geo(m, 'marbre', boule(0.29, 0.4, 0.3, 0, 1.62, 0.26)); geo(m, 'marbre', boule(0.06, 0.13, 0.08, 0, 1.62, 0.56)); geo(m, 'marbre', boule(0.2, 0.26, 0.16, 0, 1.3, 0.36)); for (const k of [-1, 1]) geo(m, 'marbre', new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v3(k * 0.12, 2.1, 0.2), v3(k * 0.36, 1.6, 0.26), v3(k * 0.3, 1, 0.4), v3(k * 0.7, 0.1, 0.5)]), 12, 0.08, 6)); }
+  const O = at(8, 0, 9); for (const [w1, w0, h, y] of [[6.8, 6.8, 0.4, -0.05], [5.8, 5.8, 0.35, 0.35], [4.9, 5.1, 0.4, 0.7], [3.7, 4.8, 1.1, 1.1], [3.5, 3.6, 1.1, 2.2], [3.9, 3.7, 0.28, 3.3], [2.7, 3.4, 0.8, 3.58], [1.45, 2.45, 8.4, 4.38], [1.9, 1.6, 0.3, 12.78], [1.5, 1.5, 0.35, 13.08], [0.9, 1.2, 0.5, 13.43]]) geo(O, 'pierreBlonde', pyr(w1, w0, h, y), y < 5);
+  // Inscription gravée au-dessus de chaque visage : sourate 3, verset 126.
+  for (let i = 0; i < 4; i++) peinture(s, M(O, 0, 0, 0, (i * Math.PI) / 2).multiply(at(0, 7.95, 1.058)).multiply(new THREE.Matrix4().makeRotationX(-0.0595)), 1.7, 1.9, (c, W, H) => { c.fillStyle = '#2b2620'; c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `bold ${H * 0.2}px 'Traditional Arabic', 'Arabic Typesetting', 'Geeza Pro', 'Noto Naskh Arabic', serif`; ['وما النصر', 'إلا من عند الله', 'إن الله عزيز', 'حكيم'].forEach((l, k) => c.fillText(l, W / 2, H * (0.15 + k * 0.235), W * 0.9)); }, { decoupe: true, px: 256 });
+  // Un visage sculpté sous son burnous au pied de chaque face du fût.
+  for (let i = 0; i < 4; i++) {
+    const m = M(M(O, 0, 0, 0, (i * Math.PI) / 2), 0, 4.1, 1.16), S: MatKey = 'pierreBlonde', rond = (x: number, y: number, z: number, a: number, h: number, d: number, mat: MatKey = S) => geo(m, mat, boule(a, h, d, x, y, z, 0, 16));
+    geo(m, S, fuseau([[0, 0, 0.1, 1.12, 0.5], [0, 0.6, 0.06, 0.98, 0.5], [0, 1.1, 0, 0.6, 0.4], [0, 1.65, -0.14, 0.52, 0.4], [0, 2.15, -0.18, 0.4, 0.34], [0, 2.45, -0.24, 0.1, 0.1]], 20)); // épaules et capuche
+    rond(0, 1.62, 0.16, 0.31, 0.43, 0.32); rond(0, 1.8, 0.4, 0.24, 0.05, 0.08); rond(0, 1.62, 0.47, 0.055, 0.15, 0.08); rond(0, 1.3, 0.3, 0.23, 0.26, 0.17); rond(0, 1.44, 0.43, 0.13, 0.035, 0.05); for (const k of [-1, 1]) { rond(k * 0.115, 1.71, 0.44, 0.065, 0.032, 0.03, 'betonSombre'); rond(k * 0.17, 1.56, 0.36, 0.09, 0.07, 0.08); }
+    for (const k of [-1, 1]) for (const [e, d] of [[0.085, 0], [0.06, 0.16]]) geo(m, S, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v3(0, 2.14 + d * 0.6, 0.18 - d), v3(k * (0.26 + d * 0.5), 1.98 + d * 0.4, 0.24 - d), v3(k * (0.37 + d), 1.6, 0.24 - d), v3(k * (0.3 + d), 1.15, 0.36), v3(k * (0.1 + d * 2), 0.75, 0.52), v3(-k * 0.35, 0.3, 0.58)]), 18, e, 7)); // bord du capuchon et plis croisés
+  }
   { const m = M(O, 0, 13.9, 0), p = (sec: [number, number, number, number, number][]) => b.add('bronzeNoir', fuseau(sec, 12), m, false);
     p([[0, 0, -0.1, 0.3, 0.3], [0.03, 0.7, 0, 0.27, 0.3], [0, 1.25, 0.08, 0.22, 0.22], [0, 1.75, 0.16, 0.26, 0.2], [0, 2, 0.2, 0.09, 0.09], [0, 2.25, 0.24, 0.15, 0.17], [0, 2.42, 0.2, 0.06, 0.06]]); p([[-0.22, 1.85, 0.16, 0.09, 0.09], [-0.75, 1.65, 0.4, 0.07, 0.07], [-1.3, 1.8, 0.6, 0.05, 0.05]]); p([[0.22, 1.85, 0.16, 0.09, 0.09], [0.6, 1.4, 0.35, 0.07, 0.07], [0.95, 1.3, 0.6, 0.05, 0.05]]); p([[0.05, 0.6, -0.1, 0.24, 0.2], [0.35, 0.35, -0.7, 0.16, 0.1], [0.5, 0.45, -1.2, 0.05, 0.05]]);
-    for (const k of [-1, 1]) for (let i = 0; i < 9; i++) { const a = 0.15 + i * 0.17, l = 1.75 - i * 0.12; b.add('bronzeNoir', new THREE.SphereGeometry(1, 6, 5).scale(0.14, l / 2, 0.035).translate(0, l / 2, 0).rotateZ(-k * a).translate(k * (0.12 + i * 0.03), 1.75 - i * 0.05, -0.1 - i * 0.02), m, false); } }
-  // Bornes noires et chaînes autour du monument.
-  const bornes: THREE.Vector3[] = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * TOUR + Math.PI / 12, q = v3(8 + Math.sin(a) * 6.2, 0, 3.5 + Math.cos(a) * 6.2); bornes.push(q); geo(undefined, 'toileNoire', cyl(0.09, 0.12, 0.75, q.x, 0.05, q.z, 10)); geo(undefined, 'toileNoire', boule(0.13, 0.13, 0.13, q.x, 0.88, q.z)); }
-  for (let i = 0; i < 12; i++) if (i % 3 !== 2) { const a = bornes[i], c = bornes[(i + 1) % 12]; geo(undefined, 'toileNoire', new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(v3(a.x, 0.7, a.z), v3((a.x + c.x) / 2, 0.1, (a.z + c.z) / 2), v3(c.x, 0.7, c.z)), 8, 0.025, 4)); }
-
-  // --- Bassin et massifs bordés de granit ----------------------------------------------
-  /** Muret suivant un contour, épais vers l'intérieur. */
-  const muret = (pts: P2[], h: number, e: number, mat: MatKey = 'granit') => pts.forEach(([x, z], i) => { const [x2, z2] = pts[(i + 1) % pts.length], l = Math.hypot(x2 - x, z2 - z), m = at((x + x2) / 2, 0, (z + z2) / 2, -Math.atan2(z2 - z, x2 - x)); box(m, mat, l + e * 0.7, h + 0.4, e, 0, h / 2 - 0.2, 0, true); box(m, 'dallePale', l + e * 0.9, 0.09, e + 0.12, 0, h + 0.02, 0); });
-  const surface = (mat: MatKey, pts: P2[], y: number, solide = false) => geo(undefined, mat, new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, y, 0), solide);
-  const eau: P2[] = [[5.4, 14], [10.6, 14], [12.6, 26.5], [3.4, 26.5]]; surface('eau', eau, 0.34); muret(eau, 0.62, 0.8);
-  const vasque: P2[] = [[5, 11.2], [8, 10.4], [11, 11.2], [10.6, 13.4], [5.4, 13.4]]; surface('eau', vasque, 0.7); muret(vasque, 0.85, 0.5); for (const k of [-1, 0, 1]) geo(undefined, 'ecume', new THREE.PlaneGeometry(0.7, 0.42).rotateX(-0.25).translate(8 + k * 1.5, 0.6, 14.45));
-  const miroir = (p: P2[]) => p.map(([x, z]): P2 => [16 - x, z]).reverse(), nord: P2[] = [[-14, -5.5], [-1.5, -5.5], [0.2, 2], [-3.5, 9], [-14, 9]], sud: P2[] = [[-14, 14], [-1.5, 14], [0, 26], [-5, 31], [-14, 31]];
-  const souples: [number, number, number, number, number][] = [], herbes: THREE.BufferGeometry[] = [], arbres: [number, number, 'palmier' | 'oranger' | 'buisson', number][] = [];
-  for (const p of [nord, miroir(nord), sud, miroir(sud)]) { surface('gazon', p, 0.42); muret(p, 0.55, 0.45); }
-  for (const k of [-1, 1]) {
-    const x = (u: number) => 8 + k * u; arbres.push([x(12), -2.5, 'palmier', 1.25], [x(18.5), 6, 'palmier', 1.1], [x(18), 17.5, 'palmier', 1.3], [x(12), 28, 'palmier', 1.05]);
-    for (const [u, z] of [[20, -3.5], [13, 6.5], [11.5, 17], [20, 28.5]]) for (let i = 0; i < 13; i++) { // touffes à longues feuilles
-      const l = 1.1 + r() * 1.3, w = 0.13, a = r() * TOUR, q = 0.25 + r() * 0.75, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.03, 0, 0, 0.03, 0, 0, w, l * 0.6, 0.1, -0.03, 0, 0, w, l * 0.6, 0.1, -w, l * 0.6, 0.1, -w, l * 0.6, 0.1, w, l * 0.6, 0.1, 0, l, 0.42], 3)); g.rotateX(q).rotateY(a).translate(x(u), 0.42, z); g.computeVertexNormals(); herbes.push(g); souples.push([x(u), z, l, q, a]); }
-  }
-  const touffes = new THREE.Mesh(mergeGeometries(herbes), new THREE.MeshStandardMaterial({ color: '#5d8a3a', side: THREE.DoubleSide, roughness: 0.8 })); touffes.castShadow = true; touffes.name = 'touffes'; s.extra.add(touffes);
-  for (const [x, z, cap] of [[-6.5, 11.5, 0], [22.5, 11.5, 0], [1.6, 20, 1.45], [14.4, 20, -1.45]]) { const m = at(x, 0, z, cap); box(m, 'granit', 2.4, 0.14, 0.6, 0, 0.47, 0, true); for (const k of [-1, 1]) box(m, 'granit', 0.3, 0.42, 0.5, k * 0.85, 0.2, 0, true); }
-  // Pergola de bois au bord du massif.
-  { const m = at(25, 0, 22.5); for (const x of [-2.6, 2.6]) for (const z of [-1.5, 1.5]) box(m, 'boisRouge', 0.2, 2.9, 0.2, x, 1.85, z); for (const z of [-1.5, 1.5]) box(m, 'boisRouge', 6.6, 0.22, 0.14, 0, 3.35, z); for (let i = 0; i < 12; i++) box(m, 'boisRouge', 0.1, 0.18, 4, -3 + i * 0.545, 3.52, 0); }
-
-  // --- Mâts d'éclairage à têtes ovales et guirlandes de globes ------------------------
-  const mat = (x: number, z: number, cap: number) => {
-    const m = at(x, 0, z, cap); geo(m, 'mat', cyl(0.07, 0.15, 8.2, 0, 0, 0, 10), true); geo(m, 'mat', cyl(0.24, 0.26, 0.35, 0, 0, 0, 12));
-    for (const [a, y, l] of [[0, 7.7, 1.9], [Math.PI, 7.1, 1.6], [2.2, 7.9, 1], [-0.9, 6.7, 1]]) { const q = M(m, 0, 0, 0, a); geo(q, 'mat', new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(v3(0, y - 1.1, 0), v3(l * 0.35, y, 0), v3(l, y + 0.1, 0)), 8, 0.04, 6)); geo(q, 'toileNoire', boule(0.44, 0.09, 0.2, l + 0.2, y + 0.12, 0)); geo(q, 'lampe', boule(0.26, 0.03, 0.11, l + 0.2, y + 0.04, 0)); }
-  };
-  const mats2: P2[] = [[-0.6, 11.4], [16.6, 11.4], [-0.4, 29.2], [16.4, 29.2], [-16.5, -6.8], [32.5, -6.8], [-16.5, 11.5], [32.5, 11.5]]; mats2.forEach(([x, z], i) => mat(x, z, i % 2 ? 0.4 : 2.7));
-  for (const [i, j] of [[2, 0], [0, 6], [3, 1], [1, 7]]) { const [x, z] = mats2[i], [x2, z2] = mats2[j], c = new THREE.QuadraticBezierCurve3(v3(x, 6.4, z), v3((x + x2) / 2, 4.4, (z + z2) / 2), v3(x2, 6.4, z2)), n = 8; geo(undefined, 'fer', new THREE.TubeGeometry(c, 16, 0.012, 4)); for (let q = 1; q < n; q++) { const p = c.getPoint(q / n); geo(undefined, 'lampe', boule(0.17, 0.17, 0.17, p.x, p.y - 0.2, p.z)); } }
+    // Grandes ailes dressées, au bord découpé par les plumes.
+    for (const k of [-1, 1]) { const f = new THREE.Shape(([[0, 0], [0.12, 0.75], [0.36, 1.45], [0.78, 2.15], [1.22, 2.6], [1.24, 2.25], [1.12, 2.1], [1.2, 1.85], [1.02, 1.72], [1.08, 1.45], [0.9, 1.34], [0.93, 1.08], [0.74, 0.98], [0.74, 0.74], [0.54, 0.66], [0.5, 0.4], [0.28, 0.12]] as P2[]).map(([x, y]) => new THREE.Vector2(x * k, y))); b.add('bronzeNoir', new THREE.ExtrudeGeometry(f, { depth: 0.05, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 }).rotateX(-0.22).rotateY(k * 0.42).translate(k * 0.1, 1.45, -0.12), m, false); } }
 
   // --- Tramway : arrive de l'est, longe le nord, tourne devant le théâtre et descend à l'ouest de la mairie ---
   const ici = (x: number, z: number, r: number): [number, number, number] => [-69 - x, 3 - z, r];
   const tram = tramway(s, [ici(70, -56.3, 0), ici(2, -56.3, 30), ici(-24, -39.5, 30), ici(-105.6, -39.5, 20), ici(-105.6, -5, 40), ici(-111, 22, 40), ici(-111, 60, 30), ici(-140.6, 92, 30), ici(-139.6, 150, 0)], [[-36, 42.5], [42, -46]]);
 
-  // --- Rue devant l'hôtel de ville, bordures et immeubles voisins ----------------------
-  box(at(0, 0, 0), 'bitume', 97, 0.06, 5.2, 16, 0.09, -11.4); for (const z of [-14.1, -8.7]) for (let i = 0; i < 64; i++) if (tram.eloigne(-31.2 + i * 1.5, z) > 4.4) box(at(0, 0, 0), i % 2 ? 'rougeUse' : 'blanc', 1.5, 0.2, 0.2, -31.2 + i * 1.5, 0.1, z);
-  for (let i = 0; i < 9; i++) box(at(0, 0, 0), 'blanc', 0.5, 0.02, 4.4, 4 + i, 0.135, -11.4);
-  immeuble(b, at(48.5, 0, -5.5, -Math.PI / 2), { w: 11, d: 12, etages: 5, mur: C, volets: 'boisRouge', balcons: 'tous' }); immeuble(b, at(48.5, 0, 35, -Math.PI / 2), { w: 13, d: 12, etages: 5, mur: 'enduitGris', volets: 'voletGris', balcons: 'tous' });
+  // --- Rue haute, marches, pelouses, lumières, et immeubles voisins du théâtre ----------
+  const arbres: [number, number, Kind, number?, number?][] = [], { souples, marches, pelouses } = esplanade(s, { det, r, arbres });
+  immeuble(b, at(48.5, 0, -5.5, -Math.PI / 2), { w: 11, d: 12, etages: 6, mur: 'murDecoGris', volets: 'voletGris', balcons: 'tous' }); immeuble(b, at(48.5, 0, 35, -Math.PI / 2), { w: 13, d: 12, etages: 6, mur: 'murDeco', volets: 'voletGris', balcons: 'tous' });
   for (const z of [2.2, 25.8]) arbres.push([50.5, z, 'palmier', 1.35]);
 
   const objets = det.build().group; s.extra.add(objets); objets.traverse((o) => { o.castShadow = false; }); // trop petites pour que leur ombre compte
   return { ...s.finish({
     zones: [[-22, -44, 72, 47], [-31, -26, -22, 47], ...tram.zones], arbres, focus: [8, 10, -20],
-    plan: [[[-21, -39], [37, -39], [37, -24], [-21, -24]], [[47.5, 4], [70, 4], [70, 24], [47.5, 24]], [[4.6, 0], [11.4, 0], [11.4, 7], [4.6, 7]], eau, tram.plan],
-  }), decor: { fines: [{ nom: 'touffes', geo: (n) => mergeGeometries(souples.map(([x, z, l, q, a]) => touffeFine(l, q, a, n).translate(x, 0.42, z))), pied: () => penombre(souples.map(([x, z, l]) => ({ x, z, r: l * 0.75 })), () => 0.45, 0.62) }], marches: [...Array.from({ length: 14 }, (_, i) => ({ m: V, l: 12.6, y: (SOL * (i + 1)) / 14, z: 1 + (14 - i) * 0.4 })), ...Array.from({ length: 11 }, (_, i) => ({ m: T, l: 11.4 + (11 - i) * 0.36, y: (F0 * (i + 1)) / 11, z: (11 - i) * 0.36 + 0.1 }))], reflets: [8, 2.2, 20], soir: { sobre: true, sol: 0.09, feuilles: [[-28, -8, 44, 46]], faces: [{ cap: 0, x: 8, z: -25.5, y: 11.5, l: 60, h: 25, saillie: 4.2 }, { cap: -Math.PI / 2, x: 48.4, z: 15, y: 11, l: 55, h: 24, saillie: 2.6 }] } }, anime: tram.anime, rame: tram.rame, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
+    plan: [[[-21, -39], [37, -39], [37, -24], [-21, -24]], [[47.5, 4], [70, 4], [70, 24], [47.5, 24]], [[4.6, 5.6], [11.4, 5.6], [11.4, 12.4], [4.6, 12.4]], marches, ...pelouses, tram.plan],
+  }), decor: { fines: [{ nom: 'touffes', geo: (n) => mergeGeometries(souples.map(([x, z, l, q, a]) => touffeFine(l, q, a, n).translate(x, 0.4, z))), pied: () => penombre(souples.map(([x, z, l]) => ({ x, z, r: l * 0.75 })), () => 0.45, 0.62) }], marches: [...Array.from({ length: 14 }, (_, i) => ({ m: V, l: 12.6, y: (SOL * (i + 1)) / 14, z: 1 + (14 - i) * 0.4 })), ...Array.from({ length: 11 }, (_, i) => ({ m: T, l: 11.4 + (11 - i) * 0.36, y: (F0 * (i + 1)) / 11, z: (11 - i) * 0.36 + 0.1 }))], reflets: [8, 2.2, 17], soir: { sobre: true, sol: 0.09, feuilles: [[-28, -8, 44, 46]], faces: [{ cap: 0, x: 8, z: -25.5, y: 11.5 + HAUT, l: 60, h: 25, saillie: 4.2 }, { cap: -Math.PI / 2, x: 48.4, z: 15, y: 11, l: 55, h: 24, saillie: 2.6 }] } }, anime: tram.anime, rame: tram.rame, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };

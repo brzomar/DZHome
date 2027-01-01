@@ -195,7 +195,7 @@ export function face(mat: THREE.Material, vent = '.006') {
 
 export interface TreeSpot { x: number; y: number; z: number; r: number }
 
-const VIDE = new THREE.BufferGeometry();
+const VIDE = new THREE.BufferGeometry(), /** Vert sombre des pins d'Alep au-dessus de la mer. */ MARITIME = new THREE.Color().setRGB(0.5, 0.66, 0.6);
 export class Vegetation {
   readonly group = new THREE.Group();
   readonly trunks: TreeSpot[] = [];
@@ -265,7 +265,7 @@ export class Vegetation {
         const y = s.y ?? hm.height(s.x, s.z) - 0.12;
         m.compose(new THREE.Vector3(s.x, y, s.z), q.setFromAxisAngle(Y, s.a), new THREE.Vector3(s.s, s.s * (0.9 + hash2(s.x, s.z, 8) * 0.25), s.s)).toArray(mats, i * 16);
         const l = 0.82 + hash2(s.x, s.z, 9) * 0.36;
-        tint.setRGB(l * 1.04, l, l * 0.92).toArray(teintes, i * 3);
+        tint.setRGB(l * 1.04, l, l * 0.92); if (kind === 'pin' && hm.city.relief.mer !== undefined) tint.multiply(MARITIME); tint.toArray(teintes, i * 3);
         if (kind === 'buisson' ? i < baseB : kind !== 'pin' || i < Math.ceil((base - variante) / 2)) this.trunks.push({ x: s.x, y, z: s.z, r: radius * s.s });
       });
       const lot = (g: THREE.BufferGeometry, mt: THREE.Material, couleur: boolean, pres: boolean) => {

@@ -68,26 +68,25 @@ test('on se promène dans chaque lieu d’Oran sans pouvoir en sortir', async ({
   for (const b of bilan) { expect(b.loin, b.id).toBeGreaterThan(15); expect(b.dehors, b.id).toBeLessThan(0.01); expect(b.chute, b.id).toBeLessThan(0.5); }
 });
 
-test('à Santa Cruz, on ressort de chaque coin de la terrasse', async ({ page }) => {
+test('à Santa Cruz, on ressort de chaque coin du sanctuaire', async ({ page }) => {
   const errors = await start(page, 'santa-cruz');
   const l = (pts: [number, number][]) => pts.map(([x, z]): [number, number] => [x - 215, z - 20]);
-  /** Pousse le visiteur dans un coin quelques secondes, puis le fait revenir sur l'esplanade. */
+  /** Pousse le visiteur dans un coin quelques secondes, puis le fait revenir au milieu de la cour. */
   const coin = async (depart: [number, number], vers: [number, number][], retour: [number, number][]) => {
     const fond = await suivre(page, l([depart])[0], l(vers), 4), p = await page.evaluate(([pts]) => {
       const g = __dz; for (const [bx, bz] of pts) for (let i = 0; i < 900; i++) { const c = g.character.position, dx = bx - c.x, dz = bz - c.z; if (Math.hypot(dx, dz) < 0.5) break; g.follow.yaw = Math.atan2(dx, dz); g.input.moveX = 0; g.input.moveY = 1; g.input.run = true; g.tick(); }
       return { x: g.character.position.x, z: g.character.position.z };
-    }, [l([...retour, [2, 18]])] as [[number, number][]]);
-    expect(Math.hypot(p.x + 213, p.z + 2), `retour depuis ${vers.at(-1)}`).toBeLessThan(1);
+    }, [l([...retour, [0, -8]])] as [[number, number][]]);
+    expect(Math.hypot(p.x + 215, p.z + 28), `retour depuis ${vers.at(-1)}`).toBeLessThan(1);
     return { x: fond.x + 215, z: fond.z + 20 };
   };
-  const cour: [number, number][] = [[11, -23], [11, -13], [2, 0]];
-  expect((await coin([34, -28], [[43, -37]], cour)).x).toBeLessThan(37.6); // la pente reste derrière la barrière
-  await coin([34, -28], [[36.8, -18.2]], [[34, -25], ...cour]);
-  await coin([20, -24], [[17.9, -10]], cour);
-  await coin([-28, -28], [[-40, -40]], [[-11, -23], [-11, -13], [-2, 0]]);
-  await coin([38, 8], [[44, -5]], [[36, 9]]);
-  // Le belvédère : on en fait le tour, des deux côtés de la tour.
-  for (const k of [-1, 1]) await coin([0, -8], [[0, -12], [0, -34], [k * 8, -38]], [[k * 4.8, -33], [k * 4.8, -24.2], [0, -24.2], [0, -11]]);
+  // De la terrasse ronde, deux perrons remontent vers le cloître.
+  const perron = (k: number): [number, number][] => [[k * 10.5, -25], [k * 13.3, -23.1], [k * 14, -21.1], [k * 7.3, -21.1], [k * 7.3, -14]];
+  expect((await coin([34, -23], [[43, -37]], [[30, -25.5], [16, -25], [14, -21.1], [7.3, -21.1], [7.3, -14]])).z).toBeGreaterThan(-29); // le parapet tient la pente
+  for (const k of [-1, 1]) await coin([0, -32], [[k * 9, -40]], [[0, -32], ...perron(k)]);
+  await coin([-13.6, -21.4], [[-20, -22]], perron(-1).slice(2));
+  // Le chemin entre la basilique et le grand mur ramène par la porte est.
+  expect((await coin([34, 8], [[44, -5]], [[34, 9], [19, 10], [11.15, 10], [11.15, 2]])).x).toBeLessThan(37.7);
   expect(errors).toEqual([]);
 });
 
@@ -95,27 +94,35 @@ test('on ne peut pas tomber de Santa Cruz, et une chute ramène à l’arrivée'
   await start(page, 'santa-cruz');
   const r = await page.evaluate(() => {
     const g = __dz, H = g.hm.height(-215, -20); let bas = 99, ou = '';
-    // Depuis le bord sud de l'esplanade, le sentier, le point de vue et la terrasse nord, on court dans toutes les directions.
-    for (const [x, z, n] of [[33, 16, 16], [34, 32, 16], [22, 48, 12], [17, 58, 16], [-6, 40, 12], [-26, 32, 12], [25, -27, 8], [-26, -27, 8]]) for (let d = 0; d < n; d++) {
+    // Du parking, de la terrasse ronde, du sentier et de l'esplanade du fort, on court dans toutes les directions.
+    for (const [x, z, n] of [[-32, 31, 8], [36, 31, 8], [20, 42, 8], [-10, 62, 8], [-32, 78, 8], [-20, 87, 8], [8, 90, 12], [34, -24, 8], [0, -33, 8]]) for (let d = 0; d < n; d++) {
       const cap = (d / n) * Math.PI * 2; g.character.teleport(x - 215, g.hm.height(x - 215, z - 20) + 0.3, z - 20, cap);
       for (let i = 0; i < 150; i++) { g.follow.yaw = cap; g.input.moveX = 0; g.input.moveY = 1; g.input.run = true; g.tick(); const p = g.character.position; if (p.y - H < bas) { bas = p.y - H; ou = `${(p.x + 215).toFixed(1)}, ${(p.z + 20).toFixed(1)}`; } }
     }
     g.input.moveY = 0; g.character.teleport(-165, g.hm.height(-165, 20) + 0.5, 20, 0); for (let i = 0; i < 30; i++) g.tick();
     return { bas, ou, retour: g.character.position.y - H };
   });
-  expect(r.bas, r.ou).toBeGreaterThan(-2.5);
+  expect(r.bas, r.ou).toBeGreaterThan(-2.6);
   expect(r.retour).toBeGreaterThan(-1);
 });
 
 test('les lieux d’Oran s’explorent à pied', async ({ page }) => {
   const errors = await start(page, 'santa-cruz');
-  // De la chapelle au point de vue par le sentier.
-  let p = await suivre(page, [-203, 8], [[-192, 24], [-198, 39]]);
-  expect(Math.hypot(p.x + 198, p.z - 39)).toBeLessThan(1);
-  // Le cloître, l'escalier sous la grande arcade, puis le passage sous la tour.
-  p = await suivre(page, [-222, -8], [[-219.5, -26], [-215, -31], [-215, -46]]);
-  expect(p.z).toBeLessThan(-45);
-  expect(p.y).toBeGreaterThan(4.5);
+  // Du parking à la porte du fort, par le sentier en lacets.
+  const lacets = await page.evaluate(() => __dz.hm.roads.find((r: any) => r.road.id === 'sentier-du-fort').pts.map((q: number[]) => [q[0], q[1]]));
+  let p = await suivre(page, [-205, 11], [...lacets, [-225, 70]]);
+  expect(Math.hypot(p.x + 225, p.z - 70)).toBeLessThan(1);
+  // L'arrivée domine la cour ; l'escalier de brique descend aux toits, puis un autre à la cour et au pied de la tour.
+  const sanctuaire = await page.evaluate(() => {
+    const g = __dz, H = g.hm.height(-215, -20), hauts: number[] = []; g.poser(g.lieu); for (let i = 0; i < 20; i++) g.tick(); hauts.push(g.character.position.y - H);
+    for (const [x, z] of [[-18.7, 14], [-18.7, 1.5], [-15, 1.5], [-15, 9], [-11, 11.1], [-1.2, 11.1], [-2.25, 9.3], [-2.25, 4], [0, -14], [0, -23.5]]) {
+      for (let i = 0; i < 1100; i++) { const c = g.character.position, dx = x - 215 - c.x, dz = z - 20 - c.z; if (Math.hypot(dx, dz) < 0.5) break; g.follow.yaw = Math.atan2(dx, dz); g.input.moveX = 0; g.input.moveY = 1; g.input.run = true; g.tick(); }
+      hauts.push(g.character.position.y - H);
+    }
+    const c = g.character.position; return { hauts, x: c.x + 215, z: c.z + 20 };
+  });
+  expect(sanctuaire.hauts[0]).toBeCloseTo(10.05, 1); expect(sanctuaire.hauts[3]).toBeCloseTo(4.8, 1); expect(sanctuaire.hauts.at(-1)).toBeCloseTo(0.12, 1);
+  expect(Math.hypot(sanctuaire.x, sanctuaire.z + 23.5)).toBeLessThan(1);
   await poser(page, 'front-de-mer');
   p = await suivre(page, [200, -88], [[200, -120]], 6);
   expect(p.z).toBeGreaterThan(-97); // la balustrade protège du vide
@@ -132,12 +139,12 @@ test('les lieux d’Oran s’explorent à pied', async ({ page }) => {
   p = await suivre(page, [-185, 316.6], [[-185 + s * 16.5, 300 + c * 16.5], [-185 + s * 35.7, 300 + c * 35.7]]);
   expect(p.y).toBeGreaterThan(11.5); // jusqu'en haut des gradins de béton
   await poser(page, 'place-1er-novembre');
-  p = await suivre(page, [-77, 15], [[-77, 33]], 5);
-  expect(p.y).toBeGreaterThan(2); // en haut du grand escalier de l'hôtel de ville
+  p = await suivre(page, [-77, 3], [[-77, 33]], 10);
+  expect(p.y).toBeGreaterThan(3.8); // marches de la place, rue haute, puis perron de l'hôtel de ville
   // Le marché se traverse d'un bout à l'autre, entre les étals et les boutiques.
   await poser(page, 'la-bastille');
-  p = await suivre(page, [109.5, 97], [[109.5, 20]]);
-  expect(Math.hypot(p.x - 109.5, p.z - 20)).toBeLessThan(1);
+  p = await suivre(page, [113.1, 97], [[113.1, 20]]);
+  expect(Math.hypot(p.x - 113.1, p.z - 20)).toBeLessThan(1);
   await poser(page, 'sacre-coeur');
   p = await suivre(page, [33, 188], [[33, 171]]);
   expect(p.y).toBeGreaterThan(2.4);

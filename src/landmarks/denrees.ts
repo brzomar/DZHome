@@ -7,6 +7,12 @@ import { ombrer } from './ambiance';
 export interface Pack { mat: THREE.Material; image: THREE.Texture; level: Level; /** Forme allégée : 0 de près, 2 de loin. */ forme(nom: string, niveau: 0 | 1 | 2): THREE.BufferGeometry }
 export type V3 = [number, number, number];
 
+/** Tas bombé à base carrée, de côté et de hauteur 1. */
+export function monceau(n: number) { const g = new THREE.PlaneGeometry(1, 1, n, n).rotateX(-Math.PI / 2), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, profil(p.getX(i) * 2, p.getZ(i) * 2)); g.computeVertexNormals(); return g; }
+export const profil = (u: number, v: number) => (1 - Math.abs(u) ** 2.6) * (1 - Math.abs(v) ** 2.6);
+/** Nappe qui pend, de largeur et de hauteur 1 : les plis s'ouvrent vers le bas. */
+export function jupe(n: number) { const g = new THREE.PlaneGeometry(1, 1, n, 3).translate(0, 0.5, 0), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) { const x = p.getX(i), b = 1 - p.getY(i); p.setZ(i, (Math.sin(x * 61) * 0.55 + Math.sin(x * 37 + 2) * 0.45 + 0.6) * (0.25 + b * 0.75)); if (b > 0.9) p.setY(i, Math.sin(x * 11) * 0.012); } g.computeVertexNormals(); return g; }
+
 let charge: Promise<Pack> | undefined;
 export function chargerDenrees(level: Level): Promise<Pack> {
   const base = `${import.meta.env.BASE_URL}matieres/denrees-1-`, pc = level === 'haute';
@@ -21,7 +27,7 @@ export function chargerDenrees(level: Level): Promise<Pack> {
     /** Formes simples, posées sur une case de l'image. */
     const simple = (nom: string, niveau: number) => {
       const [f, c = 'uni'] = nom.split('@'), n = [20, 12, 8][niveau], k = tete.cases.indexOf(c), x = k % 8, y = Math.floor(k / 8);
-      const g = f === 'boule' ? new THREE.SphereGeometry(0.5, n, Math.ceil(n * 0.6)) : f === 'cone' ? new THREE.LatheGeometry([[0.5, 0], [0.4, 0.2], [0.24, 0.56], [0.1, 0.86], [0.03, 0.98], [0, 1]].map(([a, b]) => new THREE.Vector2(a, b)), n) : f === 'cyl' ? new THREE.CylinderGeometry(0.5, 0.5, 1, n).translate(0, 0.5, 0) : f === 'sac' ? new THREE.LatheGeometry([[0, 0], [0.4, 0], [0.5, 0.12], [0.49, 0.5], [0.42, 0.82], [0.47, 0.95], [0.5, 0.97], [0.47, 1], [0.41, 0.93]].map(([a, b]) => new THREE.Vector2(a, b)), n) : f === 'bol' ? new THREE.LatheGeometry([[0, 0], [0.34, 0], [0.46, 0.5], [0.5, 1], [0.47, 1], [0.42, 0.5]].map(([a, b]) => new THREE.Vector2(a, b)), n) : f === 'plan' ? new THREE.PlaneGeometry(1, 1) : new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+      const g = f === 'boule' ? new THREE.SphereGeometry(0.5, n, Math.ceil(n * 0.6)) : f === 'cone' ? new THREE.LatheGeometry([[0.5, 0], [0.4, 0.2], [0.24, 0.56], [0.1, 0.86], [0.03, 0.98], [0, 1]].map(([a, b]) => new THREE.Vector2(a, b)), n) : f === 'cyl' ? new THREE.CylinderGeometry(0.5, 0.5, 1, n).translate(0, 0.5, 0) : f === 'sac' ? new THREE.LatheGeometry([[0, 0], [0.4, 0], [0.5, 0.12], [0.49, 0.5], [0.42, 0.82], [0.47, 0.95], [0.5, 0.97], [0.47, 1], [0.41, 0.93]].map(([a, b]) => new THREE.Vector2(a, b)), n) : f === 'bol' ? new THREE.LatheGeometry([[0, 0], [0.34, 0], [0.46, 0.5], [0.5, 1], [0.47, 1], [0.42, 0.5]].map(([a, b]) => new THREE.Vector2(a, b)), n) : f === 'tas' ? monceau([14, 10, 6][niveau]) : f === 'jupe' ? jupe([72, 48, 24][niveau]) : f === 'plan' ? new THREE.PlaneGeometry(1, 1) : new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
       const u = g.getAttribute('uv'); for (let i = 0; i < u.count; i++) u.setXY(i, (x + 0.02 + u.getX(i) * 0.96) / 8, (y + 0.98 - u.getY(i) * 0.96) / 8); return g;
     };
     const forme = (nom: string, niveau: 0 | 1 | 2) => {
@@ -87,6 +93,9 @@ export function ranger(nom: string, l: number, p: number, couches: number, r: ()
   return out;
 }
 
+/** Petits grains posés sur un tas de leur couleur : de loin, une partie suffit. Ils sont mêlés, pour s'éclaircir partout à la fois. */
+const GRAINS = /^(olive|olivenoire|datte|litchi)$/, LOIN = 0.24;
+
 /** Marchandises d'un lieu, regroupées par tronçon de rue : les plus proches sont détaillées, les lointaines simplifiées. */
 export class Etalage {
   readonly groupe = new THREE.Group();
@@ -104,10 +113,11 @@ export class Etalage {
     for (const [k, f] of this.fontes) { const m = new THREE.Mesh(f.finir(), this.pack.mat); m.receiveShadow = this.pack.level === 'haute'; this.groupe.add(m); fonds.push({ objet: m, x: (k + 0.5) * this.pas, fond: true }); }
     for (const [k, t] of this.lots) for (const [nom, l] of t) {
       // Les instances portent leur teinte ; la forme n'a pas de couleur propre.
-      const g = new THREE.InstancedMesh(this.nu(nom, 2), this.pack.mat, l.length); l.forEach(({ m, c }, i) => { g.setMatrixAt(i, m); g.setColorAt(i, c); }); g.computeBoundingSphere(); g.receiveShadow = this.pack.level === 'haute'; const e = tr(k); e.g.add(g); e.l.push([g, nom]);
+      const fin = GRAINS.test(nom); if (fin) { const h = rng(l.length); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(h() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } }
+      const g = new THREE.InstancedMesh(this.nu(nom, 2), this.pack.mat, l.length); l.forEach(({ m, c }, i) => { g.setMatrixAt(i, m); g.setColorAt(i, c); }); g.computeBoundingSphere(); g.receiveShadow = this.pack.level === 'haute'; if (fin) g.count = Math.ceil(l.length * LOIN); const e = tr(k); e.g.add(g); e.l.push([g, nom]);
     }
     const pc = this.pack.level === 'haute';
-    return [...fonds, ...[...out].map(([k, { g, l }]) => { let av = 2; return { objet: g, fond: false, x: (k + 0.5) * this.pas, suivre: (d: number) => { const n = (d < (pc ? 5.2 : 4.8) ? 0 : d < (pc ? 10 : 9) ? 1 : 2) as 0 | 1 | 2; if (n !== av) { av = n; for (const [m, nom] of l) m.geometry = this.nu(nom, !pc && /_/.test(nom) ? 2 : d < 9 && n > 1 ? 1 : !pc && /^(olive|datte)/.test(nom) && d < 9 ? 0 : n); } } }; })];
+    return [...fonds, ...[...out].map(([k, { g, l }]) => { let av = 2; return { objet: g, fond: false, x: (k + 0.5) * this.pas, suivre: (d: number) => { const n = (d < (pc ? 5.2 : 4.8) ? 0 : d < (pc ? 10 : 9) ? 1 : 2) as 0 | 1 | 2; if (n !== av) { av = n; for (const [m, nom] of l) { if (GRAINS.test(nom)) m.count = n > 1 && d > 9 ? Math.ceil(m.instanceMatrix.count * LOIN) : m.instanceMatrix.count; m.geometry = this.nu(nom, !pc && /_/.test(nom) ? 2 : d < 9 && n > 1 ? 1 : !pc && /^(olive|datte)/.test(nom) && d < 9 ? 0 : n); } } } }; })];
   }
   private static readonly nus = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
   private nu(nom: string, n: 0 | 1 | 2) {

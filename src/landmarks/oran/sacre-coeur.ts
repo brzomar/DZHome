@@ -4,6 +4,7 @@ import { rng } from '../../core/math';
 import { archBand, at, banc, Builder, hip, horseshoe, plate, rect, shift, type MatKey, type P2 } from '../kit';
 import { Site } from '../site';
 import type { LandmarkFactory } from '../types';
+import { abords, parterre, vaisseau } from './sacre-coeur-vaisseau';
 import { fresque, MOSAIQUE, PORTAIL, ROSE, TYMPAN } from './sacre-coeur-mosaiques';
 
 /** Hauteur du parvis, naissance du grand arc, naissance des portes latérales. */
@@ -124,24 +125,7 @@ export const sacreCoeur: LandmarkFactory = (place, hm, mats) => {
     box(b, T, 'pierreBlonde', 0.7, 0.3, 0.7, 0, H + 4.2, 0); box(b, T, 'pierreBlonde', 0.28, 1.2, 0.28, 0, H + 4.9, 0); box(b, T, 'pierreBlonde', 0.95, 0.28, 0.28, 0, H + 5.05, 0);
   }
 
-  // --- Vaisseau : murs clairs, voûtes de béton et coupole ----------------------------
-  const X = 15, N = 'pierreBlanche' as MatKey, V: MatKey = 'zinc';
-  box(b, F, N, X * 2, 11 + Y, 40.5, 0, (11 - Y) / 2, -26.25, true);
-  const voute = (r: number, l: number, h: number) => new THREE.CylinderGeometry(r, r, l, 24, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).scale(1, h / r, 1);
-  b.add(V, voute(6.6, 36, 6), M(F, 0, 10.9, -23.6), false);
-  for (const k of [-1, 1]) for (let i = 0; i < 4; i++) {
-    const f = M(F, k * X, 0, -11 - i * 10.1, (k * Math.PI) / 2), lun = demi(4.95, 0, 24).map(([x, y]): P2 => [x, 10.9 + y * 0.72]);
-    b.add(V, voute(5.05, 9.4, 3.75), M(f, 0, 10.9, -4.75), false); b.add(N, plate(lun, [], -0.1, 0.12), f, false); b.add('sable', archBand(demi(5.05, 0, 24).map(([x, y]): P2 => [x, 10.9 + y * 0.74]), lun, -0.1, 0.35), f, false);
-    b.add('cobalt', plate(cercle(0.95, 0, 12, 24), [], 0.12, 0.15), f, false); b.add(B, plate(cercle(1.35, 0, 12, 24), [cercle(0.95, 0, 12, 24)], 0.12, 0.3), f, false);
-    for (const [x, h] of [[-1.5, 2.3], [0, 3.2], [1.5, 2.3]]) { b.add('cobalt', plate(shift(horseshoe(0.95, 4.6, 4.6 + h, 1.001), x), [], 0, 0.05), f, false); b.add(B, archBand(shift(horseshoe(1.35, 4.6, 4.6 + h, 1.001), x), shift(horseshoe(0.95, 4.6, 4.6 + h, 1.001), x), 0, 0.16), f, false); }
-    for (const y of [1.6, 3.4, 9.7]) box(b, f, 'sable', 10.1, 0.12, 0.12, 0, y, 0.03); box(b, f, B, 0.7, 11, 0.4, -5.05, 5.5, 0.1);
-  }
-  for (const k of [-1, 1]) for (let i = 0; i < 8; i++) { const z = -9 - i * 4.4; b.box('buis', 2, 1.3, 4.2, k * 18.4, s.sol(k * 18.4, z) + 0.6, z); }
-  const D = M(F, 0, 0, -44.5); // croisée et coupole
-  box(b, D, N, 14, 17.4, 12, 0, 8.7, 0.5); box(b, D, 'sable', 14.4, 0.3, 12.4, 0, 17.4, 0.5); b.add(N, cyl(5.6, 5.6, 3.6, 0, 17.4, 0, 32), D, false); b.add('sable', cyl(6, 6, 0.3, 0, 21, 0, 32), D, false); b.add('granit', new THREE.SphereGeometry(5.7, 32, 12, 0, TOUR, 0, Math.PI / 2).translate(0, 21.3, 0), D, false);
-  for (let i = 0; i < 16; i++) { const f = M(D, 0, 0, 0, (i * TOUR) / 16).multiply(at(0, 0, 5.58)); b.add('cobalt', plate(horseshoe(0.95, 18.2, 19.7, 1.001), [], 0, 0.06), f, false); b.add('sable', archBand(horseshoe(1.4, 18.2, 19.7, 1.001), horseshoe(0.95, 18.2, 19.7, 1.001), 0, 0.16), f, false); }
-  b.add(N, cyl(0.7, 0.8, 1.2, 0, 26.9, 0, 10), D, false); b.add('granit', new THREE.SphereGeometry(0.85, 12, 6, 0, TOUR, 0, Math.PI / 2).translate(0, 28.1, 0), D, false);
-  b.add(N, new THREE.CylinderGeometry(7.5, 7.5, 12 + Y, 28, 1, false, Math.PI / 2, Math.PI).translate(0, (12 - Y) / 2, -47), F); b.add(V, new THREE.SphereGeometry(7.7, 28, 8, 0, TOUR, 0, Math.PI / 2).scale(1, 0.55, 1).translate(0, 12, -47), F, false);
+  vaisseau(s, det, F);
 
   // --- Grille du parvis, ouverte au milieu ------------------------------------------
   const grille = (x0: number, x1: number, z: number, m = F) => {
@@ -158,11 +142,13 @@ export const sacreCoeur: LandmarkFactory = (place, hm, mats) => {
     for (const a of [-1, 1]) { p('toileNoire', new THREE.TorusGeometry(0.34, 0.03, 5, 14, Math.PI).translate(a * 0.34, 3.6, 0)); p('lampe', cyl(0.24, 0.14, 0.46, a * 0.68, 3.06, 0, 6)); p('toileNoire', cyl(0.07, 0.29, 0.2, a * 0.68, 3.52, 0, 6)); p('toileNoire', cyl(0.13, 0.08, 0.12, a * 0.68, 3.72, 0, 6)); }
     p('toileNoire', new THREE.SphereGeometry(0.11, 8, 6).translate(0, 4.08, 0));
   };
-  const r = rng(47), arbres: [number, number, 'palmier' | 'oranger' | 'buisson', number][] = [];
+  const HERBE = 0.42, r = rng(47), arbres: [number, number, 'palmier' | 'oranger' | 'buisson' | 'feuillu', number, number?][] = [];
+  abords(s, det, arbres);
   for (const k of [-1, 1]) {
-    s.parterre([k * 17.5 - 9.5, 23, k * 17.5 + 9.5, 37]); s.parterre([k * 17.5 - 9.5, 42, k * 17.5 + 9.5, 56]);
-    for (const z of [25.5, 44.5]) arbres.push([k * 11, z, 'palmier', 1.2]); arbres.push([k * 24.5, 34, 'palmier', 1.1]);
+    for (const [z0, z1] of [[23, 37], [42, 56]]) parterre(s, [[k * 8, z0], [k * 8, z1], [k * 27, z1], [k * 27, z0]], HERBE, 5.5);
+    for (const [x, z, t] of [[11.6, 26.4, 1.2], [11.6, 45.4, 1.2], [23.6, 33.6, 1.1]]) { arbres.push([k * x, z, 'palmier', t]); b.add('blanc', cyl(0.3, 0.36, 1.35, k * x, s.sol(k * x, z) + HERBE - 0.05, z, 16), undefined, false); }
     for (const z of [2, 7.5, 13]) arbres.push([k * (28.5 + r()), z, 'oranger', 1.25 + r() * 0.2]); for (const [x, z] of [[9.6, 34.8], [12.4, 35.4], [24.8, 25], [25.2, 27.8], [9.8, 53.6], [12.6, 54.2], [24.6, 43.8], [17.5, 30]]) arbres.push([k * x, z, 'buisson', 0.55 + r() * 0.3]); for (const z of [29, 49, 53]) arbres.push([k * (22 + r() * 3), z, 'oranger', 0.9]);
+    for (const z of [39.5, 20.5]) { const m = at(k * 12.5, s.sol(k * 12.5, z), z); b.add('toileNoire', cyl(0.16, 0.24, 0.7, 0, 0, 0, 8), m, true); for (const [a, c, h, y] of [[0.05, 0.08, 4.3, 0.7], [0.1, 0.1, 0.1, 2.6], [0.17, 0.08, 0.14, 4.95], [0.07, 0.32, 0.24, 5.66], [0.12, 0.07, 0.14, 5.9]]) det.add('toileNoire', cyl(a, c, h, 0, y, 0, 8), m, false); det.add('lampe', cyl(0.27, 0.15, 0.56, 0, 5.1, 0, 6), m, false); }
     for (const z of [26, 47, 52]) banc(b, undefined, k * 6.9, z, (-k * Math.PI) / 2, 0.08);
     for (const [x, z] of [[24.6, 11.5], [7.2, 21.5], [7.2, 39.5]]) lanterne(k * x, z);
   }
@@ -170,13 +156,14 @@ export const sacreCoeur: LandmarkFactory = (place, hm, mats) => {
   const fleurs: [number, number, number][] = [];
   for (const k of [-1, 1]) for (const z0 of [23, 42]) {
     const x0 = k * 17.5 - 9.5;
-    for (let i = 0; i < 19; i++) for (const c of [0, 1]) { const x = x0 + 0.95 + i * 0.95, z = z0 + (c ? 12.9 : 1.1); if (arbres.some((a) => a[2] !== 'buisson' && Math.hypot(a[0] - x, a[1] - z) < 1.3)) continue; arbres.push([x, z, 'buisson', 0.36 + r() * 0.12]); fleurs.push([x, z, 1]); }
+    for (let i = 0; i < 19; i++) for (const c of [0, 1]) { const x = x0 + 0.95 + i * 0.95, z = z0 + (c ? 12.9 : 1.1); if (i < 4 || i > 14 || arbres.some((a) => a[2] !== 'buisson' && Math.hypot(a[0] - x, a[1] - z) < 1.3)) continue; arbres.push([x, z, 'buisson', 0.36 + r() * 0.12]); fleurs.push([x, z, 1]); }
     // Au milieu de chaque pelouse, une corbeille ronde.
     for (let i = 0; i < 7; i++) { const a = i * 1.05, d = i ? 1.25 : 0; arbres.push([k * 17.5 + Math.cos(a) * d, z0 + 9.6 + Math.sin(a) * d, 'buisson', i ? 0.34 : 0.55]); fleurs.push([k * 17.5 + Math.cos(a) * d, z0 + 9.6 + Math.sin(a) * d, i ? 1.1 : 1.7]); }
   }
-  const objets = det.build().group; objets.traverse((o) => { o.castShadow = false; }); objets.add(massifs(fleurs, (x, z) => s.sol(x, z))); s.extra.add(objets);
+  for (const a of arbres) if (a[1] > 22.5 && a[1] < 56.5 && Math.abs(a[0]) > 8 && Math.abs(a[0]) < 27) a[4] = s.sol(a[0], a[1]) + HERBE - 0.03; // plantés dans les pelouses surélevées
+  const objets = det.build().group; objets.traverse((o) => { o.castShadow = false; }); objets.add(massifs(fleurs, (x, z) => s.sol(x, z) + HERBE)); s.extra.add(objets);
   return { ...s.finish({
-    zones: [[-32, -56, 32, 60]], arbres, focus: [0, 14, 0], portes: [{ x: 0, y: Y, z: -2.6, cap: 0 }],
-    plan: [[[-18, -46], [18, -46], [18, 1], [-18, 1]], [[-19, 1], [19, 1], [24, 9.2], [-24, 9.2]]],
+    zones: [[-32, -66, 32, 60]], arbres, focus: [0, 14, 0], portes: [{ x: 0, y: Y, z: -2.6, cap: 0 }],
+    plan: [[[-15, 1], [-15, -28], [-19, -28], [-19, -37], [-16.5, -37], [-16.5, -48], [-13.3, -51], [-7.5, -51], [-5.3, -56.3], [0, -58.5], [5.3, -56.3], [7.5, -51], [13.3, -51], [16.5, -48], [16.5, -37], [19, -37], [19, -28], [15, -28], [15, 1]], [[-19, 1], [19, 1], [24, 9.2], [-24, 9.2]]],
   }), decor: { soir: { sobre: true, perron: Y, sol: 0.09, feuilles: [[-31, 10, 31, 58]], faces: [{ cap: 0, x: 0, z: 0, y: 15, l: 38, h: 31, saillie: 1.9 }] } }, proches: [{ objet: objets, x: place.position[0], z: place.position[1], portee: 1e9 }] };
 };

@@ -19,7 +19,9 @@ export const reliefOran: Relief = {
     // Au loin, la montagne descend vers la mer au lieu de tomber à pic.
     const murdjadjo = (bosse(x, z, -232, 80, 75) * 92 + bosse(x, z, -215, -20, 50) * 50) * smoothstep(-142, -182, x)
       + smoothstep(-300, -1000, x) * (0.06 + 0.94 * smoothstep(bord - 10, bord + 620, z)) * (170 + fbm(x / 380, z / 380, 4, 41) * 110) + bosse(x, z, -330, 190, 110) * 60 + fbm(x / 34, z / 34, 4, 33) * 9 * ouest;
-    return lerp(MER - 6 - smoothstep(20, 420, bord - 24 - z) * 45, plaine + murdjadjo * pied, k);
+    // Au large, le cap qui ferme la baie de Mers el-Kébir.
+    const cap = (bosse(x, z, -2450, -1150, 420) * 250 + bosse(x, z, -2000, -1500, 260) * 130) * (1 + fbm(x / 260, z / 260, 4, 71) * 0.5) * smoothstep(-900, -1400, x);
+    return Math.max(lerp(MER - 6 - smoothstep(20, 420, bord - 24 - z) * 45, plaine + murdjadjo * pied, k), cap > 14 ? MER + cap - 14 : -1e3);
   },
   pinede: (x, z) => x < -150 - smoothstep(195, 235, z) * 130 && z < 420,
 };
