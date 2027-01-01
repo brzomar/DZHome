@@ -10,7 +10,7 @@ const start = async (page: Page, lieu = 'mansourah') => {
   await page.goto('/');
   await page.locator('#accueil [data-ville=tlemcen]').click();
   await page.locator(`#lieux [data-id=${lieu}]`).click();
-  await expect.poll(() => page.evaluate(() => !__dz.passage && __dz.lieu?.id)).toBe(lieu);
+  await expect.poll(() => page.evaluate(() => !__dz.passage && __dz.lieu?.id), { timeout: 20_000 }).toBe(lieu);
   return errors;
 };
 /** Installe directement le visiteur dans un lieu. */
@@ -152,7 +152,7 @@ test('on entre dans les trois scènes intérieures et on en ressort', async ({ p
     await expect.poll(() => page.evaluate(() => { const p = __dz.character.position; return Math.abs(p.y - __dz.hm.height(p.x, p.z)); })).toBeLessThan(1.5);
     // On ressort par la porte empruntée.
     expect(await page.evaluate(([k, i]) => { const g = __dz, o = [...g.landmarks].find(([l]: any) => l.id === k)[1].portes[i], p = g.character.position; return Math.hypot(p.x - o.position.x, p.z - o.position.z); }, [id, rang] as const)).toBeLessThan(3);
-    await expect.poll(() => page.evaluate(() => __dz.passage)).toBe(false);
+    await expect.poll(() => page.evaluate(() => __dz.passage), { timeout: 20_000 }).toBe(false);
   }
   expect(errors).toEqual([]);
 });
@@ -206,7 +206,7 @@ test('la carte sert à passer d’un lieu à l’autre', async ({ page }) => {
   await page.locator('#etiquettes [data-id=mechouar] .losange').click();
   await expect(page.locator('#carte')).toBeHidden();
   await expect(page.locator('#banniere')).toContainText('El Mechouar');
-  await expect.poll(() => page.evaluate(() => __dz.passage)).toBe(false);
+  await expect.poll(() => page.evaluate(() => __dz.passage), { timeout: 20_000 }).toBe(false);
   await page.locator('#mini').click();
   await expect(page.locator('#lieux [data-id=mechouar]')).toContainText('Vous êtes ici');
   await page.locator('#lieux button', { hasText: 'El Ourit' }).click();

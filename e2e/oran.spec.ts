@@ -119,6 +119,11 @@ test('les lieux d’Oran s’explorent à pied', async ({ page }) => {
   await poser(page, 'front-de-mer');
   p = await suivre(page, [200, -88], [[200, -120]], 6);
   expect(p.z).toBeGreaterThan(-97); // la balustrade protège du vide
+  // Du passage piéton au square : on monte sur le socle de la stèle, qui arrête le visiteur.
+  p = await suivre(page, [183, -84], [[183, -64], [173.5, -58], [173.5, -53.8]], 8);
+  expect(Math.hypot(p.x - 173.5, p.z + 53.8)).toBeLessThan(0.8); expect(p.y).toBeGreaterThan(0.4);
+  p = await suivre(page, [173.5, -53.8], [[173.5, -47]], 4);
+  expect(p.z).toBeLessThan(-52);
   await poser(page, 'arenes');
   // Porche, passage, piste, couloir, puis dernier rang des gradins.
   p = await suivre(page, [-185, 348], [[-185, 300]]);

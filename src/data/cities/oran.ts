@@ -81,8 +81,8 @@ export const oran: City = {
       nom: 'Le Front de mer',
       sousTitre: 'Le balcon d’Oran sur la Méditerranée',
       position: [185, -82], cap: 0, rayon: 60, plateforme: 5, raccord: 5, repere: true,
-      borne: { position: [229, -87], cap: Math.PI / 2 },
-      zone: [-60, -14.4, 60, 18.4],
+      borne: { position: [255, -86.5], cap: Math.PI / 2 },
+      zone: [-60, -9.9, 86, 47],
       resume: 'Un long balcon bordé de palmiers, suspendu au-dessus du port, où les Oranais viennent prendre l’air le soir.',
       histoire: [
         'L’idée est ancienne. En 1891, le maire et ingénieur Émile Cayla dessine un grand balcon inspiré de la promenade des Anglais, à Nice. Le conseil municipal juge le projet trop cher et y renonce.',
@@ -97,9 +97,9 @@ export const oran: City = {
         { valeur: '≈ 2 km', libelle: 'de promenade' },
         { valeur: '18 m', libelle: 'pour les pieux les plus profonds' },
       ],
-      observer: 'Marchez vers l’ouest en gardant la balustrade à droite. Au bout du regard, le Murdjadjo porte la chapelle de Santa Cruz.',
+      observer: 'Marchez vers l’ouest en gardant la balustrade à droite : le port s’étale en contrebas et le Murdjadjo porte la chapelle de Santa Cruz. Au passage piéton, traversez vers le square et sa stèle couverte de faïence.',
       pratique: 'Venez en fin d’après-midi : le soleil descend derrière la montagne et la promenade s’anime.',
-      sources: [{ titre: 'Ouest Tribune, « Boulevard Front de mer d’Oran »', url: 'https://ouest-tribune.dz/boulevard-front-de-mer-doran-embleme-de-la-ville-et-prestigieux-lieu-de-promenade/' }],
+      sources: [{ titre: 'Ouest Tribune, « Boulevard Front de mer d’Oran »', url: 'https://ouest-tribune.dz/boulevard-front-de-mer-doran-embleme-de-la-ville-et-prestigieux-lieu-de-promenade/' }, { titre: 'DzBikeman, promenade filmée au Front de mer', url: 'https://www.youtube.com/watch?v=KigVhV5t-ls' }],
     },
     {
       id: 'place-1er-novembre',
