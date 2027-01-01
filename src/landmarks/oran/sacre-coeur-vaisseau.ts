@@ -41,7 +41,7 @@ export function vaisseau(s: Site, det: Builder, F: M4) {
 
   // --- Bas-côtés : murs rayés, triplets, lunettes en retrait sous leurs berceaux -----------------------
   const X = 15, HB = 9.3;
-  noyau(X * 2 - 1, HB, 22.9, 0, -16.65);
+  noyau(X * 2 - 1, HB, 22.45, 0, -16.875); for (const k of [-1, 1]) noyau(2.9, HB, 0.5, k * 13.05, -5.45); // s'arrête derrière les portes du porche (z = -5,6)
   for (const k of [-1, 1]) {
     for (const [zc, l] of [[-7.6, 5], [-14.6, 9], [-23.6, 9]] as const) {
       const f = face(k, X, zc), grand = l > 6, trous = grand ? [baie(f, 0, 3.9, 1.25, 7), baie(f, -1.75, 3.9, 1.05, 5.9), baie(f, 1.75, 3.9, 1.05, 5.9)] : [baie(f, k * -0.6, 4.2, 0.95, 6)];
