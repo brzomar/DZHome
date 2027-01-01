@@ -6,7 +6,7 @@ import { EMBRASURE, PIECE_VILLE, RIDEAUX, ombrer, relever, sansCiel, soleil } fr
 import { moulures, type Rues } from '../world/moulures';
 import type { Town } from '../world/town';
 import { leafTex } from '../world/textures';
-import { brise, buissonVrai, face, type Kind, sauvages, wind } from '../world/vegetation';
+import { brise, buissonVrai, estPalmier, face, type Kind, sauvages, wind } from '../world/vegetation';
 import { limbe, FEUILLE, tiges } from './plantes';
 import { TILE, type MatKey, type Materials } from './kit';
 import { Facades } from '../world/fleurir';
@@ -206,7 +206,7 @@ export class Realiste {
   private reflet?: THREE.WebGLRenderTarget; private heure = -99; private trame!: THREE.Texture; private oeil = new THREE.Vector3(); private lieu = '';
   constructor(private monde: THREE.Object3D, private mats: Materials, private level: Level, private ville: Town, private cite: string, private sol: (x: number, z: number) => number) { leger = level !== 'haute'; }
 
-  ecorce = (k: Kind) => this.troncs[k === 'palmier' ? 'palm_tree_bark' : 'pine_bark'];
+  ecorce = (k: Kind) => this.troncs[estPalmier(k) ? 'palm_tree_bark' : 'pine_bark'];
 
   /** Télécharge les photos qui manquent pour ce lieu, une seule fois ; un échec permet de réessayer. */
   preparer(id: string, lieu: Landmark, salle: MatKey[], renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera) {
@@ -232,15 +232,15 @@ export class Realiste {
   private feuilles = new Map<THREE.Material, THREE.Material>();
   feuillage = (k: Kind, de: THREE.MeshStandardMaterial) => {
     if (!this.feuilles.has(de)) {
-      const m = de.clone(); if (k !== 'palmier') m.map = leafTex(k, true); m.roughness = this.cite === 'tlemcen' ? 1 : 0.75; m.color.set(k === 'palmier' ? '#d2d884' : this.cite === 'tlemcen' ? '#a3ad8c' : '#ccd0bd');
+      const m = de.clone(); if (!estPalmier(k)) m.map = leafTex(k, true); m.roughness = this.cite === 'tlemcen' ? 1 : 0.75; m.color.set(estPalmier(k) ? '#d2d884' : this.cite === 'tlemcen' ? '#a3ad8c' : '#ccd0bd');
       m.onBeforeCompile = (s, r) => {
         de.onBeforeCompile(s, r); s.vertexShader = MONDE.sommet(s.vertexShader);
         s.fragmentShader = 'varying vec3 vMonde;\n' + s.fragmentShader; ombrer(s, 'vec3(0., 1., 0.)', `reflectedLight.directSpecular *= .15;
           #if NUM_DIR_LIGHTS > 0
-            float contreR = pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.); reflectedLight.directDiffuse += diffuseColor.rgb * ${k === 'palmier' ? 'vec3(1.2, 1.4, .36)' : 'vec3(1.15, 1.2, .45)'} * directionalLights[0].color * (contreR * ${k === 'palmier' ? '1.1 + .16' : '.6 + .02'}) * RECIPROCAL_PI;
+            float contreR = pow(saturate(dot(normalize(-vViewPosition), directionalLights[0].direction)), 3.); reflectedLight.directDiffuse += diffuseColor.rgb * ${estPalmier(k) ? 'vec3(1.2, 1.4, .36)' : 'vec3(1.15, 1.2, .45)'} * directionalLights[0].color * (contreR * ${estPalmier(k) ? '1.1 + .16' : '.6 + .02'}) * RECIPROCAL_PI;
           #endif`);
       };
-      m.customProgramCacheKey = () => (k === 'palmier' ? 'feuillage-palme' : 'feuillage'); this.feuilles.set(de, m);
+      m.customProgramCacheKey = () => (estPalmier(k) ? 'feuillage-palme' : 'feuillage'); this.feuilles.set(de, m);
     }
     return this.feuilles.get(de)!;
   };
@@ -352,7 +352,7 @@ export class Realiste {
       else if (!cle && m instanceof THREE.MeshStandardMaterial && !m.userData.monde && !m.userData.propre && !(m.map && m.roughnessMap)) { const p = m.clone(); ombreSeule(p); this.poser(m, p); }
       else if (!cle && m instanceof THREE.MeshStandardMaterial && m.map && m.roughnessMap) { const p = physique(m, { clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 1 }); this.miroirs.add(p); this.poser(m, p); }
     }
-    for (const t of new Set(lieu.trees.map((a) => a.kind))) taches.push(this.tronc(t === 'palmier' ? 'palm_tree_bark' : 'pine_bark'));
+    for (const t of new Set(lieu.trees.map((a) => a.kind))) taches.push(this.tronc(estPalmier(t) ? 'palm_tree_bark' : 'pine_bark'));
     if (!this.planche) taches.push(new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}matieres/flore-1-${this.level === 'haute' ? 2048 : 1024}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.level === 'haute' ? 4 : 1; this.planche = t; }), new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}matieres/garrigue-1-${this.level === 'haute' ? 2048 : 1024}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.level === 'haute' ? 4 : 1; this.planche2 = t; }));
     taches.push(this.photo('rough_linen', 'nor').then((t) => { this.trame = t; }));
     await Promise.all(taches);

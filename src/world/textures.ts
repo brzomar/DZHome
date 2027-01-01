@@ -174,8 +174,8 @@ export const asphaltTex = () => pair(512, 67, (c, b, s, r) => {
 });
 
 /** Grappe de feuilles sur fond transparent. */
-export function leafTex(kind: 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier' | 'oranger' | 'buisson', fin = false) {
-  if (kind === 'palmier') return frondTex();
+export function leafTex(kind: 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier' | 'washingtonia' | 'oranger' | 'buisson', fin = false) {
+  if (kind === 'palmier') return frondTex(); if (kind === 'washingtonia') return eventailTex();
   const s = 256, cv = document.createElement('canvas');
   cv.width = cv.height = fin ? s * 2 : s;
   const c = cv.getContext('2d')!, r = rng(kind.length * 97), petit = fin ? 0.62 : 1; if (fin) c.scale(2, 2);
@@ -200,6 +200,24 @@ export function leafTex(kind: 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier'
 
 /** Palme pennée : longues folioles fines, effilées, de longueur et de teinte inégales, sur une nervure claire. */
 let palme: THREE.CanvasTexture | undefined;
+let eventail: THREE.CanvasTexture | undefined;
+/** Feuille de Washingtonia : éventail de segments soudés jusqu'à mi-longueur, pointes fendues et fils blancs qui s'en détachent. Bande pleine en bas pour le pétiole. */
+function eventailTex() {
+  if (eventail) return eventail;
+  const W = 1024, cv = document.createElement('canvas'); cv.width = cv.height = W; const c = cv.getContext('2d')!, r = rng(31), n = 34, X = W / 2, Y = W * 0.68, R = W * 0.47, H = 1.3;
+  c.fillStyle = 'rgba(88,112,52,.004)'; c.fillRect(0, 0, W, W);
+  const P = (a: number, d: number): [number, number] => [X + Math.sin(a) * d * R, Y - Math.cos(a) * d * R * H];
+  for (let i = 0; i < n; i++) {
+    const a = ((i + 0.5) / n - 0.5) * 4.1, e = 4.1 / n / 2, l = (0.9 + r() * 0.1) * (1 - Math.abs(a) * 0.09), pl = (r() - 0.5) * 0.05, t = 84 + r() * 16, lu = 24 + r() * 8, g = c.createRadialGradient(X, Y, R * 0.05, X, Y, R * H);
+    g.addColorStop(0, hsl(t - 14, 42, lu + 12)); g.addColorStop(0.35, hsl(t, 46, lu)); g.addColorStop(0.75, hsl(t, 44, lu + 5)); g.addColorStop(1, hsl(t - 30, 46, lu + 20));
+    c.fillStyle = g; c.beginPath(); c.moveTo(...P(a, 0)); c.lineTo(...P(a - e * 1.04, 0.36)); c.quadraticCurveTo(...P(a - e * 0.56, l * 0.7), ...P(a + pl - e * 0.14, l)); c.lineTo(...P(a + pl, l * 0.93)); c.lineTo(...P(a + pl + e * 0.14, l)); c.quadraticCurveTo(...P(a + e * 0.56, l * 0.7), ...P(a + e * 1.04, 0.36)); c.closePath(); c.fill();
+    // Un pli sur deux est à l'ombre ; nervure claire au milieu.
+    c.fillStyle = 'rgba(14,26,6,.3)'; c.beginPath(); c.moveTo(...P(a, 0)); c.lineTo(...P(a, l * 0.92)); c.lineTo(...P(a + e, 0.36)); c.closePath(); c.fill(); c.strokeStyle = hsl(70, 40, 48); c.lineWidth = 2.2; c.beginPath(); c.moveTo(...P(a, 0.03)); c.lineTo(...P(a + pl, l * 0.9)); c.stroke();
+    if (r() < 0.7) { c.strokeStyle = 'rgba(214,204,168,.9)'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(...P(a + e, 0.55)); c.quadraticCurveTo(...P(a + e + (r() - 0.5) * 0.14, 0.7), ...P(a + e + (r() - 0.5) * 0.2, 0.78 + r() * 0.12)); c.stroke(); }
+  }
+  c.fillStyle = hsl(62, 40, 38); c.fillRect(W * 0.4, W * 0.955, W * 0.2, W * 0.045);
+  eventail = new THREE.CanvasTexture(cv); eventail.colorSpace = THREE.SRGBColorSpace; eventail.anisotropy = 8; return eventail;
+}
 function frondTex() {
   if (palme) return palme;
   const W = 512, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H;

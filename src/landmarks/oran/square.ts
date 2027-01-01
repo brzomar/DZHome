@@ -7,7 +7,7 @@ import { boule, immeuble, TOUR, v3 } from './outils';
 
 interface Outils {
   palmier: (x: number, z: number, e: number, grille: boolean) => void;
-  arbres: [number, number, 'palmier' | 'feuillu', number][];
+  arbres: [number, number, 'palmier' | 'washingtonia' | 'feuillu', number][];
   ombres: [number, number, number, number][]; fenetres: Fenetre[]; lampes: [number, number, number][];
   banc: (m: THREE.Matrix4) => void;
 }
@@ -87,7 +87,7 @@ export function square(s: Site, det: Builder, o: Outils) {
     immeuble(b, f, { w, d, mur, etages, volets: 'enduitGris', cadre: 'chaux', balcons: 'tous', pas: 2.9, haut: 3.5, y0: 4.4 }); const n = Math.round(w / 2.9), p = w / n;
     for (const j of [0, etages - 1]) { box(b, f, 'chaux', w, 0.16, 1, 0, 4.55 + j * 3.5, 0.5); box(b, f, 'fer', w, 0.05, 0.05, 0, 5.55 + j * 3.5, 0.96); } for (let i = 0; i < n; i++) { for (let j = 0; j < etages; j++) if ((i * 5 + j * 3) % 4 === 1) o.fenetres.push({ m: f, x: -w / 2 + (i + 0.5) * p, y: 5.75 + j * 3.5, z: 0.06, l: 1, h: 2.1, vitrine: false }); box(det, f, 'chaux', 0.24, 0.5, 0.5, -w / 2 + i * p, 4.2, 0.25); }
     for (let i = 0, k = Math.round(w / 4.4); i < k; i++) { const x = -w / 2 + ((i + 0.5) * w) / k, l = w / k - 1.3; if (i % 3 !== 1) o.fenetres.push({ m: f, x, y: 1.5, z: 0.09, l, h: 2.5, vitrine: true }); box(b, f, 'brun', 0.07, 2.5, 0.1, x, 1.5, 0.1); }
-    for (let i = 0; i <= Math.round(w / 7); i++) box(b, f, 'chaux', 0.5, etages * 3.5 + 0.5, 0.18, -w / 2 + 0.25 + (i / Math.round(w / 7)) * (w - 0.5), 4.4 + etages * 1.75, 0.06); box(b, f, 'chaux', w + 0.3, 0.25, 0.6, 0, 4.4, 0.25); box(b, f, 'zinc', w - 3, 1.5, d - 3, 0, 5.3 + etages * 3.5, -d / 2);
+    for (let i = 0; i <= Math.round(w / 7); i++) box(b, f, 'chaux', 0.5, etages * 3.5 + 0.5, 0.18, -w / 2 + 0.25 + (i / Math.round(w / 7)) * (w - 0.5), 4.4 + etages * 1.75, 0.06); box(b, f, 'chaux', w + 0.3, 0.25, 0.3, 0, 4.4, 0.1); box(b, f, 'zinc', w - 3, 1.5, d - 3, 0, 5.3 + etages * 3.5, -d / 2);
   };
   rue(at(-14.2, 0.05, 50, Math.PI), 27.6, 11.5, 4, 'murDeco'); rue(at(13, 0.05, 37.4, -Math.PI / 2), 21, 9, 5, 'pierreBlanche');
   // Rotonde d'angle : balcons ronds à chaque étage, corniche et attique bombé.

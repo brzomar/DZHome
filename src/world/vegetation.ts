@@ -8,7 +8,9 @@ import { leafTex } from './textures';
 import { saillie } from './falaises';
 
 export type Blocked = (x: number, z: number, margin: number) => boolean;
-export type Kind = 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier' | 'oranger' | 'buisson';
+export type Kind = 'olive' | 'cypres' | 'pin' | 'feuillu' | 'palmier' | 'washingtonia' | 'oranger' | 'buisson';
+/** Les deux palmiers : le Phoenix aux longues plumes, le Washingtonia aux éventails. */
+export const estPalmier = (k: Kind) => k === 'palmier' || k === 'washingtonia';
 export const wind = { value: 0 };
 
 function sway(mat: THREE.Material, amp: string, nearFade = false) {
@@ -96,6 +98,7 @@ const KINDS: Record<Kind, (loin: boolean) => { leaf: THREE.BufferGeometry; wood:
   oranger: (k) => ({ leaf: oranger(k ? 0 : 1), wood: troncOranger(1), radius: 0.12 }),
   buisson: (k) => ({ leaf: foliage([[0, 0.7, 0, 1.3, 0.95], [1.1, 0.5, 0.5, 0.95, 0.7], [-0.9, 0.55, -0.6, 1, 0.8]], k ? 6 : 20, k ? 1.7 : 0.95, 17), wood: trunk(0.7, 0.08, 0.05, 3, 9), radius: 0.12 }),
   palmier: (k) => ({ leaf: palm(k), wood: stipe(), radius: 0.3 }),
+  washingtonia: (k) => ({ leaf: eventails(k), wood: stipeFin(), radius: 0.24 }),
 };
 
 const HAUT = 8.3;
@@ -134,6 +137,34 @@ function stipe() {
   g.computeVertexNormals(); geos.push(g);
   for (let i = 0; i < 22; i++) { const h = 0.4 + r() * 0.2, c = new THREE.CylinderGeometry(0.025, 0.075, h, 4, 1).scale(1.3, 1, 0.6).translate(0, h / 2, 0).rotateZ(-0.35 - r() * 0.35).translate(0.14, HAUT - 0.95 + (i / 22) * 0.9, 0).rotateY(i * 2.4); geos.push(c); }
   return mergeGeometries(geos);
+}
+
+const HAUT_W = 11;
+/** Couronne de Washingtonia : éventails plissés au bout de longs pétioles, pointes retombantes, et jupe de feuilles sèches plaquée sous la tête. */
+function eventails(loin = false) {
+  const r = rng(63), geos: THREE.BufferGeometry[] = [], n = loin ? 18 : 33, seches = loin ? 8 : 24, C = loin ? 1 : 3, N = loin ? 2 : 4, centre = new THREE.Vector3(0, HAUT_W - 0.3, 0), v = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), teinte = new THREE.Color();
+  for (let i = 0; i < n + seches; i++) {
+    const seche = i >= n, k = seche ? (i - n) / seches : i / (n - 1), a = seche ? -1.18 - r() * 0.3 : 1.45 - k * 1.75 + (r() - 0.5) * 0.25, tige = seche ? 0.35 + r() * 0.25 : (0.95 + Math.sin(k * Math.PI) * 0.55) * (0.85 + r() * 0.35), R = (seche ? 0.62 : 0.98) * (0.9 + r() * 0.25) * (loin ? 1.12 : 1), tour = i * 2.39996 + (r() - 0.5) * 0.4, tw = (r() - 0.5) * (seche ? 0.5 : 0.8), y0 = HAUT_W - (seche ? 0.25 + k * 1.9 : 0.05), pli = seche ? 0.75 : 0.28 + r() * 0.2, chute = seche ? 0.25 : 0.35 + k * 0.5;
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = [], x0 = 0.1 + Math.cos(a) * tige, yt = y0 + Math.sin(a) * tige - 0.04;
+    const point = (x: number, y: number, z: number, U: number, W: number, clair: number) => { v.set(x, y, z).applyAxisAngle(Y, tour); pos.push(v.x, v.y, v.z); v.sub(centre).normalize().multiplyScalar(0.75); v.y += 0.55; v.normalize(); nor.push(v.x, v.y, v.z); uv.push(U, W); if (seche) teinte.setRGB(2.3, 1.12, 0.8).multiplyScalar(clair * (0.6 - k * 0.14)); else teinte.setRGB(0.86 + k * k * 0.3, 1, 0.9 - k * k * 0.25).multiplyScalar(clair * (1.05 - k * 0.25)); col.push(teinte.r, teinte.g, teinte.b); };
+    // Limbe : le moyeu est au bout du pétiole ; les bords se relèvent en gouttière et les pointes pendent.
+    for (let j = 0; j <= N; j++) for (let q = -C; q <= C; q++) {
+      const s = (q / C) * 1.02, t = -0.45 + (j / N) * 1.5, d = Math.hypot(s, t), creux = Math.abs(s) * pli - Math.max(0, d - 0.5) ** 2 * chute * 1.5, lat = s * Math.cos(pli * 0.7), z = (lat * Math.cos(tw) - creux * Math.sin(tw)) * R, h = (lat * Math.sin(tw) + creux * Math.cos(tw)) * R, p = a - Math.max(0, t) * chute * 0.6;
+      point(x0 + Math.cos(p) * t * R - Math.sin(a) * h, yt + Math.sin(p) * t * R + Math.cos(a) * h, z, 0.5 + s * 0.47, 0.32 + t * 0.47 * 1.3, 0.3 + 0.8 * Math.min(1, d));
+      if (j < N && q < C) { const o = j * (2 * C + 1) + q + C, e = o + 2 * C + 1; ix.push(o, o + 1, e, o + 1, e + 1, e); }
+    }
+    // Pétiole, lu dans la bande pleine au bas de l'image.
+    const o = pos.length / 3; for (const [x, y] of [[0.06, y0], [x0, yt]]) for (const s of [-1, 1]) point(x, y, s * 0.022, 0.5 + s * 0.02, 0.02, 0.9); ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); geos.push(g);
+  }
+  const vertes = geos.slice(0, n), plus = vertes.filter((_, i) => i % 3 === 2), tout = mergeGeometries([...vertes.filter((_, i) => i % 3 !== 2), ...geos.slice(n), ...plus]);
+  tout.userData.allege = tout.index!.count - plus.length * plus[0].index!.count; return tout;
+}
+/** Stipe de Washingtonia : haut et mince, pied renflé, anneaux serrés et peu marqués. */
+function stipeFin() {
+  const g = new THREE.CylinderGeometry(1, 1, HAUT_W, 12, 48), p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) + HAUT_W / 2, t = y / HAUT_W, e = (0.13 + 0.05 * (1 - t) + 0.13 * Math.exp(-y * 1.1)) * (Math.round(t * 48) % 2 ? 1.018 : 0.985); p.setXYZ(i, p.getX(i) * e + Math.sin(t * Math.PI) * 0.1, y, p.getZ(i) * e); }
+  g.computeVertexNormals(); return g;
 }
 
 /** Case de l'atlas de plantes photographiées, 4 × 4 : colonne et rangée depuis le haut. */
@@ -210,11 +241,11 @@ export class Vegetation {
   private palmes = 1;
   allegerPalmes() {
     this.palmes = 0.5;
-    for (const e of this.especes) if (e.kind === 'palmier') for (const o of [e.pres[0], e.loin[0]]) o.geometry.setDrawRange(0, o.geometry.userData.allege);
+    for (const e of this.especes) if (estPalmier(e.kind)) for (const o of [e.pres[0], e.loin[0]]) o.geometry.setDrawRange(0, o.geometry.userData.allege);
   }
 
   constructor(private hm: Heightmap, private blocked: Blocked, planted: { x: number; z: number; kind: Kind; s?: number; y?: number }[]) {
-    const spots: Record<Kind, { x: number; z: number; s: number; a: number; y?: number }[]> = { buisson: [], olive: [], cypres: [], pin: [], feuillu: [], palmier: [], oranger: [] };
+    const spots: Record<Kind, { x: number; z: number; s: number; a: number; y?: number }[]> = { buisson: [], olive: [], cypres: [], pin: [], feuillu: [], palmier: [], washingtonia: [], oranger: [] };
     for (const p of planted) spots[p.kind].push({ x: p.x, z: p.z, s: p.s ?? 1, a: hash2(p.x, p.z) * 6.28, y: p.y });
 
     const step = 13;
@@ -257,9 +288,9 @@ export class Vegetation {
     for (const [kind, variante] of (Object.keys(spots) as Kind[]).flatMap((k): [Kind, number][] => (k === 'pin' ? [[k, 0], [k, 1]] : [[k, 0]]))) {
       const list = kind === 'pin' ? spots.pin.filter((_, i) => i % 2 === variante) : spots[kind], n = list.length;
       if (!n) continue;
-      const { leaf, wood, radius } = KINDS[kind](false), futLoin = kind === 'oranger' ? troncOranger(0) : kind === 'palmier' ? new THREE.CylinderGeometry(0.19, 0.23, HAUT, 6, 1, true).translate(0.06, HAUT / 2, 0) : new THREE.CylinderGeometry(radius * 0.6, radius, 3, 5, 1, true).translate(0, 1.5, 0);
+      const { leaf, wood, radius } = KINDS[kind](false), futLoin = kind === 'oranger' ? troncOranger(0) : kind === 'palmier' ? new THREE.CylinderGeometry(0.19, 0.23, HAUT, 6, 1, true).translate(0.06, HAUT / 2, 0) : kind === 'washingtonia' ? new THREE.CylinderGeometry(0.14, 0.2, HAUT_W, 6, 1, true).translate(0.05, HAUT_W / 2, 0) : new THREE.CylinderGeometry(radius * 0.6, radius, 3, 5, 1, true).translate(0, 1.5, 0);
       const mat = kind === 'oranger' ? feuillageOranger() : new THREE.MeshStandardMaterial({ map: leafTex(kind), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.95 });
-      if (kind !== 'oranger') sway(mat, 'position.y * .006'); if (kind === 'palmier') palmes(mat);
+      if (kind !== 'oranger') sway(mat, 'position.y * .006'); if (estPalmier(kind)) palmes(mat);
       const mats = new Float32Array(n * 16), teintes = new Float32Array(n * 3);
       list.forEach((s, i) => {
         const y = s.y ?? hm.height(s.x, s.z) - 0.12;
@@ -297,7 +328,7 @@ export class Vegetation {
         [feuilles.geometry, tronc.geometry] = (v && p.vrai) || [p.leaf, p.bois]; feuilles.material = e.loin[0].material = v?.feuilles ?? p.m; tronc.material = e.loin[1].material = de?.('oranger') ?? o.bois; continue;
       }
       if (!o.plus.has(cle)) {
-        const g = feuilles.geometry, n = r!.richesse, tours: [number, number][] = !n ? [] : e.kind === 'palmier' ? [] : ([[1.1, 0.94], [2.3, 0.82]] as [number, number][]).slice(0, n);
+        const g = feuilles.geometry, n = r!.richesse, tours: [number, number][] = !n ? [] : estPalmier(e.kind) ? [] : ([[1.1, 0.94], [2.3, 0.82]] as [number, number][]).slice(0, n);
         o.plus.set(cle, { avant: g, feuille: feuilles.material as THREE.MeshStandardMaterial, apres: tours.length ? mergeGeometries([g, ...tours.map(([a, k]) => g.clone().rotateY(a).scale(k, k * 1.02, k))]) : g });
       }
       const p = o.plus.get(cle)!, flore = CASES[e.kind] && r?.flore, enVolume = e.kind === 'buisson';
@@ -355,7 +386,7 @@ export class Vegetation {
         if (i >= e.plus && !this.vrais) return;
         const d = Math.hypot(s.x - p.x, s.z - p.z);
         if (d > view * (this.vrais && (e.kind === 'pin' || i >= e.plus) ? 3 : 1)) return;
-        const pres = d < (e.kind === 'palmier' ? detail * this.palmes : detail), k = pres ? n++ : l++, src = i * 16;
+        const pres = d < (estPalmier(e.kind) ? detail * this.palmes : detail), k = pres ? n++ : l++, src = i * 16;
         for (const o of pres ? e.pres : e.loin) {
           (o.instanceMatrix.array as Float32Array).set(e.mats.subarray(src, src + 16), k * 16);
           if (o.instanceColor) (o.instanceColor.array as Float32Array).set(e.teintes.subarray(i * 3, i * 3 + 3), k * 3);

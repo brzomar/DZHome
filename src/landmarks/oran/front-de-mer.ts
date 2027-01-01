@@ -49,17 +49,18 @@ export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
   for (const i of [-4, -2, 1, 3, 5, 7]) peinture(s, at(i * pasG, 0.62, ZB + 0.18), 2, 0.84, (c, W, H) => { affiche(i)(c, W, H); passer(c, W, H, i + 20); }, { px: 190 });
 
   // Palmiers au tronc blanchi dans leur grille de fonte, bancs noirs tournés vers la mer.
-  const arbres: [number, number, 'palmier' | 'feuillu', number][] = [];
+  const arbres: [number, number, 'palmier' | 'washingtonia' | 'feuillu', number][] = [];
   /** Chaux passée au balai sur l'écorce : épaisse au pied, effrangée en haut. */
   const chaux = (e: number, x: number, z: number) => { const g = new THREE.CylinderGeometry(0.285 * e, 0.34 * e, 2.1, 40, 8, true), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), y = p.getY(i), k = 1 + 0.03 * Math.sin(a * 5 + y * 9 + x) + 0.02 * Math.sin(a * 11 - y * 17) + (y < -0.8 ? (-0.8 - y) * 0.5 : 0); p.setXYZ(i, p.getX(i) * k, y > 1.04 ? y + 0.05 * Math.sin(a * 3 + x) + 0.025 * Math.sin(a * 7 + z) + 0.018 * Math.sin(a * 19) : y, p.getZ(i) * k); } g.computeVertexNormals(); return g.translate(x, 1.1, z); };
+  let rangP = 0; // deux petits Phoenix, puis un grand Washingtonia
   /** Palmier : son pied chaulé, puis une grille de fonte ou une couronne de galets peints. */
-  const palmier = (x: number, z: number, e: number, grille: boolean) => {
-    arbres.push([x, z, 'palmier', e]); b.add('chaule', chaux(e, x, z), undefined, false); ombres.push([x, z, 3 * e, 3 * e]);
+  const palmier = (x: number, z: number, t: number, grille: boolean) => {
+    const fin = rangP++ % 3 === 2, e = (fin ? 1.36 : 0.76) + (t - 1.08) * 0.25; arbres.push([x, z, fin ? 'washingtonia' : 'palmier', e]); b.add('chaule', chaux(fin ? e * 0.86 : e, x, z), undefined, false); ombres.push([x, z, 3 * e, 3 * e]);
     if (!grille) { b.add('blanc', cyl(0.8, 0.95, 0.07, x, 0.07, z, 14), undefined, false); return; }
     box(b, undefined, 'fonteNoire', 1.7, 0.05, 1.7, x, 0.1, z); box(b, undefined, 'brun', 1.05, 0.06, 1.05, x, 0.105, z); if (x < X0 || x > X1) return;
     for (let q = 0; q < 20; q++) { const a = (q / 20) * Math.PI * 2; det.add('fonteNoire', new THREE.BoxGeometry(0.05, 0.012, 0.24), at(x + Math.sin(a) * 0.68, 0.13, z + Math.cos(a) * 0.68, a), false); }
   };
-  for (let i = 0; i < 9; i++) arbres.push([-70 + i * 19 + (i % 3) * 4, -25 - (i % 2) * 3, 'palmier', 0.85 + (i % 3) * 0.12]); // au pied du talus
+  for (let i = 0; i < 9; i++) arbres.push([-70 + i * 19 + (i % 3) * 4, -25 - (i % 2) * 3, i % 3 === 2 ? 'washingtonia' : 'palmier', [0.74, 0.82, 1.35][i % 3]]); // au pied du talus
   for (let i = -18; i <= 18; i++) {
     const x = i * 8 + 2; palmier(x, 3.2, i % 4 === 2 ? 1.5 : 1.08 + r() * 0.2, true); if (x < X0 || x > X1) continue;
     if (i % 2 === 0) { bancFonte(b, det, at(x + 2, 0.1, 2.4, Math.PI), 'fonteNoire'); ombres.push([x + 2, 2.4, 3.1, 1.9]); }
@@ -98,16 +99,14 @@ export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
     b.solide(new THREE.BoxGeometry(lg, H + 1, d).translate(xc, H / 2 - 0.5, -d / 2), m); box(b, m, mur, lg, H + 1, d - RET, xc, H / 2 - 0.5, -(d + RET) / 2); box(b, m, mur, lg, Y0 + 0.8, RET, xc, (Y0 - 0.2) / 2, -RET / 2);
     { const P = lg / Math.round(lg / 4.2), trous: P2[][] = []; for (let j = 0; j < n; j++) for (let i = 0; i < Math.round(lg / 4.2); i++) { const x = x0 + (i + 0.5) * P, y = Y0 + j * e + 1.6; trous.push(i % 6 === 3 ? Array.from({ length: 24 }, (_, q): P2 => [x + Math.cos((q / 12) * Math.PI) * 0.45, y + Math.sin((q / 12) * Math.PI) * 0.45]) : rect(x - P * 0.31, y - 0.8, x + P * 0.31, y + 0.8)); } b.add(mur, plate(rect(x0, Y0 + 0.3, x1, H + 0.5), trous, -RET, 0), m, false); }
     if (rond) box(b, m, mur, R, H + 1, d - R, rond * (w / 2 - R / 2), H / 2 - 0.5, -(d + R) / 2, true);
-    // Commerces : vitrines hautes entre pilastres, sous un auvent de béton.
+    // Commerces : vitrines hautes entre pilastres.
     const nb = Math.round(lg / 4.2), pas = lg / nb; for (let i = 0; i < nb; i++) { const x = x0 + (i + 0.5) * pas, l = pas - 0.9;
       if ((i * 5 + n) % 7 === 3) { box(b, m, 'rideau', l, 3.5, 0.08, x, 1.8, 0.05); for (let q = 0; q < 14; q++) box(det, m, 'rideau', l, 0.05, 0.05, x, 0.2 + q * 0.24, 0.1); box(b, m, 'voletGris', l + 0.1, 0.34, 0.3, x, 3.55, 0.14); continue; } // fermé : rideau de fer baissé
       box(b, m, 'carreau', l, 3, 0.08, x, 1.6, 0.03); fenetres.push({ m, x, y: 1.6, z: 0.08, l, h: 3, vitrine: true }); box(b, m, 'brun', l + 0.1, 0.55, 0.16, x, 3.42, 0.08); box(b, m, 'brun', 0.07, 3, 0.12, x + l * 0.18, 1.6, 0.08); box(b, m, 'brun', l, 0.07, 0.12, x, 2.55, 0.08); box(b, m, 'granit', l + 0.1, 0.3, 0.16, x, 0.2, 0.08); box(det, m, 'laiton', 0.04, 0.5, 0.06, x + l * 0.24, 1.35, 0.17);
-      // De loin en loin, un store vert à lambrequin.
-      if ((i + n) % 4 === 1) { const t: MatKey = 'toileVerte'; b.add(t, new THREE.PlaneGeometry(l + 0.3, 1.25, 6, 1).rotateX(-1.05).translate(x, 3.4, 0.66), m, false); for (let q = 0, z = Math.round((l + 0.3) / 0.36); q < z; q++) b.add(t, new THREE.CircleGeometry(0.18, 6, Math.PI, Math.PI).scale(1, 1.25, 1).translate(x + ((q + 0.5) / z - 0.5) * (l + 0.3), 3.08, 1.21), m, false); }
     }
-    for (let i = 0; i <= nb; i++) box(b, m, mur, 0.6, 4.2, 0.24, x0 + i * pas, 2, 0.06); box(b, m, clair, lg, 0.3, 1.15, xc, 4.35, 0.5);
-    // Balcon filant du premier étage, et pilastres gris montant de fond en comble.
-    for (const h of [0.55, 0.95]) box(b, m, 'fonteNoire', lg, 0.045, 0.045, xc, Y0 - 0.1 + h, 1.02); for (let q = 0, k = Math.round(lg / 1.4); q <= k; q++) box(b, m, 'fonteNoire', 0.04, 0.95, 0.04, x0 + 0.03 + (q / k) * (lg - 0.06), Y0 + 0.37, 1.02);
+    for (let i = 0; i <= nb; i++) box(b, m, mur, 0.6, 4.2, 0.24, x0 + i * pas, 2, 0.06);
+    box(b, m, clair, lg, 0.22, 0.16, xc, 4.38, 0.08); // simple bandeau : aucune casquette au-dessus des boutiques
+    // Pilastres gris montant de fond en comble.
     for (let i = 0; i <= nb; i += 3) box(b, m, 'pilastre', 0.62, H - Y0, 0.3, Math.min(x1 - 0.31, Math.max(x0 + 0.31, x0 + i * pas)), (H + Y0) / 2 + 0.2, 0.1);
     // Travées : une sur trois porte un balcon arrondi, les autres de larges fenêtres.
     // Descentes d'eau, et ce que les habitants ajoutent : climatiseurs, pots de fleurs, paraboles.
@@ -147,8 +146,8 @@ export const frontDeMer: LandmarkFactory = (place, hm, mats) => {
     if (rond) { // angle arrondi à balcons filants
       const cx = rond * (w / 2 - R), q = M4rond(m, cx, -R), a0 = rond > 0 ? 0 : -Math.PI / 2, part = (r1: number, h: number, y: number, mat: MatKey, solide = false) => b.add(mat, new THREE.CylinderGeometry(r1, r1, h, 12, 1, false, a0, Math.PI / 2).translate(0, y, 0), q, solide);
       const pans = (y: number, h: number, vitrine: boolean) => { for (let i = 0; i < 4; i++) { const a = a0 + ((i + 0.5) / 4) * (Math.PI / 2), d = R + 0.1; fenetres.push({ m: q.clone().multiply(at(Math.sin(a) * d, 0, Math.cos(a) * d, a)), x: 0, y, z: 0, l: 1.62, h, vitrine }); if (vitrine) b.add('brun', new THREE.BoxGeometry(0.1, h + 0.1, 0.12), q.clone().multiply(at(Math.sin(a - Math.PI / 16) * (d + 0.08), y, Math.cos(a - Math.PI / 16) * (d + 0.08), a - Math.PI / 16)), false); } };
-      part(R, H + 1.4, (H + 1.4) / 2 - 0.5, mur, true); part(R + 0.05, 2.9, 1.7, 'carreau'); pans(1.65, 2.8, true); part(R + 0.9, 0.22, 4.25, clair); part(R + 0.4, 0.35, H + 0.9, clair); part(R * 0.7, 3.2, H + 2.4, mur); part(R * 0.76, 0.2, H + 4, clair);
-      for (let j = 0; j < n; j++) { const y = Y0 + j * e; part(R + 0.06, 1.7, y + 1.6, 'carreau'); pans(y + 1.6, 1.66, false); for (let i = 0; i <= 4; i++) { const a = a0 + (i / 4) * (Math.PI / 2); b.add(clair, new THREE.BoxGeometry(0.16, 1.7, 0.3), q.clone().multiply(at(Math.sin(a) * (R + 0.08), y + 1.6, Math.cos(a) * (R + 0.08), a)), false); } part(R + 1, 0.2, y + 0.02, clair); part(R + 0.98, 0.5, y + 0.36, clair); part(R + 1.02, 0.07, y + 0.9, 'fonteNoire'); }
+      part(R, H + 1.4, (H + 1.4) / 2 - 0.5, mur, true); part(R + 0.05, 2.9, 1.7, 'carreau'); pans(1.65, 2.8, true); part(R + 0.14, 0.22, 4.38, clair); part(R + 0.4, 0.35, H + 0.9, clair); part(R * 0.7, 3.2, H + 2.4, mur); part(R * 0.76, 0.2, H + 4, clair);
+      for (let j = 0; j < n; j++) { const y = Y0 + j * e; part(R + 0.06, 1.7, y + 1.6, 'carreau'); pans(y + 1.6, 1.66, false); for (let i = 0; i <= 4; i++) { const a = a0 + (i / 4) * (Math.PI / 2); b.add(clair, new THREE.BoxGeometry(0.16, 1.7, 0.3), q.clone().multiply(at(Math.sin(a) * (R + 0.08), y + 1.6, Math.cos(a) * (R + 0.08), a)), false); } if (!j) continue; part(R + 1, 0.2, y + 0.02, clair); part(R + 0.98, 0.5, y + 0.36, clair); part(R + 1.02, 0.07, y + 0.9, 'fonteNoire'); }
     }
   };
   const M4rond = (m: M4, x: number, z: number) => m.clone().multiply(at(x, 0, z));
